@@ -92,9 +92,19 @@ public class PortDiagnosisTests
     public async Task Falls_back_to_ifdescr_when_ifname_is_missing()
     {
         var snmp = SwitchWith(10112, 1);
-        snmp.FailingWalks.Add(PortDiagnoser.OidIfName);
+        foreach (var k in snmp.Values.Keys.Where(k => k.StartsWith(PortDiagnoser.OidIfName + ".")).ToList()) snmp.Values.Remove(k);
         var text = await new PortDiagnoser(snmp).DiagnoseAsync(Uplink("Gi1/0/12"), CancellationToken.None);
         Assert.Contains("ativa", text);
+    }
+
+    [Fact]
+    public async Task Ifname_timeout_means_unreachable_without_second_walk()
+    {
+        var snmp = SwitchWith(10112, 1);
+        snmp.FailingWalks.Add(PortDiagnoser.OidIfName);
+        var text = await new PortDiagnoser(snmp).DiagnoseAsync(Uplink("Gi1/0/12"), CancellationToken.None);
+        Assert.Equal("Não foi possível consultar o switch SW-CORE", text);
+        Assert.Equal(1, snmp.Walks);
     }
 
     [Fact]

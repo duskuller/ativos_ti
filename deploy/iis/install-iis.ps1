@@ -228,7 +228,50 @@ Set-ItemProperty $poolPath -Name processModel.loadUserProfile -Value $true
 Set-ItemProperty $poolPath -Name recycling.periodicRestart.time -Value ([TimeSpan]::Zero)
 Ok 'Sem Codigo Gerenciado, AlwaysRunning, ociosidade 0, sem reciclagem periodica'
 
-# ---------------------------------------------------------------- 5. Site
+# ---------------------------------------------------------------- 5. Permissoes
+Step 'Permissoes da pasta'
+$identity = "IIS AppPool\$AppPoolName"
+& icacls $InstallPath /grant "${identity}:(OI)(CI)RX" /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar leitura para $identity" }
+& icacls $logsPath /grant "${identity}:(OI)(CI)M" /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar escrita em logs para $identity" }
+Ok "${identity}: leitura em $InstallPath, escrita em $logsPath"
+
+# ---------------------------------------------------------------- 6. Configuracao
+Step 'Configuracao (appsettings.Production.json)'
+if (-not $PublicUrl) {
+    $useHttps = [bool]$CertificateThumbprint
+    $scheme = if ($useHttps) { 'https' } else { 'http' }
+    $name = if ($HostName) { $HostName } else { $env:COMPUTERNAME.ToLowerInvariant() }
+    $p = if ($useHttps) { $HttpsPort } else { $Port }
+    $defaultPort = ($useHttps -and $p -eq 443) -or (-not $useHttps -and $p -eq 80)
+    $PublicUrl = if ($defaultPort) { "${scheme}://$name" } else { "${scheme}://${name}:$p" }
+}
+
+$configFile = Join-Path $InstallPath 'appsettings.Production.json'
+if (Test-Path $configFile) {
+    Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar senha do banco, SMTP etc.)'
+} else {
+    if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
+    if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do NetMap' }
+    if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do NetMap' }
+
+    $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
+    $config = [ordered]@{
+        ConnectionStrings = [ordered]@{ Default = $conn }
+        Admin = [ordered]@{ Email = $AdminEmail; Password = $AdminPassword; TenantName = $TenantName }
+        App = [ordered]@{ PublicUrl = $PublicUrl }
+        Smtp = [ordered]@{ Host = ''; Port = 587; User = ''; Password = ''; From = ''; UseStartTls = $true }
+        Demo = [ordered]@{ Enabled = $false }
+    }
+    Write-Utf8NoBom $configFile ($config | ConvertTo-Json -Depth 5)
+    # Arquivo com senhas: so Administradores, SYSTEM e o pool podem ler
+    # (SIDs: S-1-5-32-544 = Administradores, S-1-5-18 = SYSTEM; funciona em Windows em portugues)
+    & icacls $configFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "${identity}:R" /Q | Out-Null
+    Ok "Criado com URL publica $PublicUrl"
+}
+
+# ---------------------------------------------------------------- 7. Site
 Step "Site '$SiteName'"
 $bindingInfo = "*:${Port}:$HostName"
 
@@ -249,7 +292,10 @@ foreach ($c in $conflicts) {
 
 $sitePath = "IIS:\Sites\$SiteName"
 if (-not (Test-Path $sitePath)) {
-    $newSite = @{ Name = $SiteName; PhysicalPath = $InstallPath; ApplicationPool = $AppPoolName; Port = $Port }
+    # -Id explicito evita um erro conhecido do New-Website quando o IIS nao tem nenhum site
+    $maxId = (Get-ChildItem 'IIS:\Sites' | Measure-Object -Property id -Maximum).Maximum
+    $newId = if ($maxId) { [int]$maxId + 1 } else { 1 }
+    $newSite = @{ Name = $SiteName; Id = $newId; PhysicalPath = $InstallPath; ApplicationPool = $AppPoolName; Port = $Port }
     if ($HostName) { $newSite.HostHeader = $HostName }
     New-Website @newSite | Out-Null
     Ok "Criado ($bindingInfo)"
@@ -282,49 +328,6 @@ if ($CertificateThumbprint) {
             Info "HTTPS: certificado ja associado ou em uso ($($_.Exception.Message.Trim()))"
         }
     }
-}
-
-# ---------------------------------------------------------------- 6. Permissoes
-Step 'Permissoes da pasta'
-$identity = "IIS AppPool\$AppPoolName"
-& icacls $InstallPath /grant "${identity}:(OI)(CI)RX" /Q | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar leitura para $identity" }
-& icacls $logsPath /grant "${identity}:(OI)(CI)M" /Q | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar escrita em logs para $identity" }
-Ok "${identity}: leitura em $InstallPath, escrita em $logsPath"
-
-# ---------------------------------------------------------------- 7. Configuracao
-Step 'Configuracao (appsettings.Production.json)'
-if (-not $PublicUrl) {
-    $useHttps = [bool]$CertificateThumbprint
-    $scheme = if ($useHttps) { 'https' } else { 'http' }
-    $name = if ($HostName) { $HostName } else { $env:COMPUTERNAME.ToLowerInvariant() }
-    $p = if ($useHttps) { $HttpsPort } else { $Port }
-    $defaultPort = ($useHttps -and $p -eq 443) -or (-not $useHttps -and $p -eq 80)
-    $PublicUrl = if ($defaultPort) { "${scheme}://$name" } else { "${scheme}://${name}:$p" }
-}
-
-$configFile = Join-Path $InstallPath 'appsettings.Production.json'
-if (Test-Path $configFile) {
-    Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar senha do banco, SMTP etc.)'
-} else {
-    if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
-    if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do NetMap' }
-    if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do NetMap' }
-
-    $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
-    $config = [ordered]@{
-        ConnectionStrings = [ordered]@{ Default = $conn }
-        Admin = [ordered]@{ Email = $AdminEmail; Password = $AdminPassword; TenantName = $TenantName }
-        App = [ordered]@{ PublicUrl = $PublicUrl }
-        Smtp = [ordered]@{ Host = ''; Port = 587; User = ''; Password = ''; From = ''; UseStartTls = $true }
-        Demo = [ordered]@{ Enabled = $false }
-    }
-    Write-Utf8NoBom $configFile ($config | ConvertTo-Json -Depth 5)
-    # Arquivo com senhas: so Administradores, SYSTEM e o pool podem ler
-    # (SIDs: S-1-5-32-544 = Administradores, S-1-5-18 = SYSTEM; funciona em Windows em portugues)
-    & icacls $configFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "${identity}:R" /Q | Out-Null
-    Ok "Criado com URL publica $PublicUrl"
 }
 
 # ---------------------------------------------------------------- 8. Firewall + iniciar

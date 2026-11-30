@@ -1,10 +1,11 @@
 // Mapa das unidades com linhas Matriz → Filial coloridas pelo status do link.
 import { useEffect, useMemo } from 'react';
-import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { DeviceStatus, SiteView } from '../../api/types';
 import { fmtAgo, fmtTime } from '../../lib/format';
 import { SITE_STATUS_LABELS, TONE_COLORS, deviceTone, siteTone } from '../../lib/labels';
+import { SiteLabels, markerRadius } from './SiteLabels';
 import { DARK_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from '../map/tiles';
 
 interface Props {
@@ -41,6 +42,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
         {located.map((s) => (
           <SiteMarker key={s.id} site={s} now={now} onClick={onSiteClick} />
         ))}
+        <SiteLabels sites={located} />
       </MapContainer>
 
       <MapLegend />
@@ -63,15 +65,8 @@ function lineStyle(status: DeviceStatus | null): L.PathOptions {
 function SiteMarker({ site, now, onClick }: { site: Located; now: number; onClick?: (s: SiteView) => void }) {
   const tone = siteTone(site.status);
   const color = TONE_COLORS[tone];
-  const radius = site.isHq ? 13 : 9;
+  const radius = markerRadius(site);
   const handlers = onClick ? { click: () => onClick(site) } : undefined;
-
-  const label = useMemo(() => L.divIcon({
-    className: `site-label${site.isHq ? ' hq' : ''} tone-${tone}`,
-    html: `<span>${escapeHtml(site.name)}</span>`,
-    iconSize: [0, 0],
-    iconAnchor: [-(radius + 6), 9],
-  }), [site.name, site.isHq, tone, radius]);
 
   return (
     <>
@@ -98,7 +93,6 @@ function SiteMarker({ site, now, onClick }: { site: Located; now: number; onClic
           <SiteTip site={site} now={now} />
         </Tooltip>
       </CircleMarker>
-      <Marker position={[site.lat, site.lon]} icon={label} interactive={false} keyboard={false} />
     </>
   );
 }
@@ -162,8 +156,4 @@ function MapLegend() {
       <span><i style={{ background: TONE_COLORS.unknown }} /> Sem dados</span>
     </div>
   );
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }

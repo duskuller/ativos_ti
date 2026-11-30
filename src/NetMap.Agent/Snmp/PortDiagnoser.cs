@@ -62,17 +62,13 @@ public sealed class PortDiagnoser(ISnmpClient snmp) : IPortDiagnoser
         if (port.Length > 0 && port.All(char.IsAsciiDigit)) return int.Parse(port);
         if (_indexCache.TryGetValue(Key(u), out var cached)) return cached;
 
-        // ifName (IF-MIB, nomes curtos tipo Gi1/0/12) pode não existir em switches antigos/v1.
-        Dictionary<int, string> names = [], descrs = [];
-        Exception? nameError = null;
-        try { names = ToMap(await snmp.WalkAsync(target, OidIfName, ct)); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { nameError = ex; }
-
-        var index = PortNameMatcher.FindIndex(port, names, descrs);
+        // ifName (IF-MIB, nomes curtos tipo Gi1/0/12) pode não existir em switches antigos: aí a
+        // caminhada volta vazia e usamos ifDescr. Exceção = switch não respondeu (vira "não foi possível consultar").
+        var names = ToMap(await snmp.WalkAsync(target, OidIfName, ct));
+        var index = PortNameMatcher.FindIndex(port, names, new Dictionary<int, string>());
         if (index is null)
         {
-            try { descrs = ToMap(await snmp.WalkAsync(target, OidIfDescr, ct)); }
-            catch (Exception ex) when (nameError is null && ex is not OperationCanceledException) { /* ifName respondeu; segue sem ifDescr */ }
+            var descrs = ToMap(await snmp.WalkAsync(target, OidIfDescr, ct));
             index = PortNameMatcher.FindIndex(port, names, descrs);
         }
 

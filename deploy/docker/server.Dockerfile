@@ -29,9 +29,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production
-# Pasta das chaves de cookie (Data Protection) com dono = usuario "app",
-# para o volume nomeado herdar a permissao e os logins sobreviverem a recriacao do container.
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R "$APP_UID" /home/app/.aspnet
+# (as chaves dos cookies de login ficam no banco - nao precisa de volume)
 COPY --from=build /app ./
 USER $APP_UID
 EXPOSE 8080

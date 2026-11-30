@@ -1,0 +1,104 @@
+# CLAUDE.md — guide for the AI maintainer of NetMap
+
+NetMap is a real-time network monitoring product (map + category boards on an IT wall TV, e-mail/Teams
+alerts). The owner is a non-programmer IT person who asks for changes in Portuguese; **you** maintain the
+code. Phase 1 runs on a company Windows Server (IIS); later the same product goes to a VPS as multi-tenant SaaS.
+
+Always reply to the user in **Portuguese (pt-BR)**, in simple terms. Code identifiers/comments may be English
+or Portuguese (existing code uses Portuguese comments — follow the file you are editing).
+
+## Source of truth (read before changing behavior)
+
+- `docs/superpowers/specs/2026-11-30-netmap-monitoramento-design.md` — design: goals, non-goals, statuses,
+  thresholds (5 s checks, 3 fails = Down, 2 OK = Up, agent offline after 90 s, 20 s alert grouping...).
+- `docs/api-contract.md` — REST/SignalR contract between server and web (and enums).
+- **When behavior changes, update these docs in the same change.** Also update `docs/instalacao/*` (pt-BR,
+  end-user) when anything the installer/user sees changes (config keys, menus, ports, scripts).
+
+## Project map
+
+| Path | What it is |
+|---|---|
+| `src/NetMap.Shared/` | Agent↔server protocol DTOs (`Protocol.cs`), enums (`Enums.cs`), pure rules (`StatusRules.cs`: hysteresis, site status, printer error decoding), `JsonDefaults` (camelCase + string enums). |
+| `src/NetMap.Server/` | ASP.NET Core (.NET 10). `Program.cs` (DI, auth cookie, SignalR, `/healthz`, SPA fallback), `Data/` (EF Core `AppDb`, entities, `Migrations/`), `Endpoints/` (`AuthEndpoints`, `AgentEndpoints` = `/api/agent/*`, `ManagementEndpoints` = CRUD/dashboard/zabbix/geocode/settings), `Services/` (Dashboard, Ingestion, Realtime/StatusHub, Notifications e-mail+Teams, AgentWatchdog, Zabbix, Geocoder, Seeder + DemoSimulator, Tenancy). Serves the built SPA from `wwwroot/`. |
+| `src/NetMap.Agent/` | Worker Service, runs as Windows Service "NetMap Agent". Downloads config every 30 s (`GET /api/agent/config`), checks devices (ICMP/TCP, SNMP printers/links/switch ports), keeps hysteresis, posts changes + 30 s full snapshot (`POST /api/agent/report`, header `X-Agent-Key`). Options: `AgentOptions.cs` (section `Agent`). |
+| `web/` | React 18 + TypeScript + Vite, react-leaflet (CARTO dark tiles), `@microsoft/signalr`. `npm run build` writes into `src/NetMap.Server/wwwroot` (see `vite.config.ts`). UI text in pt-BR. |
+| `tests/NetMap.Tests/` | xUnit tests (shared rules, agent logic with fakes, server logic). |
+| `deploy/` | `publish.ps1`/`publish.sh` (build zips into `out/`), `iis/install-iis.ps1`, `agent/install-agent.ps1` + `uninstall-agent.ps1`, `postgres/` (Windows DB setup), `docker/` (VPS: `server.Dockerfile`, `agent.Dockerfile`, `docker-compose.yml` with Postgres + Caddy HTTPS, `.env.example`). |
+| `docs/instalacao/` | End-user install/operation guides, pt-BR, numbered 01–08. |
+
+## Build, test, run (Linux dev container)
+
+```bash
+service postgresql start                       # PostgreSQL 16 is installed in the container
+# DB/user netmap/netmap (create once if missing):
+sudo -u postgres psql -c "CREATE USER netmap WITH PASSWORD 'netmap';" -c "CREATE DATABASE netmap OWNER netmap;"
+
+dotnet build NetMap.slnx
+dotnet test                                    # all tests must pass before you finish
+cd web && npm ci && npm run build              # type-check + build SPA into wwwroot
+dotnet run --project src/NetMap.Server --urls http://localhost:5080   # Development: demo mode on
+cd web && npm run dev                          # http://localhost:5173, proxies /api and /hubs to :5080
+```
+
+- Dev login: `admin@netmap.local` / `admin123` (`appsettings.Development.json`). If `Admin:Password` is
+  missing, the Seeder generates one and logs it.
+- `GET /healthz` → 200 `{status:"ok"}`; install scripts and docs rely on it.
+- Migrations are applied automatically at startup. To add one:
+  `dotnet ef migrations add <Nome> --project src/NetMap.Server --output-dir Data/Migrations`
+  (install the tool with `dotnet tool install -g dotnet-ef` if needed). Never edit an applied migration.
+- Run the agent locally: set `Agent:ServerUrl`/`Agent:Key` (env `Agent__ServerUrl`, `Agent__Key`) and
+  `dotnet run --project src/NetMap.Agent`.
+
+## Configuration contract (keep in sync with deploy scripts and docs)
+
+Server (`appsettings*.json` or env vars with `__`):
+`ConnectionStrings:Default`, `Admin:Email|Password|TenantName` (seed only when no users exist),
+`App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|UseStartTls`, `Demo:Enabled`.
+Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChecks` (64), `IgnoreTlsErrors`
+(+ timeouts/intervals in `AgentOptions`).
+
+If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsettings.Production.json`),
+`deploy/agent/install-agent.ps1`, `deploy/docker/docker-compose.yml` + `.env.example`, and the pt-BR docs.
+
+## Conventions
+
+- **UI text in pt-BR** (labels, messages, alerts, e-mails, Teams cards). Status/enum values stay English in JSON.
+- **JSON**: camelCase, enums as strings — always via `NetMap.Shared.JsonDefaults` (HTTP, SignalR, agent client).
+- **Multi-tenant**: every tenant-owned entity has `TenantId`; `AppDb` applies EF global query filters using
+  `ITenantContext` (from the login cookie claim or the agent key). New entities must get `TenantId` + a filter.
+  Never bypass filters in request handlers. `IgnoreQueryFilters()` is only acceptable where the tenant is not yet
+  known (login lookup by e-mail, agent lookup by key hash) and must immediately scope by the found tenant.
+  Background services (TenantId = null ⇒ no filter) must group/scope by tenant explicitly.
+- Status model: `Up | Degraded | Down | Unreachable | Unknown`; site `Ok | Warning | LinkDown`. Pure rules live in
+  `StatusRules` (Shared) and are unit-tested — put new rules there, with tests.
+- Keep it simple: one backend language (C#), no new infrastructure (queues, Redis) without a real need.
+- Secrets: agent keys are stored hashed; TV access via `Tenant.TvToken` (`/tv?k=`).
+
+## Deploy flow
+
+1. Build machine: `deploy/publish.ps1` (or `publish.sh`) → `out/NetMap-Server.zip`, `out/NetMap-Agent.zip`
+   (agent = win-x64 self-contained single file). Install scripts are copied into the zips.
+2. Windows Server: PostgreSQL (`deploy/postgres`), then `install-iis.ps1` (IIS features incl. WebSockets,
+   checks ASP.NET Core 10 Hosting Bundle, app pool "NetMap" No Managed Code/AlwaysRunning/idle 0, site, ACLs,
+   `appsettings.Production.json`, firewall, `/healthz` test). Re-running = update (uses `app_offline.htm`, keeps config).
+3. Agent: `install-agent.ps1 -ServerUrl ... -Key ...` → service `NetMapAgent` (display "NetMap Agent"),
+   auto start, restart on failure. Re-run without params to update.
+4. VPS/SaaS: `deploy/docker` (`docker compose up -d --build`), Caddy gets HTTPS for `DOMAIN`.
+   If you add a project/`Directory.Build.props`/`global.json` that the server or agent build needs, update the
+   `COPY` lines in `deploy/docker/*.Dockerfile`.
+
+## Do NOT
+
+- **Do not put background monitoring (pinging devices) inside the IIS app.** IIS recycles/stops it; that is why
+  the agent is a separate Windows Service. Server background services are fine only for server concerns
+  (alert dispatch, agent watchdog, demo simulator).
+- **Do not break the agent protocol** (`NetMap.Shared/Protocol.cs`, `/api/agent/*`) without versioning: agents in the
+  field update later than the server. Only add optional fields; for breaking changes add a new route/version and
+  keep the old one working. The agent sends `AgentVersion` in each report.
+- **Do not show a misleading green**: if the agent is offline, the dashboard must say so ("Monitoramento parado").
+- **Do not create alert floods**: keep grouping (20 s) and "Unreachable doesn't alert".
+- **Do not commit secrets** (`appsettings.Production.json`, `.env`, real SMTP passwords, Zabbix tokens, agent keys).
+- Do not enable `Demo:Enabled` outside Development/demos.
+- Do not use the retired Teams "Incoming Webhook" connectors — Teams goes through Workflows webhooks.
+- Do not git commit/push unless the user asks.

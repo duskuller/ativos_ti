@@ -46,10 +46,6 @@ services:
       Smtp__From: ${SMTP_FROM:-}
       Smtp__UseStartTls: ${SMTP_USE_STARTTLS:-true}
       Demo__Enabled: ${DEMO_ENABLED:-false}
-      # Atras do Caddy: respeita X-Forwarded-Proto/For (cookies seguros, IP real)
-      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
-    volumes:
-      - dpkeys:/home/app/.aspnet/DataProtection-Keys
     expose:
       - "8080"
 
@@ -86,6 +82,5 @@ services:
 
 volumes:
   pgdata:
-  dpkeys:
   caddy_data:
   caddy_config:

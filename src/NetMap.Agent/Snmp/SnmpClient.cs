@@ -7,9 +7,6 @@ namespace NetMap.Agent.Snmp;
 
 public sealed class SnmpClient(IOptions<AgentOptions> options) : ISnmpClient
 {
-    // Uma caminhada inteira (ex.: ifName de um switch de 48 portas) pode levar várias idas e voltas.
-    private const int WalkTimeoutMultiplier = 5;
-
     public async Task<ISnmpData?> GetAsync(SnmpTarget target, string oid, CancellationToken ct)
     {
         var ep = await EndpointAsync(target, ct);
@@ -37,21 +34,28 @@ public sealed class SnmpClient(IOptions<AgentOptions> options) : ISnmpClient
     public async Task<IReadOnlyList<Variable>> WalkAsync(SnmpTarget target, string rootOid, CancellationToken ct)
     {
         var ep = await EndpointAsync(target, ct);
-        var timeout = TimeSpan.FromMilliseconds(options.Value.SnmpTimeoutMs * WalkTimeoutMultiplier);
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(timeout);
-        var list = new List<Variable>();
-        try
+        var timeoutMs = options.Value.SnmpTimeoutMs;
+        // A versão síncrona aplica o timeout a cada pedido (GETNEXT): equipamento fora responde rápido
+        // com timeout, e uma tabela grande não estoura um prazo total.
+        return await Task.Run(() =>
         {
-            await Messenger.WalkAsync(Version(target), ep, new OctetString(target.Settings.Community),
-                    new ObjectIdentifier(rootOid), list, WalkMode.WithinSubtree, cts.Token)
-                .WaitAsync(timeout, ct);
-            return list.Where(v => !SnmpData.IsMissing(v.Data)).ToList();
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new System.TimeoutException($"SNMP sem resposta de {target.Host}");
-        }
+            var list = new List<Variable>();
+            try
+            {
+                Messenger.Walk(Version(target), ep, new OctetString(target.Settings.Community),
+                    new ObjectIdentifier(rootOid), list, timeoutMs, WalkMode.WithinSubtree);
+            }
+            catch (Lextm.SharpSnmpLib.Messaging.TimeoutException)
+            {
+                // Tabela incompleta não serve (ex.: porta "não encontrada" por engano): trata como sem resposta.
+                throw new System.TimeoutException($"SNMP sem resposta de {target.Host}");
+            }
+            catch (ErrorException ex) when (IsNoSuchName(ex))
+            {
+                // SNMP v1: fim da MIB.
+            }
+            return (IReadOnlyList<Variable>)list.Where(v => !SnmpData.IsMissing(v.Data)).ToList();
+        }, ct);
     }
 
     private static VersionCode Version(SnmpTarget t) => t.Settings.Version == 1 ? VersionCode.V1 : VersionCode.V2;

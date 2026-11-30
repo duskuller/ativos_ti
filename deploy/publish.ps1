@@ -38,6 +38,8 @@ function Invoke-Checked([string]$exe, [string[]]$arguments) {
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
+# No Windows, chama npm.cmd direto (evita o npm.ps1 e a politica de execucao)
+$npm = if ($env:OS -eq 'Windows_NT') { 'npm.cmd' } else { 'npm' }
 $out = Join-Path $repo 'out'
 $outServer = Join-Path $out 'server'
 $outAgent = Join-Path $out 'agent'
@@ -58,8 +60,8 @@ if (-not $SkipWeb) {
     Step 'Compilando o frontend (web/)'
     Push-Location (Join-Path $repo 'web')
     try {
-        Invoke-Checked 'npm' @('ci')
-        Invoke-Checked 'npm' @('run', 'build')
+        Invoke-Checked $npm @('ci')
+        Invoke-Checked $npm @('run', 'build')
     } finally { Pop-Location }
 }
 
