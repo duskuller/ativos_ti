@@ -6,7 +6,8 @@ import L from 'leaflet';
 import type { DeviceStatus, SiteView } from '../../api/types';
 import { fmtAgo, fmtTime } from '../../lib/format';
 import { SITE_STATUS_LABELS, TONE_COLORS, deviceTone, siteTone } from '../../lib/labels';
-import { SiteLabels, markerRadius } from './SiteLabels';
+import { SiteLabels, markerRadius, useMapScale } from './SiteLabels';
+import { Icon } from '../Icon';
 import { DARK_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from '../map/tiles';
 
 interface Props {
@@ -21,6 +22,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
   const located = useMemo(() => sites.filter((s): s is Located => s.lat != null && s.lon != null), [sites]);
   const hq = located.find((s) => s.isHq);
   const missing = sites.length - located.length;
+  const linkDown = sites.filter((s) => s.status === 'LinkDown');
 
   return (
     <div className="map-wrap">
@@ -30,16 +32,9 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
       >
         <TileLayer url={DARK_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
         <StateOutlines />
-        <FitToSites sites={located} />
+        <FitToSites sites={located} topPad={linkDown.length > 0} />
 
-        {hq && located.filter((s) => !s.isHq).map((s) => (
-          <Polyline
-            key={`line-${s.id}`}
-            positions={[[hq.lat, hq.lon], [s.lat, s.lon]]}
-            pathOptions={lineStyle(s.linkStatus)}
-            interactive={false}
-          />
-        ))}
+        {hq && <Lines hq={hq} sites={located} />}
 
         {located.map((s) => (
           <SiteMarker key={s.id} site={s} now={now} onClick={onSiteClick} />
@@ -47,27 +42,71 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
         <SiteLabels sites={located} />
       </MapContainer>
 
+      {linkDown.length > 0 && <LinkDownAlert sites={linkDown} now={now} />}
       <MapLegend />
       {missing > 0 && (
-        <div className="map-note">{missing} unidade(s) sem localização no mapa</div>
+        <div className="map-note">
+          <Icon name="pin" size={13} /> {missing === 1 ? '1 unidade sem localização' : `${missing} unidades sem localização`} no mapa
+        </div>
       )}
     </div>
   );
 }
 
-function lineStyle(status: DeviceStatus | null): L.PathOptions {
+/**
+ * Faixa no topo do mapa listando as unidades com LINK FORA — o evento mais grave,
+ * visível de longe sem precisar achar o ponto vermelho no mapa.
+ */
+function LinkDownAlert({ sites, now }: { sites: SiteView[]; now: number }) {
+  const shown = sites.slice(0, 4);
+  return (
+    <div className="map-alert" role="alert">
+      <div className="map-alert-title"><Icon name="xCircle" size={20} /> {sites.length === 1 ? 'LINK FORA' : `${sites.length} UNIDADES COM LINK FORA`}</div>
+      {shown.map((s) => (
+        <div key={s.id} className="map-alert-row">
+          <b>{s.name}</b>
+          {s.linkDownSince && <span> · {fmtAgo(s.linkDownSince, now)}</span>}
+          {s.unreachable > 0 && <span className="map-alert-sub"> · {s.unreachable} equip. sem acesso</span>}
+        </div>
+      ))}
+      {sites.length > shown.length && <div className="map-alert-row">+ {sites.length - shown.length} outras</div>}
+    </div>
+  );
+}
+
+function Lines({ hq, sites }: { hq: Located; sites: Located[] }) {
+  const scale = useMapScale();
+  return (
+    <>
+      {sites.filter((s) => !s.isHq).map((s) => (
+        <Polyline
+          key={`line-${s.id}`}
+          positions={[[hq.lat, hq.lon], [s.lat, s.lon]]}
+          pathOptions={lineStyle(s.linkStatus, scale)}
+          interactive={false}
+        />
+      ))}
+    </>
+  );
+}
+
+// Além da cor, o traço muda: contínuo = ok, tracejado longo = com alerta,
+// tracejado animado = fora, pontilhado = sem dados.
+function lineStyle(status: DeviceStatus | null, k: number): L.PathOptions {
+  const d = (...n: number[]) => n.map((x) => Math.round(x * k)).join(' ');
   switch (status) {
-    case 'Up': return { color: TONE_COLORS.ok, weight: 2.5, opacity: 0.75 };
-    case 'Degraded': return { color: TONE_COLORS.warn, weight: 3, opacity: 0.9 };
-    case 'Down': return { color: TONE_COLORS.down, weight: 3.5, opacity: 0.95, dashArray: '8 8', className: 'line-down' };
-    default: return { color: TONE_COLORS.unknown, weight: 2, opacity: 0.6, dashArray: '2 6' };
+    case 'Up': return { color: TONE_COLORS.ok, weight: 2.5 * k, opacity: 0.75 };
+    case 'Degraded': return { color: TONE_COLORS.warn, weight: 3.5 * k, opacity: 0.95, dashArray: d(14, 5) };
+    case 'Down': return { color: TONE_COLORS.down, weight: 3.5 * k, opacity: 0.95, dashArray: d(8, 8), className: 'line-down' };
+    default: return { color: TONE_COLORS.unknown, weight: 2 * k, opacity: 0.6, dashArray: d(2, 6) };
   }
 }
 
 function SiteMarker({ site, now, onClick }: { site: Located; now: number; onClick?: (s: SiteView) => void }) {
   const tone = siteTone(site.status);
   const color = TONE_COLORS[tone];
-  const radius = markerRadius(site);
+  const scale = useMapScale();
+  const radius = markerRadius(site, scale);
   const handlers = onClick ? { click: () => onClick(site) } : undefined;
 
   return (
@@ -80,7 +119,7 @@ function SiteMarker({ site, now, onClick }: { site: Located; now: number; onClic
       )}
       {site.isHq && (
         <CircleMarker
-          center={[site.lat, site.lon]} radius={radius + 6} interactive={false}
+          center={[site.lat, site.lon]} radius={Math.round(radius * 1.45)} interactive={false}
           pathOptions={{ color: '#e6edf7', weight: 1.5, opacity: 0.6, fill: false, dashArray: '3 4' }}
         />
       )}
@@ -127,7 +166,7 @@ function SiteTip({ site, now }: { site: Located; now: number }) {
  * Contorno dos estados (arquivo local em /geo/brasil-uf.json). Fica por cima do mapa de fundo
  * e garante uma referência geográfica mesmo se a TV não conseguir baixar o mapa da internet.
  */
-function StateOutlines() {
+export function StateOutlines() {
   const [data, setData] = useState<FeatureCollection | null>(null);
   useEffect(() => {
     let alive = true;
@@ -150,7 +189,7 @@ function StateOutlines() {
 }
 
 /** Ajusta o zoom para mostrar todas as unidades; refaz só quando o conjunto de coordenadas muda. */
-function FitToSites({ sites }: { sites: Located[] }) {
+function FitToSites({ sites, topPad }: { sites: Located[]; topPad: boolean }) {
   const map = useMap();
   const key = sites.map((s) => `${s.lat.toFixed(4)},${s.lon.toFixed(4)}`).sort().join('|');
 
@@ -160,9 +199,13 @@ function FitToSites({ sites }: { sites: Located[] }) {
       map.setView([sites[0].lat, sites[0].lon], 10);
       return;
     }
-    map.fitBounds(L.latLngBounds(sites.map((s) => [s.lat, s.lon] as [number, number])), { padding: [48, 48], maxZoom: 11 });
+    // Com a faixa "LINK FORA" no topo, reserva espaço para ela não cobrir unidades.
+    const top = topPad ? Math.min(160, map.getSize().y * 0.22) : 48;
+    map.fitBounds(L.latLngBounds(sites.map((s) => [s.lat, s.lon] as [number, number])), {
+      paddingTopLeft: [48, top], paddingBottomRight: [48, 48], maxZoom: 11,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, key]);
+  }, [map, key, topPad]);
 
   // Recalcula o tamanho quando o contêiner muda (ex.: TV liga, janela redimensiona).
   useEffect(() => {
@@ -177,11 +220,11 @@ function FitToSites({ sites }: { sites: Located[] }) {
 
 function MapLegend() {
   return (
-    <div className="map-legend">
+    <div className="map-legend" aria-label="Legenda do mapa">
       <span><i style={{ background: TONE_COLORS.ok }} /> Ok</span>
-      <span><i style={{ background: TONE_COLORS.warn }} /> Com problema</span>
-      <span><i style={{ background: TONE_COLORS.down }} /> Link fora</span>
-      <span><i style={{ background: TONE_COLORS.unknown }} /> Sem dados</span>
+      <span><i className="lg-glyph" style={{ background: TONE_COLORS.warn }}>!</i> Com problema</span>
+      <span><i className="lg-glyph" style={{ background: TONE_COLORS.down }}>✕</i> Link fora</span>
+      <span><i className="lg-glyph" style={{ background: TONE_COLORS.unknown }}>?</i> Sem dados</span>
     </div>
   );
 }

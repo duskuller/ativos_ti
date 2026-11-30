@@ -9,10 +9,11 @@
   --border-2: #2c3d61;
   --text: #e6edf7;
   --text-2: #b4c0d3;
-  --muted: #7d8aa3;
+  --muted: #8b98b0; /* contraste ≥ 4.5:1 nos painéis (WCAG AA) */
   --ok: #22c55e;
   --warn: #f59e0b;
   --down: #ef4444;
+  --down-strong: #dc2626; /* fundo sólido com texto branco (contraste AA) */
   --unknown: #64748b;
   --accent: #38bdf8;
   --accent-2: #0ea5e9;
@@ -89,7 +90,11 @@ input, select, textarea { font: inherit; color: inherit; }
   background: var(--panel-3); color: var(--text-2); vertical-align: 1px;
 }
 .tag-info { background: var(--accent-bg); color: var(--accent); }
-.tag-critical { background: var(--down); color: #fff; }
+.tag-critical { background: var(--down-strong); color: #fff; }
+
+/* Foco visível para quem navega pelo teclado. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
 
 .page-loading, .tv-message {
   height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -102,3 +107,6 @@ input, select, textarea { font: inherit; color: inherit; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: #3a4e78; }
+
+/* Texto só para leitores de tela. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

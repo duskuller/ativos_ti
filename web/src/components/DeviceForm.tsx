@@ -1,5 +1,5 @@
 // Formulário de equipamento (drawer). Campos avançados ficam recolhidos.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, errorMessage, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type SiteDto } from '../api';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, METHOD_LABELS } from '../lib/labels';
 import { Icon } from './Icon';
@@ -11,10 +11,21 @@ interface Props {
   allDevices: DeviceDto[];
   defaultSiteId?: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** keepOpen = true quando foi "Salvar e cadastrar outro". */
+  onSaved: (keepOpen: boolean) => void;
 }
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+// Nome de host precisa ter ao menos uma letra (senão "10.0.0.999" passaria como "nome").
+const HOSTNAME = /^(?=.*[a-z])[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
+
+/** Dica exibida conforme a categoria escolhida. */
+const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
+  Link: 'É o link principal da unidade? Marque "Porta de entrada" e "Crítico" logo abaixo.',
+  Firewall: 'Se for o roteador/firewall por onde a unidade sai, marque "Porta de entrada".',
+  Printer: 'Ative SNMP em "Avançado" para ver papel, toner e tampa aberta.',
+  IpPhone: 'Ramais costumam não responder ping; o NetMap testa a porta 5060 quando o ping falha.',
+};
 
 export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, onSaved }: Props) {
   const [form, setForm] = useState<DeviceInput>(() => device ? {
@@ -28,10 +39,12 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
   });
   const [advanced, setAdvanced] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const set = <K extends keyof DeviceInput>(k: K, v: DeviceInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof DeviceInput>(k: K, v: DeviceInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); };
 
   function setCategory(c: DeviceCategory) {
     setForm((f) => {
@@ -44,17 +57,25 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
 
   const switches = allDevices.filter((d) => d.category === 'Switch' && d.siteId === form.siteId && d.id !== device?.id);
 
-  async function save() {
+  async function save(another = false) {
+    const ip = form.ip.trim();
     if (!form.siteId) return setError('Escolha a unidade.');
-    if (!form.name.trim()) return setError('Informe o nome do equipamento.');
-    if (!IPV4.test(form.ip.trim()) && !/^[a-z0-9.-]+$/i.test(form.ip.trim())) return setError('IP ou nome de host inválido.');
-    if (form.method === 'Tcp' && !form.tcpPort) return setError('Informe a porta TCP.');
+    if (!form.name.trim()) return setError('Informe o nome do equipamento (ex.: Impressora Financeiro).');
+    if (!ip) return setError('Informe o IP do equipamento (ex.: 10.10.5.21).');
+    if (!IPV4.test(ip) && !HOSTNAME.test(ip)) {
+      return setError(/^[\d.]+$/.test(ip)
+        ? `"${ip}" não é um IP válido: são 4 números de 0 a 255 separados por ponto (ex.: 10.10.5.21).`
+        : `"${ip}" não é um IP nem um nome de host válido.`);
+    }
+    if (form.method === 'Tcp' && !form.tcpPort) return setError('Informe a porta TCP (em Avançado).');
+    const dup = allDevices.find((d) => d.ip === ip && d.id !== device?.id);
+    if (dup && !confirm(`Já existe um equipamento com o IP ${ip}: "${dup.name}" (${dup.siteName}). Cadastrar mesmo assim?`)) return;
     setSaving(true);
     setError(null);
     const body: DeviceInput = {
       ...form,
       name: form.name.trim(),
-      ip: form.ip.trim(),
+      ip,
       sector: form.sector?.trim() || null,
       tcpPort: form.tcpPort || null,
       snmpCommunity: form.snmpEnabled ? form.snmpCommunity?.trim() || 'public' : form.snmpCommunity?.trim() || null,
@@ -64,7 +85,16 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
     try {
       if (device) await api.devices.update(device.id, body);
       else await api.devices.create(body);
-      onSaved();
+      if (another) {
+        // Mantém unidade, categoria, setor e opções; limpa nome e IP para o próximo.
+        setForm((f) => ({ ...f, name: '', ip: '', isGateway: false }));
+        setSavedCount((n) => n + 1);
+        setSaving(false);
+        onSaved(true);
+        nameRef.current?.focus();
+        return;
+      }
+      onSaved(false);
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);
@@ -75,11 +105,22 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
     <Drawer
       title={device ? `Editar ${device.name}` : 'Novo equipamento'}
       onClose={onClose}
+      error={error}
       footer={<>
-        <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
+        <button className="btn btn-secondary" onClick={onClose}>{savedCount > 0 ? 'Fechar' : 'Cancelar'}</button>
+        {!device && (
+          <button className="btn btn-secondary" onClick={() => save(true)} disabled={saving} title="Salva e deixa o formulário aberto, com a mesma unidade e categoria">
+            Salvar e cadastrar outro
+          </button>
+        )}
+        <button className="btn btn-primary" onClick={() => save(false)} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
       </>}
     >
+      {savedCount > 0 && (
+        <div className="alert alert-ok" role="status">
+          <Icon name="checkCircle" size={16} /> {savedCount === 1 ? '1 equipamento salvo' : `${savedCount} equipamentos salvos`}. Preencha o próximo.
+        </div>
+      )}
       <div className="grid-2">
         <Field label="Unidade">
           <select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value, uplinkSwitchId: null }))}>
@@ -92,14 +133,17 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
           </select>
         </Field>
       </div>
-      <Field label="Nome">
-        <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Impressora Financeiro" autoFocus />
+      {CATEGORY_HINT[form.category] && !device && (
+        <small className="help block-help"><Icon name="info" size={13} /> {CATEGORY_HINT[form.category]}</small>
+      )}
+      <Field label="Nome *">
+        <input ref={nameRef} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Impressora Financeiro" autoFocus />
       </Field>
       <div className="grid-2">
-        <Field label="IP">
-          <input className="mono" value={form.ip} onChange={(e) => set('ip', e.target.value)} placeholder="10.10.5.21" />
+        <Field label="IP *" help="Ex.: 10.10.5.21 (ou nome de host)">
+          <input className="mono" value={form.ip} onChange={(e) => set('ip', e.target.value)} placeholder="Ex.: 10.10.5.21" autoComplete="off" spellCheck={false} />
         </Field>
-        <Field label="Setor">
+        <Field label="Setor" help="Aparece no painel: Filial – Setor">
           <input value={form.sector ?? ''} onChange={(e) => set('sector', e.target.value)} placeholder="Ex.: Financeiro" />
         </Field>
       </div>
@@ -167,7 +211,6 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
         </div>
       )}
 
-      {error && <div className="alert alert-down">{error}</div>}
     </Drawer>
   );
 }

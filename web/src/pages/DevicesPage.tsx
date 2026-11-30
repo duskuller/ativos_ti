@@ -1,5 +1,5 @@
 // Cadastro de equipamentos com filtros e formulário amigável.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage, type DeviceDto, type DeviceStatus } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
@@ -19,6 +19,16 @@ export function DevicesPage() {
   const category = params.get('categoria') ?? '';
   const status = params.get('status') ?? '';
   const text = params.get('q') ?? '';
+
+  // "?novo=1" (vindo do cadastro de unidade / primeiros passos) já abre o formulário.
+  useEffect(() => {
+    if (params.get('novo') === '1' && sites.data && sites.data.length > 0) {
+      setEditing('new');
+      const p = new URLSearchParams(params);
+      p.delete('novo');
+      setParams(p, { replace: true });
+    }
+  }, [params, sites.data, setParams]);
 
   function setFilter(key: string, value: string) {
     const p = new URLSearchParams(params);
@@ -72,7 +82,7 @@ export function DevicesPage() {
         </select>
         <div className="search-input">
           <Icon name="search" size={16} />
-          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor…" />
+          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor, unidade…" aria-label="Buscar equipamento" type="search" />
         </div>
         <span className="muted filters-count">{filtered.length} de {devices.data?.length ?? 0}</span>
       </div>
@@ -80,15 +90,19 @@ export function DevicesPage() {
       {devices.error && <ErrorBox error={devices.error} onRetry={devices.reload} />}
       {devices.loading && !devices.data && <Loading />}
       {noSites && (
-        <EmptyState icon="building" title="Cadastre uma unidade primeiro">
-          Os equipamentos pertencem a uma unidade. <Link to="/cadastro/unidades">Cadastrar unidades</Link> ou <Link to="/cadastro/importar-zabbix">importar do Zabbix</Link>.
+        <EmptyState
+          icon="building"
+          title="Cadastre uma unidade primeiro"
+          action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Unidades</Link>}
+        >
+          Cada equipamento pertence a uma unidade (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
         </EmptyState>
       )}
       {devices.data && devices.data.length > 0 && (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table cards-sm">
             <thead>
-              <tr><th>Status</th><th>Equipamento</th><th>IP</th><th>Unidade / Setor</th><th>Categoria</th><th>Motivo</th><th /></tr>
+              <tr><th>Status</th><th>Equipamento</th><th>IP</th><th>Unidade / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
@@ -100,26 +114,38 @@ export function DevicesPage() {
                     {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
                     {!d.enabled && <span className="tag">INATIVO</span>}
                   </td>
-                  <td className="mono">{d.ip}</td>
-                  <td>{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
-                  <td>{CATEGORY_LABELS[d.category]}</td>
-                  <td className="muted">{d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}</td>
+                  <td className="mono" data-label="IP">{d.ip}</td>
+                  <td data-label="Unidade">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
+                  <td data-label="Categoria">{CATEGORY_LABELS[d.category]}</td>
+                  <td className={d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
+                    {d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
+                  </td>
                   <td className="row-actions">
-                    <button className="icon-btn" title="Editar" onClick={() => setEditing(d)}><Icon name="edit" size={16} /></button>
-                    <button className="icon-btn danger" title="Excluir" onClick={() => remove(d)}><Icon name="trash" size={16} /></button>
+                    <button className="icon-btn" title="Editar" aria-label={`Editar ${d.name}`} onClick={() => setEditing(d)}><Icon name="edit" size={16} /></button>
+                    <button className="icon-btn danger" title="Excluir" aria-label={`Excluir ${d.name}`} onClick={() => remove(d)}><Icon name="trash" size={16} /></button>
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="muted center">Nenhum equipamento com esses filtros.</td></tr>
+                <tr><td colSpan={7} className="muted center">
+                  Nenhum equipamento com esses filtros.{' '}
+                  <button className="btn-link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Limpar filtros</button>
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
       )}
       {devices.data && devices.data.length === 0 && !noSites && (
-        <EmptyState icon="server" title="Nenhum equipamento cadastrado">
-          Clique em <b>Novo equipamento</b> ou <Link to="/cadastro/importar-zabbix">importe do Zabbix</Link>.
+        <EmptyState
+          icon="server"
+          title="Nenhum equipamento cadastrado"
+          action={<>
+            <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar o primeiro equipamento</button>
+            <Link className="btn btn-secondary" to="/cadastro/importar-zabbix"><Icon name="download" size={16} /> Importar do Zabbix</Link>
+          </>}
+        >
+          Cadastre o link, o roteador/firewall, switches, impressoras, ramais… Basta o <b>nome</b> e o <b>IP</b>; o resto já vem preenchido.
         </EmptyState>
       )}
 
@@ -130,7 +156,7 @@ export function DevicesPage() {
           allDevices={devices.data ?? []}
           defaultSiteId={siteId || undefined}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); void devices.reload(); }}
+          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); }}
         />
       )}
     </div>

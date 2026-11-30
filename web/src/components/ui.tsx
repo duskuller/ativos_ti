@@ -14,9 +14,12 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-/** Painel lateral (drawer) para formulários. Fecha com Esc. */
-export function Drawer({ title, onClose, children, footer, wide }: {
-  title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
+/**
+ * Painel lateral (drawer) para formulários. Fecha com Esc.
+ * `error` aparece fixo logo acima dos botões (sempre visível, mesmo com o formulário rolado).
+ */
+export function Drawer({ title, onClose, children, footer, wide, error }: {
+  title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; error?: string | null;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -31,6 +34,11 @@ export function Drawer({ title, onClose, children, footer, wide }: {
           <button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>
         </div>
         <div className="drawer-body">{children}</div>
+        {error && (
+          <div className="drawer-error" role="alert">
+            <Icon name="alert" size={16} /> <span>{error}</span>
+          </div>
+        )}
         {footer && <div className="drawer-foot">{footer}</div>}
       </div>
     </div>
@@ -84,24 +92,27 @@ export function CopyButton({ text, label = 'Copiar' }: { text: string; label?: s
 }
 
 export function Loading({ text = 'Carregando…' }: { text?: string }) {
-  return <div className="loading"><Icon name="refresh" className="spin" size={16} /> {text}</div>;
+  return <div className="loading" role="status"><Icon name="refresh" className="spin" size={16} /> {text}</div>;
 }
 
 export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => void }) {
   return (
-    <div className="alert alert-down">
+    <div className="alert alert-down" role="alert">
       <Icon name="alert" size={16} /> {error}
       {onRetry && <button className="btn btn-link" onClick={onRetry}>Tentar de novo</button>}
     </div>
   );
 }
 
-export function EmptyState({ icon = 'info', title, children }: { icon?: Parameters<typeof Icon>[0]['name']; title: string; children?: ReactNode }) {
+export function EmptyState({ icon = 'info', title, children, action }: {
+  icon?: Parameters<typeof Icon>[0]['name']; title: string; children?: ReactNode; action?: ReactNode;
+}) {
   return (
     <div className="empty">
       <Icon name={icon} size={32} />
       <h3>{title}</h3>
       {children && <div className="empty-body">{children}</div>}
+      {action && <div className="empty-action">{action}</div>}
     </div>
   );
 }

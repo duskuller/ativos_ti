@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { DARK_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from './tiles';
+import { StateOutlines } from '../dashboard/NetworkMap';
 
 interface Props {
   lat: number | null;
@@ -15,13 +16,16 @@ export function LocationPicker({ lat, lon, onPick }: Props) {
     <div className="location-picker">
       <MapContainer center={has ? [lat!, lon!] : DEFAULT_CENTER} zoom={has ? 13 : DEFAULT_ZOOM} className="picker-map">
         <TileLayer url={DARK_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" />
+        {/* Contorno dos estados (local): referência mesmo se o mapa de fundo não carregar. */}
+        <StateOutlines />
         <ClickHandler onPick={onPick} />
         <Recenter lat={lat} lon={lon} />
         {has && (
           <CircleMarker center={[lat!, lon!]} radius={9} pathOptions={{ color: '#e6edf7', weight: 2, fillColor: '#38bdf8', fillOpacity: 1 }} />
         )}
       </MapContainer>
-      <small className="help">Clique no mapa para ajustar a posição exata.</small>
+      {!has && <div className="picker-hint" aria-hidden><span>Clique no mapa para marcar a unidade</span></div>}
+      <small className="help">{has ? 'Clique em outro ponto para ajustar a posição.' : 'Clique no mapa para marcar onde fica a unidade.'}</small>
     </div>
   );
 }

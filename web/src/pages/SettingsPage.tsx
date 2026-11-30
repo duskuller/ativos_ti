@@ -4,6 +4,7 @@ import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
 import { CopyButton, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
+import { TV_DONE_KEY, setFlag } from '../components/GettingStarted';
 import { useAsync } from '../lib/useAsync';
 
 export function SettingsPage() {
@@ -59,16 +60,22 @@ export function SettingsPage() {
 
           <section className="panel">
             <h2 className="panel-title"><Icon name="tv" size={18} /> Link da TV</h2>
-            <p className="muted">Abra este link no navegador da TV para exibir o painel em tela cheia, sem login. Quem tiver o link consegue ver o painel (somente leitura).</p>
-            <div className="input-row">
-              <input className="mono" readOnly value={data.tvUrl} onFocus={(e) => e.target.select()} />
-              <CopyButton text={data.tvUrl} />
+            <p className="muted">Mostra o painel em tela cheia, sem menu e sem login. Quem tiver o link consegue ver o painel (somente leitura, não altera nada).</p>
+            <div className="input-row" onCopy={() => setFlag(TV_DONE_KEY)}>
+              <input className="mono" readOnly value={data.tvUrl} onFocus={(e) => e.target.select()} aria-label="Link da TV" />
+              <span onClick={() => setFlag(TV_DONE_KEY)}><CopyButton text={data.tvUrl} label="Copiar link" /></span>
             </div>
             <div className="btn-row">
-              <a className="btn btn-secondary" href={data.tvUrl} target="_blank" rel="noreferrer"><Icon name="externalLink" size={15} /> Abrir</a>
+              <a className="btn btn-secondary" href={data.tvUrl} target="_blank" rel="noreferrer" onClick={() => setFlag(TV_DONE_KEY)}><Icon name="externalLink" size={15} /> Abrir em nova aba</a>
               <button className="btn btn-danger-ghost" onClick={newLink}><Icon name="refresh" size={15} /> Gerar novo link</button>
             </div>
-            <p className="muted small">Dica: na TV, use o modo tela cheia do navegador (F11) e desative o descanso de tela.</p>
+            <h3 className="section-title">Na TV</h3>
+            <ol className="steps">
+              <li>Abra o navegador da TV (ou do mini PC ligado a ela) e cole o link. Dica: mande o link para você mesmo por e-mail/Teams e abra lá.</li>
+              <li>Aperte <b>F11</b> para tela cheia (o cursor do mouse some sozinho).</li>
+              <li>Desative o descanso de tela / economia de energia da TV.</li>
+            </ol>
+            <p className="muted small">O painel atualiza sozinho em tempo real; se a rede cair, ele reconecta sozinho. Se o link vazar, use <b>Gerar novo link</b>.</p>
           </section>
         </>
       )}

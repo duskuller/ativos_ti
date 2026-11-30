@@ -25,15 +25,15 @@ export function DashboardHeader({ snapshot, connection, tv }: Props) {
       </div>
 
       <div className="dash-totals">
-        <Total tone="ok" icon="checkCircle" value={totals.up} label="equipamentos ok" />
-        <Total tone={totals.problems > 0 ? 'down' : 'muted'} icon="alert" value={totals.problems} label="com problema" />
-        <Total tone="unknown" icon="wifiOff" value={totals.unreachable} label="sem acesso" />
-        <Total tone={totals.sitesLinkDown > 0 ? 'down' : 'muted'} icon="building" value={totals.sitesLinkDown} label="unidades com link fora" />
+        <Total tone="ok" icon="checkCircle" value={totals.up} label={totals.up === 1 ? 'equipamento ok' : 'equipamentos ok'} />
+        <Total tone={totals.problems > 0 ? 'down' : 'muted'} icon={totals.problems > 0 ? 'alert' : 'check'} value={totals.problems} label="com problema" />
+        <Total tone={totals.unreachable > 0 ? 'unknown' : 'muted'} icon="wifiOff" value={totals.unreachable} label="sem acesso" />
+        <Total tone={totals.sitesLinkDown > 0 ? 'down' : 'muted'} icon="building" value={totals.sitesLinkDown} label={totals.sitesLinkDown === 1 ? 'unidade com link fora' : 'unidades com link fora'} />
       </div>
 
       <div className="dash-right">
-        <div className={`agent-pill ${agentOk ? 'ok' : 'down'}`} title={agent.lastSeen ? `Último sinal: ${new Date(agent.lastSeen).toLocaleString('pt-BR')}` : undefined}>
-          <span className="dot" />
+        <div className={`agent-pill ${agentOk ? 'ok' : 'down'}`} role="status" title={agent.lastSeen ? `Último sinal: ${new Date(agent.lastSeen).toLocaleString('pt-BR')}` : undefined}>
+          <span className="dot" aria-hidden />
           {agentOk ? 'Monitorando' : agent.anyAgent ? 'Agente parado' : 'Sem agente'}
         </div>
         {connection === 'reconnecting' && (
@@ -47,9 +47,9 @@ export function DashboardHeader({ snapshot, connection, tv }: Props) {
   );
 }
 
-function Total({ tone, icon, value, label }: { tone: string; icon: 'checkCircle' | 'alert' | 'wifiOff' | 'building'; value: number; label: string }) {
+function Total({ tone, icon, value, label }: { tone: string; icon: 'checkCircle' | 'alert' | 'check' | 'wifiOff' | 'building'; value: number; label: string }) {
   return (
-    <div className={`total tone-${tone}`}>
+    <div className={`total tone-${tone}`} role="group" aria-label={`${value} ${label}`}>
       <Icon name={icon} size={22} className="total-icon" />
       <span className="total-value">{value}</span>
       <span className="total-label">{label}</span>
@@ -66,10 +66,12 @@ function Clock() {
   return (
     <div className="clock">
       <span className="clock-time">{now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<small>:{String(now.getSeconds()).padStart(2, '0')}</small></span>
-      <span className="clock-date">{now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })}</span>
+      <span className="clock-date">{capitalize(now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, ''))}</span>
     </div>
   );
 }
+
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function Logo({ size = 34 }: { size?: number }) {
   return (

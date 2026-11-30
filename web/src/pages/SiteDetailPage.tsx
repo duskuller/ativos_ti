@@ -82,7 +82,7 @@ export function SiteDetailPage() {
           sites={sites.data}
           allDevices={list}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); void devices.reload(); }}
+          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); }}
         />
       )}
     </div>

@@ -9,7 +9,10 @@ import { useAsync } from '../lib/useAsync';
 
 export function SitesPage() {
   const { data: sites, error, loading, reload } = useAsync(() => api.sites.list());
+  const devices = useAsync(() => api.devices.list());
   const [editing, setEditing] = useState<SiteDto | 'new' | null>(null);
+  const [created, setCreated] = useState<SiteDto | null>(null);
+  const gatewayName = (s: SiteDto) => devices.data?.find((d) => d.id === s.gatewayDeviceId || (d.siteId === s.id && d.isGateway))?.name;
 
   async function remove(s: SiteDto) {
     if (!confirm(`Excluir a unidade "${s.name}"? Os equipamentos dela também serão removidos.`)) return;
@@ -30,16 +33,33 @@ export function SitesPage() {
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !sites && <Loading />}
+      {created && (
+        <div className="alert alert-ok" role="status">
+          <Icon name="checkCircle" size={16} /> Unidade <b>{created.name}</b> cadastrada.
+          <span>Próximo passo:</span>
+          <Link className="btn btn-primary btn-sm" to={`/cadastro/equipamentos?unidade=${created.id}&novo=1`}>
+            <Icon name="plus" size={14} /> Cadastrar equipamentos desta unidade
+          </Link>
+          <button className="icon-btn" aria-label="Fechar aviso" onClick={() => setCreated(null)}><Icon name="x" size={14} /></button>
+        </div>
+      )}
       {sites && sites.length === 0 && (
-        <EmptyState icon="building" title="Nenhuma unidade cadastrada">
-          Cadastre a matriz e as filiais, ou <Link to="/cadastro/importar-zabbix">importe do Zabbix</Link>.
+        <EmptyState
+          icon="building"
+          title="Nenhuma unidade cadastrada"
+          action={<>
+            <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar a primeira unidade</button>
+            <Link className="btn btn-secondary" to="/cadastro/importar-zabbix"><Icon name="download" size={16} /> Importar do Zabbix</Link>
+          </>}
+        >
+          Comece pela <b>matriz</b> e depois cadastre as filiais. Cada unidade vira um ponto no mapa.
         </EmptyState>
       )}
       {sites && sites.length > 0 && (
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Unidade</th><th>Cidade / UF</th><th>Localização</th><th className="num">Equipamentos</th><th /></tr>
+              <tr><th>Unidade</th><th>Cidade / UF</th><th>Localização</th><th>Porta de entrada</th><th className="num">Equipamentos</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {[...sites].sort((a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.name.localeCompare(b.name)).map((s) => (
@@ -54,10 +74,21 @@ export function SitesPage() {
                       ? <span className="ok-text"><Icon name="pin" size={14} /> No mapa</span>
                       : <span className="warn-text"><Icon name="alert" size={14} /> Sem localização</span>}
                   </td>
-                  <td className="num">{s.deviceCount}</td>
+                  <td>
+                    {gatewayName(s)
+                      ? <span>{gatewayName(s)}</span>
+                      : s.deviceCount > 0
+                        ? <button className="btn-link warn-text" onClick={() => setEditing(s)} title="Sem porta de entrada, uma queda de link vira vários avisos soltos"><Icon name="alert" size={14} /> Definir</button>
+                        : <span className="muted">—</span>}
+                  </td>
+                  <td className="num">
+                    {s.deviceCount > 0
+                      ? <Link to={`/cadastro/equipamentos?unidade=${s.id}`}>{s.deviceCount}</Link>
+                      : <Link to={`/cadastro/equipamentos?unidade=${s.id}&novo=1`} className="small">+ cadastrar</Link>}
+                  </td>
                   <td className="row-actions">
-                    <button className="icon-btn" title="Editar" onClick={() => setEditing(s)}><Icon name="edit" size={16} /></button>
-                    <button className="icon-btn danger" title="Excluir" onClick={() => remove(s)}><Icon name="trash" size={16} /></button>
+                    <button className="icon-btn" title="Editar" aria-label={`Editar ${s.name}`} onClick={() => setEditing(s)}><Icon name="edit" size={16} /></button>
+                    <button className="icon-btn danger" title="Excluir" aria-label={`Excluir ${s.name}`} onClick={() => remove(s)}><Icon name="trash" size={16} /></button>
                   </td>
                 </tr>
               ))}
@@ -68,15 +99,18 @@ export function SitesPage() {
       {editing && (
         <SiteForm
           site={editing === 'new' ? null : editing}
+          isFirst={(sites?.length ?? 0) === 0}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); void reload(); }}
+          onSaved={(saved, isNew) => { setEditing(null); if (isNew) setCreated(saved); void reload(); void devices.reload(); }}
         />
       )}
     </div>
   );
 }
 
-function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: () => void; onSaved: () => void }) {
+function SiteForm({ site, isFirst, onClose, onSaved }: {
+  site: SiteDto | null; isFirst: boolean; onClose: () => void; onSaved: (s: SiteDto, isNew: boolean) => void;
+}) {
   const [form, setForm] = useState<SiteInput>(() => ({
     name: site?.name ?? '',
     city: site?.city ?? '',
@@ -84,28 +118,32 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
     address: site?.address ?? '',
     latitude: site?.latitude ?? null,
     longitude: site?.longitude ?? null,
-    isHeadquarters: site?.isHeadquarters ?? false,
+    isHeadquarters: site?.isHeadquarters ?? isFirst, // a primeira unidade costuma ser a matriz
     gatewayDeviceId: site?.gatewayDeviceId ?? null,
   }));
   const [query, setQuery] = useState(site?.address ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [geoFail, setGeoFail] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const devices = useAsync<DeviceDto[]>(() => (site ? api.devices.list(site.id) : Promise.resolve([])), [site?.id]);
 
-  const set = <K extends keyof SiteInput>(k: K, v: SiteInput[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof SiteInput>(k: K, v: SiteInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); };
 
   async function locate() {
     if (!query.trim()) return;
     setSearching(true);
-    setError(null);
+    setGeoFail(false);
+    setResults(null);
     try {
       const r = await api.geocode(query.trim());
-      setResults(r);
-      if (r.length === 1) pick(r[0]);
-    } catch (e) {
-      setError(errorMessage(e));
+      if (r.length === 0) setGeoFail(true);
+      else if (r.length === 1) pick(r[0]);
+      else setResults(r);
+    } catch {
+      // Sem internet no servidor, serviço fora etc.: o caminho alternativo é clicar no mapa.
+      setGeoFail(true);
     } finally {
       setSearching(false);
     }
@@ -114,10 +152,11 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
   function pick(r: GeocodeResult) {
     setForm((f) => ({ ...f, latitude: r.lat, longitude: r.lon, address: f.address || r.label }));
     setResults(null);
+    setGeoFail(false);
   }
 
   async function save() {
-    if (!form.name.trim()) { setError('Informe o nome da unidade.'); return; }
+    if (!form.name.trim()) { setError('Informe o nome da unidade (ex.: Filial Recife).'); return; }
     setSaving(true);
     setError(null);
     const body: SiteInput = {
@@ -128,9 +167,8 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
       address: form.address?.trim() || null,
     };
     try {
-      if (site) await api.sites.update(site.id, body);
-      else await api.sites.create(body);
-      onSaved();
+      const saved = site ? await api.sites.update(site.id, body) : await api.sites.create(body);
+      onSaved(saved, !site);
     } catch (e) {
       setError(errorMessage(e));
       setSaving(false);
@@ -141,21 +179,23 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
     <Drawer
       title={site ? `Editar ${site.name}` : 'Nova unidade'}
       onClose={onClose}
+      error={error}
       footer={<>
         <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
       </>}
     >
-      <Field label="Nome da unidade">
+      <Field label="Nome da unidade *">
         <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Filial Recife" autoFocus />
       </Field>
       <div className="grid-2">
         <Field label="Cidade"><input value={form.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>
-        <Field label="UF"><input value={form.state ?? ''} maxLength={2} onChange={(e) => set('state', e.target.value)} placeholder="PE" /></Field>
+        <Field label="UF"><input value={form.state ?? ''} maxLength={2} onChange={(e) => set('state', e.target.value.toUpperCase())} placeholder="PE" /></Field>
       </div>
       <Check label="É a matriz" help="As linhas do mapa saem da matriz para cada filial." checked={form.isHeadquarters} onChange={(v) => set('isHeadquarters', v)} />
 
       <h3 className="section-title">Localização no mapa</h3>
+      <p className="help section-help">Digite o CEP ou endereço e clique em <b>Localizar</b> — ou simplesmente <b>clique no mapa</b> no local da unidade.</p>
       <Field label="Endereço ou CEP">
         <div className="input-row">
           <input
@@ -169,9 +209,15 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
           </button>
         </div>
       </Field>
+      {geoFail && (
+        <div className="alert alert-warn" role="status">
+          <Icon name="pin" size={16} />
+          <span>Não encontramos esse endereço automaticamente. <b>Sem problema: clique no mapa abaixo</b>, no ponto da cidade da unidade (dá para dar zoom com a roda do mouse). A posição não precisa ser exata.</span>
+        </div>
+      )}
       {results && (
         <div className="geo-results">
-          {results.length === 0 && <div className="muted">Nada encontrado. Tente outro endereço ou clique no mapa.</div>}
+          <div className="small muted">Escolha o resultado certo:</div>
           {results.map((r, i) => (
             <button type="button" key={i} className="geo-result" onClick={() => pick(r)}>
               <Icon name="pin" size={14} /> {r.label}
@@ -183,21 +229,22 @@ function SiteForm({ site, onClose, onSaved }: { site: SiteDto | null; onClose: (
       <div className="coords muted">
         {form.latitude != null && form.longitude != null
           ? <>Lat {form.latitude.toFixed(5)}, Lon {form.longitude.toFixed(5)} <button type="button" className="btn btn-link" onClick={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))}>limpar</button></>
-          : 'Sem localização definida.'}
+          : <span className="warn-text">Sem localização: a unidade não aparece no mapa até você marcar o ponto.</span>}
       </div>
 
       <h3 className="section-title">Porta de entrada</h3>
       <Field
         label="Porta de entrada (link/roteador)"
-        help="Se este equipamento cair, a unidade aparece como LINK FORA e os demais ficam cinza (sem acesso), gerando um aviso só."
+        help={site
+          ? 'Se este equipamento cair, a unidade aparece como LINK FORA e os demais ficam cinza (sem acesso), gerando um aviso só.'
+          : 'Depois de salvar, cadastre os equipamentos da unidade e volte aqui para escolher qual é o link/roteador (ou marque "Porta de entrada" no cadastro do equipamento).'}
       >
         <select value={form.gatewayDeviceId ?? ''} onChange={(e) => set('gatewayDeviceId', e.target.value || null)} disabled={!site}>
-          <option value="">{site ? '— Nenhum —' : 'Salve a unidade e cadastre os equipamentos primeiro'}</option>
+          <option value="">{site ? (devices.data?.length ? '— Nenhum —' : '— Nenhum equipamento nesta unidade ainda —') : 'Disponível depois de salvar'}</option>
           {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.ip})</option>)}
         </select>
       </Field>
 
-      {error && <div className="alert alert-down">{error}</div>}
     </Drawer>
   );
 }

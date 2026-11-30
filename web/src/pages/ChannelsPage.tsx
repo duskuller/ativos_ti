@@ -35,7 +35,14 @@ export function ChannelsPage() {
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data && <Loading />}
       {data && data.length === 0 && (
-        <EmptyState icon="bell" title="Nenhum canal de aviso">Cadastre um e-mail ou um canal do Teams para receber alertas.</EmptyState>
+        <EmptyState
+          icon="bell"
+          title="Nenhum canal de aviso"
+          action={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar e-mail ou Teams</button>}
+        >
+          Sem canal, os problemas aparecem só no painel. Cadastre um e-mail ou um canal do Microsoft Teams para ser avisado
+          quando um <b>link cair</b>, um <b>equipamento crítico</b> parar ou o <b>agente</b> ficar sem sinal — e quando voltarem.
+        </EmptyState>
       )}
       {data && data.length > 0 && (
         <div className="card-list">
@@ -45,12 +52,12 @@ export function ChannelsPage() {
               <div className="list-card-body">
                 <div className="strong">{c.name} {!c.enabled && <span className="tag">INATIVO</span>}</div>
                 <div className="muted small ellipsis">{c.type === 'Email' ? c.target : 'Microsoft Teams · webhook configurado'}</div>
-                {testing[c.id] && <div className={`small ${testing[c.id].startsWith('✓') ? 'ok-text' : testing[c.id].startsWith('Falhou') ? 'down-text' : 'muted'}`}>{testing[c.id]}</div>}
+                {testing[c.id] && <div role="status" className={`small ${testing[c.id].startsWith('✓') ? 'ok-text' : testing[c.id].startsWith('Falhou') ? 'down-text' : 'muted'}`}>{testing[c.id]}</div>}
               </div>
               <div className="row-actions">
                 <button className="btn btn-secondary" onClick={() => test(c)}><Icon name="send" size={15} /> Enviar teste</button>
-                <button className="icon-btn" title="Editar" onClick={() => setEditing(c)}><Icon name="edit" size={16} /></button>
-                <button className="icon-btn danger" title="Excluir" onClick={() => remove(c)}><Icon name="trash" size={16} /></button>
+                <button className="icon-btn" title="Editar" aria-label={`Editar ${c.name}`} onClick={() => setEditing(c)}><Icon name="edit" size={16} /></button>
+                <button className="icon-btn danger" title="Excluir" aria-label={`Excluir ${c.name}`} onClick={() => remove(c)}><Icon name="trash" size={16} /></button>
               </div>
             </div>
           ))}
@@ -73,6 +80,10 @@ function ChannelForm({ channel, onClose, onSaved }: { channel: ChannelDto | null
   async function save() {
     if (!form.name.trim()) return setError('Dê um nome ao canal.');
     if (!form.target.trim()) return setError(form.type === 'Email' ? 'Informe ao menos um destinatário.' : 'Cole a URL do webhook.');
+    if (form.type === 'Email') {
+      const bad = form.target.split(/[,;]/).map((x) => x.trim()).filter((x) => x && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+      if (bad.length) return setError(`E-mail inválido: ${bad.join(', ')}. Separe vários e-mails por vírgula.`);
+    }
     if (form.type === 'Teams' && !/^https:\/\//i.test(form.target.trim())) return setError('A URL do webhook deve começar com https://');
     setSaving(true);
     setError(null);
@@ -91,6 +102,7 @@ function ChannelForm({ channel, onClose, onSaved }: { channel: ChannelDto | null
     <Drawer
       title={channel ? `Editar ${channel.name}` : 'Novo canal de aviso'}
       onClose={onClose}
+      error={error}
       footer={<>
         <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
@@ -107,7 +119,7 @@ function ChannelForm({ channel, onClose, onSaved }: { channel: ChannelDto | null
         <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === 'Email' ? 'Ex.: Equipe de TI' : 'Ex.: Canal NOC no Teams'} />
       </Field>
       {form.type === 'Email' ? (
-        <Field label="Destinatários" help="Separe vários e-mails por vírgula.">
+        <Field label="Destinatários" help="Separe vários e-mails por vírgula. O envio usa o servidor de e-mail (SMTP) configurado na instalação do NetMap.">
           <input value={form.target} onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} placeholder="ti@empresa.com.br, noc@empresa.com.br" />
         </Field>
       ) : (
@@ -127,7 +139,7 @@ function ChannelForm({ channel, onClose, onSaved }: { channel: ChannelDto | null
         </>
       )}
       <Check label="Ativo" checked={form.enabled} onChange={(v) => setForm((f) => ({ ...f, enabled: v }))} />
-      {error && <div className="alert alert-down">{error}</div>}
+      <p className="muted small">Depois de salvar, use <b>Enviar teste</b> para conferir se o aviso chega.</p>
     </Drawer>
   );
 }
