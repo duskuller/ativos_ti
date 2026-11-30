@@ -1,0 +1,75 @@
+# PostgreSQL para o NetMap (Windows)
+
+O NetMap guarda tudo (unidades, equipamentos, histórico) num banco **PostgreSQL 16 ou mais novo**.
+Normalmente ele fica no **mesmo servidor** do IIS.
+
+## 1. Instalar o PostgreSQL
+
+1. Abra <https://www.postgresql.org/download/windows/> e clique em **Download the installer**
+   (instalador da EDB).
+2. Baixe a versão mais nova para **Windows x86-64** (16, 17 ou superior).
+3. Execute o instalador e aceite o padrão em quase tudo:
+   - **Componentes**: deixe marcados *PostgreSQL Server* e *Command Line Tools*
+     (o *Stack Builder* e o *pgAdmin* são opcionais).
+   - **Senha**: defina a senha do superusuário `postgres`. **Anote** num lugar seguro.
+   - **Porta**: `5432`.
+   - **Locale**: *Default locale*.
+4. Ao final, desmarque "Launch Stack Builder" e clique em **Finish**.
+
+O serviço do Windows `postgresql-x64-<versão>` já fica com início automático.
+
+> Não é preciso abrir a porta 5432 no firewall: o NetMap acessa o banco pelo próprio servidor (`localhost`).
+
+## 2. Criar o usuário e o banco do NetMap
+
+### Opção A — script (recomendado)
+
+Abra o **Windows PowerShell como Administrador**, entre na pasta `deploy\postgres` e rode:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\create-database.ps1
+```
+
+Ele pede a senha do `postgres` e uma senha **nova** para o usuário `netmap`.
+Evite aspas (`"` e `'`) na senha para não complicar.
+
+### Opção B — manual com o psql
+
+1. Abra o **Prompt de Comando** e rode (troque `17` pela versão instalada):
+
+   ```bat
+   "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -h localhost
+   ```
+
+2. Digite a senha do `postgres` e execute (troque a senha):
+
+   ```sql
+   CREATE USER netmap WITH PASSWORD 'TroqueEstaSenha!';
+   CREATE DATABASE netmap OWNER netmap;
+   \q
+   ```
+
+O mesmo conteúdo está em [`create-database.sql`](create-database.sql).
+
+## 3. Pronto
+
+Não é preciso criar tabelas: o NetMap cria e atualiza as tabelas sozinho quando inicia.
+A *connection string* fica assim (o `install-iis.ps1` monta para você):
+
+```
+Host=localhost;Port=5432;Database=netmap;Username=netmap;Password=SUA_SENHA
+```
+
+## Backup rápido
+
+```bat
+"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U netmap -h localhost -Fc -f C:\Backup\netmap.dump netmap
+```
+
+Restaurar (num banco vazio):
+
+```bat
+"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -U netmap -h localhost -d netmap --clean --if-exists C:\Backup\netmap.dump
+```
+
+Dica: agende o backup no **Agendador de Tarefas** do Windows (diariamente).

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NetMap.Agent/NetMap.Agent.csproj" />
+    <Project Path="src/NetMap.Server/NetMap.Server.csproj" />
+    <Project Path="src/NetMap.Shared/NetMap.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NetMap.Tests/NetMap.Tests.csproj" />
+  </Folder>
+</Solution>

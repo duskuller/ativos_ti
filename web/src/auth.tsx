@@ -1,0 +1,65 @@
+// Contexto de autenticação (cookie) e guarda de rotas de administração.
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { api, setUnauthorizedHandler, type Me } from './api';
+
+interface AuthState {
+  me: Me | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      setMe(await api.auth.me());
+    } catch {
+      setMe(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    // Qualquer 401 numa chamada de admin derruba a sessão local → RequireAuth manda para /login.
+    setUnauthorizedHandler(() => setMe(null));
+    return () => setUnauthorizedHandler(null);
+  }, [refresh]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    setMe(await api.auth.login(email, password));
+  }, []);
+
+  const logout = useCallback(async () => {
+    try { await api.auth.logout(); } finally { setMe(null); }
+  }, []);
+
+  return <AuthContext.Provider value={{ me, loading, login, logout, refresh }}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth fora do AuthProvider');
+  return ctx;
+}
+
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const { me, loading } = useAuth();
+  const location = useLocation();
+  // ?mock=1 permite ver o painel de demonstração sem servidor.
+  const mock = new URLSearchParams(location.search).get('mock') === '1';
+  if (loading && !mock) return <div className="page-loading">Carregando…</div>;
+  if (!me && !mock) {
+    const next = location.pathname + location.search;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
+  return <>{children}</>;
+}

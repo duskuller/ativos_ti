@@ -1,0 +1,6 @@
+# Caddy: HTTPS automatico (Let's Encrypt) para o dominio em DOMAIN.
+# WebSocket (SignalR /hubs/status) passa direto pelo reverse_proxy.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy server:8080
+}

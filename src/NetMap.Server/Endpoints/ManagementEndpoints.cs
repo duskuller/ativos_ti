@@ -1,0 +1,425 @@
+using System.Net;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NetMap.Server.Data;
+using NetMap.Server.Services;
+using NetMap.Shared;
+
+namespace NetMap.Server.Endpoints;
+
+/// <summary>Painel, cadastro (unidades, equipamentos, canais, agentes), histórico e configurações.</summary>
+public static class ManagementEndpoints
+{
+    public sealed record SiteDto(Guid Id, string Name, string? City, string? State, string? Address, double? Latitude,
+        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId, int DeviceCount);
+    public sealed record SiteInput(string Name, string? City, string? State, string? Address, double? Latitude,
+        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId);
+
+    public sealed record DeviceDto(Guid Id, Guid SiteId, string SiteName, string Name, string? Sector, string Ip,
+        DeviceCategory Category, CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled,
+        string? SnmpCommunity, int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway,
+        DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details);
+    public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
+        CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
+        int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway);
+
+    public sealed record ChannelDto(Guid Id, ChannelType Type, string Name, string Target, bool Enabled);
+    public sealed record ChannelInput(ChannelType Type, string Name, string Target, bool Enabled);
+    public sealed record AgentInput(string Name);
+    public sealed record SettingsInput(string TenantName);
+    public sealed record ZabbixPreviewInput(string Url, string Token);
+    public sealed record ZabbixImportSite(string GroupId, string Name, double? Latitude, double? Longitude);
+    public sealed record ZabbixImportDevice(string HostId, string GroupId, string Name, string Ip, DeviceCategory Category,
+        string? Sector, bool SnmpEnabled, string? SnmpCommunity);
+    public sealed record ZabbixImportInput(IReadOnlyList<ZabbixImportSite> Sites, IReadOnlyList<ZabbixImportDevice> Devices);
+
+    private static Guid Tenant(ClaimsPrincipal u) => Guid.Parse(u.FindFirstValue(Claims.Tenant)!);
+
+    public static void MapManagement(this WebApplication app)
+    {
+        var read = app.MapGroup("/api").RequireAuthorization();
+        var admin = app.MapGroup("/api").RequireAuthorization("admin");
+
+        // ---------- Painel ----------
+        read.MapGet("/dashboard", (ClaimsPrincipal u, DashboardBuilder b, CancellationToken ct) => b.BuildAsync(Tenant(u), ct));
+
+        // ---------- Unidades ----------
+        admin.MapGet("/sites", async (AppDb db) =>
+            (await db.Sites.AsNoTracking().OrderByDescending(s => s.IsHeadquarters).ThenBy(s => s.Name)
+                .Select(s => new { s, Count = s.Devices.Count }).ToListAsync())
+            .Select(x => ToDto(x.s, x.Count)));
+
+        admin.MapPost("/sites", async (SiteInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            if (Validate(input) is { } err) return err;
+            var site = new Site { TenantId = Tenant(u) };
+            await ApplyAsync(db, site, input);
+            db.Sites.Add(site);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(site.TenantId);
+            return Results.Ok(ToDto(site, 0));
+        });
+
+        admin.MapPut("/sites/{id:guid}", async (Guid id, SiteInput input, AppDb db, StatusBroadcaster b) =>
+        {
+            if (Validate(input) is { } err) return err;
+            var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == id);
+            if (site is null) return Results.NotFound();
+            await ApplyAsync(db, site, input);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(site.TenantId);
+            return Results.Ok(ToDto(site, await db.Devices.CountAsync(d => d.SiteId == id)));
+        });
+
+        admin.MapDelete("/sites/{id:guid}", async (Guid id, AppDb db, StatusBroadcaster b) =>
+        {
+            var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == id);
+            if (site is null) return Results.NotFound();
+            var deviceIds = await db.Devices.Where(d => d.SiteId == id).Select(d => d.Id).ToListAsync();
+            await db.Devices.Where(d => d.UplinkSwitchId != null && deviceIds.Contains(d.UplinkSwitchId.Value))
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
+            db.Sites.Remove(site);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(site.TenantId);
+            return Results.NoContent();
+        });
+
+        // ---------- Equipamentos ----------
+        admin.MapGet("/devices", async (Guid? siteId, AppDb db) =>
+        {
+            var q = db.Devices.AsNoTracking().Include(d => d.Site).Include(d => d.State).AsQueryable();
+            if (siteId is not null) q = q.Where(d => d.SiteId == siteId);
+            var list = await q.OrderBy(d => d.Site!.Name).ThenBy(d => d.Category).ThenBy(d => d.Name).ToListAsync();
+            return list.Select(ToDto);
+        });
+
+        admin.MapPost("/devices", async (DeviceInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var device = new Device { TenantId = Tenant(u) };
+            if (await ApplyAsync(db, device, input) is { } err) return err;
+            db.Devices.Add(device);
+            await SetGatewayAsync(db, device, input.IsGateway);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(device.TenantId);
+            device.Site = await db.Sites.FirstAsync(s => s.Id == device.SiteId);
+            return Results.Ok(ToDto(device));
+        });
+
+        admin.MapPut("/devices/{id:guid}", async (Guid id, DeviceInput input, AppDb db, StatusBroadcaster b) =>
+        {
+            var device = await db.Devices.Include(d => d.State).FirstOrDefaultAsync(d => d.Id == id);
+            if (device is null) return Results.NotFound();
+            var oldSite = device.SiteId;
+            if (await ApplyAsync(db, device, input) is { } err) return err;
+            if (oldSite != device.SiteId)
+                await db.Sites.Where(s => s.Id == oldSite && s.GatewayDeviceId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
+            await SetGatewayAsync(db, device, input.IsGateway);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(device.TenantId);
+            device.Site = await db.Sites.FirstAsync(s => s.Id == device.SiteId);
+            return Results.Ok(ToDto(device));
+        });
+
+        admin.MapDelete("/devices/{id:guid}", async (Guid id, AppDb db, StatusBroadcaster b) =>
+        {
+            var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
+            if (device is null) return Results.NotFound();
+            await db.Sites.Where(s => s.GatewayDeviceId == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
+            await db.Devices.Where(d => d.UplinkSwitchId == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
+            db.Devices.Remove(device);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(device.TenantId);
+            return Results.NoContent();
+        });
+
+        // ---------- Canais de aviso ----------
+        admin.MapGet("/channels", async (AppDb db) =>
+            (await db.Channels.AsNoTracking().OrderBy(c => c.Name).ToListAsync()).Select(ToDto));
+
+        admin.MapPost("/channels", async (ChannelInput input, AppDb db, ClaimsPrincipal u) =>
+        {
+            if (Validate(input) is { } err) return err;
+            var ch = new NotificationChannel { TenantId = Tenant(u), Type = input.Type, Name = input.Name.Trim(), Target = input.Target.Trim(), Enabled = input.Enabled };
+            db.Channels.Add(ch);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(ch));
+        });
+
+        admin.MapPut("/channels/{id:guid}", async (Guid id, ChannelInput input, AppDb db) =>
+        {
+            if (Validate(input) is { } err) return err;
+            var ch = await db.Channels.FirstOrDefaultAsync(c => c.Id == id);
+            if (ch is null) return Results.NotFound();
+            (ch.Type, ch.Name, ch.Target, ch.Enabled) = (input.Type, input.Name.Trim(), input.Target.Trim(), input.Enabled);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(ch));
+        });
+
+        admin.MapDelete("/channels/{id:guid}", async (Guid id, AppDb db) =>
+        {
+            var n = await db.Channels.Where(c => c.Id == id).ExecuteDeleteAsync();
+            return n == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
+        admin.MapPost("/channels/{id:guid}/test", async (Guid id, AppDb db, IEnumerable<INotificationSender> senders, CancellationToken ct) =>
+        {
+            var ch = await db.Channels.FirstOrDefaultAsync(c => c.Id == id, ct);
+            if (ch is null) return Results.NotFound();
+            var sender = senders.First(s => s.Type == ch.Type);
+            var evt = new NotifyEvent(ch.TenantId, NotifyKind.LinkUp, "Teste", "Teste de aviso do NetMap",
+                "Se você está lendo isto, os avisos deste canal estão funcionando.", DateTimeOffset.UtcNow);
+            try
+            {
+                await sender.SendAsync(ch, new OutgoingMessage("✅ Teste de aviso do NetMap", [evt]), ct);
+                return Results.Ok(new { ok = true, error = (string?)null });
+            }
+            catch (Exception ex)
+            {
+                return Results.Ok(new { ok = false, error = (string?)ex.Message });
+            }
+        });
+
+        // ---------- Agentes ----------
+        admin.MapGet("/agents", async (AppDb db) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            return (await db.Agents.AsNoTracking().OrderBy(a => a.Name).ToListAsync()).Select(a => new
+            {
+                a.Id, a.Name, a.KeyPrefix, a.LastSeen, a.Version,
+                Online = a.LastSeen != null && now - a.LastSeen < DashboardBuilder.AgentOfflineAfter,
+            });
+        });
+
+        admin.MapPost("/agents", async (AgentInput input, AppDb db, ClaimsPrincipal u) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Name)) return Problem("Informe um nome para o agente.");
+            var key = Keys.NewAgentKey();
+            var agent = new Agent { TenantId = Tenant(u), Name = input.Name.Trim(), KeyHash = Keys.Hash(key), KeyPrefix = key[..10] };
+            db.Agents.Add(agent);
+            await db.SaveChangesAsync();
+            return Results.Ok(new { agent.Id, agent.Name, Key = key });
+        });
+
+        admin.MapDelete("/agents/{id:guid}", async (Guid id, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var n = await db.Agents.Where(a => a.Id == id).ExecuteDeleteAsync();
+            b.RequestUpdate(Tenant(u));
+            return n == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
+        // ---------- Geolocalização ----------
+        admin.MapGet("/geocode", (string q, Geocoder geo, CancellationToken ct) => geo.SearchAsync(q, ct));
+
+        // ---------- Zabbix ----------
+        admin.MapPost("/zabbix/preview", async (ZabbixPreviewInput input, AppDb db, ZabbixClient zabbix, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.Url) || string.IsNullOrWhiteSpace(input.Token))
+                return Problem("Informe o endereço do Zabbix e o token de API.");
+            var imported = (await db.Devices.Where(d => d.ZabbixHostId != null).Select(d => d.ZabbixHostId!).ToListAsync(ct)).ToHashSet();
+            var sites = await db.Sites.Where(s => s.ZabbixGroupId != null).ToDictionaryAsync(s => s.ZabbixGroupId!, s => s.Id, ct);
+            try { return Results.Ok(await zabbix.PreviewAsync(input.Url, input.Token, imported, sites, ct)); }
+            catch (ZabbixException ex) { return Problem(ex.Message); }
+        });
+
+        admin.MapPost("/zabbix/import", async (ZabbixImportInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var tenantId = Tenant(u);
+            var sitesByGroup = await db.Sites.Where(s => s.ZabbixGroupId != null).ToDictionaryAsync(s => s.ZabbixGroupId!);
+            var sitesCreated = 0;
+            foreach (var s in input.Sites ?? [])
+            {
+                if (sitesByGroup.ContainsKey(s.GroupId) || string.IsNullOrWhiteSpace(s.Name)) continue;
+                var site = new Site { TenantId = tenantId, Name = s.Name.Trim(), ZabbixGroupId = s.GroupId, Latitude = s.Latitude, Longitude = s.Longitude };
+                db.Sites.Add(site);
+                sitesByGroup[s.GroupId] = site;
+                sitesCreated++;
+            }
+            var imported = (await db.Devices.Where(d => d.ZabbixHostId != null).Select(d => d.ZabbixHostId!).ToListAsync()).ToHashSet();
+            var devicesCreated = 0;
+            foreach (var d in input.Devices ?? [])
+            {
+                if (imported.Contains(d.HostId) || !sitesByGroup.TryGetValue(d.GroupId, out var site)) continue;
+                if (!IPAddress.TryParse(d.Ip, out _) && Uri.CheckHostName(d.Ip) == UriHostNameType.Unknown) continue;
+                db.Devices.Add(new Device
+                {
+                    TenantId = tenantId, SiteId = site.Id, Name = d.Name.Trim(), Ip = d.Ip.Trim(), Category = d.Category,
+                    Sector = string.IsNullOrWhiteSpace(d.Sector) ? null : d.Sector.Trim(), ZabbixHostId = d.HostId,
+                    TcpPort = CategoryInfo.DefaultTcpPort(d.Category), SnmpEnabled = d.SnmpEnabled,
+                    SnmpCommunity = d.SnmpEnabled ? d.SnmpCommunity ?? "public" : null,
+                });
+                imported.Add(d.HostId);
+                devicesCreated++;
+            }
+            await db.SaveChangesAsync();
+            b.RequestUpdate(tenantId);
+            return Results.Ok(new { sitesCreated, devicesCreated });
+        });
+
+        // ---------- Histórico ----------
+        admin.MapGet("/outages", async (int? days, AppDb db) =>
+        {
+            var period = TimeSpan.FromDays(Math.Clamp(days ?? 30, 1, 365));
+            var now = DateTimeOffset.UtcNow;
+            var from = now - period;
+            var outages = await db.Outages.AsNoTracking()
+                .Where(o => o.StartedAt >= from || o.EndedAt == null || o.EndedAt >= from)
+                .OrderByDescending(o => o.StartedAt).Take(2000).ToListAsync();
+            var devices = await db.Devices.AsNoTracking().ToDictionaryAsync(d => d.Id);
+            var sites = await db.Sites.AsNoTracking().ToListAsync();
+            var siteNames = sites.ToDictionary(s => s.Id, s => s.Name);
+
+            var items = outages.Select(o =>
+            {
+                var d = devices.GetValueOrDefault(o.DeviceId);
+                var start = o.StartedAt < from ? from : o.StartedAt;
+                return new
+                {
+                    o.Id, SiteName = siteNames.GetValueOrDefault(o.SiteId, "?"), DeviceName = d?.Name ?? "(removido)",
+                    Ip = d?.Ip ?? "", Category = d?.Category ?? DeviceCategory.Other, o.Status, o.Reason, o.StartedAt, o.EndedAt,
+                    DurationSeconds = (long)((o.EndedAt ?? now) - o.StartedAt).TotalSeconds,
+                };
+            }).ToList();
+
+            // Disponibilidade = tempo sem queda do link (porta de entrada) da unidade no período.
+            var availability = sites.Where(s => s.GatewayDeviceId != null).OrderBy(s => s.Name).Select(s =>
+            {
+                var down = outages.Where(o => o.DeviceId == s.GatewayDeviceId && o.Status == DeviceStatus.Down)
+                    .Sum(o => ((o.EndedAt ?? now) - (o.StartedAt < from ? from : o.StartedAt)).TotalSeconds);
+                var pct = Math.Round(100 * (1 - down / period.TotalSeconds), 2);
+                return new { SiteId = s.Id, SiteName = s.Name, Percent = Math.Clamp(pct, 0, 100) };
+            }).ToList();
+            return Results.Ok(new { items, availability });
+        });
+
+        // ---------- Configurações ----------
+        admin.MapGet("/settings", async (AppDb db, ClaimsPrincipal u, HttpContext http, IConfiguration config) =>
+        {
+            var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
+            return Results.Ok(new { tenantName = t.Name, tvUrl = TvUrl(http, config, t.TvToken) });
+        });
+
+        admin.MapPut("/settings", async (SettingsInput input, AppDb db, ClaimsPrincipal u) =>
+        {
+            if (string.IsNullOrWhiteSpace(input.TenantName)) return Problem("Informe o nome da empresa.");
+            var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
+            t.Name = input.TenantName.Trim();
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/settings/tv-token", async (AppDb db, ClaimsPrincipal u, HttpContext http, IConfiguration config) =>
+        {
+            var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
+            t.TvToken = Guid.NewGuid().ToString("N");
+            await db.SaveChangesAsync();
+            return Results.Ok(new { tvUrl = TvUrl(http, config, t.TvToken) });
+        });
+    }
+
+    private static string TvUrl(HttpContext http, IConfiguration config, string token)
+    {
+        var configured = config["App:PublicUrl"];
+        var baseUrl = string.IsNullOrWhiteSpace(configured)
+            ? $"{http.Request.Scheme}://{http.Request.Host}{http.Request.PathBase}"
+            : configured.TrimEnd('/');
+        return $"{baseUrl}/api/tv/enter?k={token}";
+    }
+
+    private static IResult Problem(string message) => Results.BadRequest(new { error = message });
+
+    private static IResult? Validate(SiteInput i)
+    {
+        if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome da unidade.");
+        if (i.Latitude is < -90 or > 90 || i.Longitude is < -180 or > 180) return Problem("Coordenadas inválidas.");
+        return null;
+    }
+
+    private static IResult? Validate(ChannelInput i)
+    {
+        if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe um nome para o canal.");
+        if (i.Type == ChannelType.Teams &&
+            (!Uri.TryCreate(i.Target?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+            return Problem("Cole a URL completa (https://...) do webhook do Teams.");
+        if (i.Type == ChannelType.Email)
+        {
+            var emails = (i.Target ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (emails.Length == 0 || emails.Any(e => !MimeKit.MailboxAddress.TryParse(e, out _) || !e.Contains('@')))
+                return Problem("Informe e-mails válidos separados por vírgula.");
+        }
+        return null;
+    }
+
+    private static async Task ApplyAsync(AppDb db, Site site, SiteInput i)
+    {
+        site.Name = i.Name.Trim();
+        site.City = i.City?.Trim();
+        site.State = i.State?.Trim().ToUpperInvariant();
+        site.Address = i.Address?.Trim();
+        site.Latitude = i.Latitude;
+        site.Longitude = i.Longitude;
+        site.IsHeadquarters = i.IsHeadquarters;
+        site.GatewayDeviceId = i.GatewayDeviceId is { } g && await db.Devices.AnyAsync(d => d.Id == g && d.SiteId == site.Id) ? g : null;
+        if (i.IsHeadquarters)
+            await db.Sites.Where(s => s.Id != site.Id && s.IsHeadquarters)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadquarters, false));
+    }
+
+    private static async Task<IResult?> ApplyAsync(AppDb db, Device d, DeviceInput i)
+    {
+        if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome do equipamento.");
+        var ip = i.Ip?.Trim() ?? "";
+        if (!IPAddress.TryParse(ip, out _) && Uri.CheckHostName(ip) != UriHostNameType.Dns)
+            return Problem("IP ou nome de host inválido.");
+        if (!await db.Sites.AnyAsync(s => s.Id == i.SiteId)) return Problem("Unidade não encontrada.");
+        if (i.TcpPort is < 1 or > 65535) return Problem("Porta TCP inválida.");
+        if (i.Method == CheckMethod.Tcp && i.TcpPort is null) return Problem("Informe a porta TCP.");
+        if (i.UplinkSwitchId is { } sw && !await db.Devices.AnyAsync(x => x.Id == sw && x.Category == DeviceCategory.Switch))
+            return Problem("Switch de ligação não encontrado.");
+
+        d.SiteId = i.SiteId;
+        d.Name = i.Name.Trim();
+        d.Sector = string.IsNullOrWhiteSpace(i.Sector) ? null : i.Sector.Trim();
+        d.Ip = ip;
+        d.Category = i.Category;
+        d.Method = i.Method;
+        d.TcpPort = i.TcpPort;
+        d.IsCritical = i.IsCritical;
+        d.Enabled = i.Enabled;
+        d.SnmpEnabled = i.SnmpEnabled;
+        d.SnmpCommunity = string.IsNullOrWhiteSpace(i.SnmpCommunity) ? null : i.SnmpCommunity.Trim();
+        d.SnmpVersion = i.SnmpVersion is 1 ? 1 : 2;
+        d.UplinkSwitchId = i.UplinkSwitchId == d.Id ? null : i.UplinkSwitchId;
+        d.UplinkPort = string.IsNullOrWhiteSpace(i.UplinkPort) ? null : i.UplinkPort.Trim();
+        return null;
+    }
+
+    private static async Task SetGatewayAsync(AppDb db, Device d, bool isGateway)
+    {
+        var site = await db.Sites.FirstAsync(s => s.Id == d.SiteId);
+        if (isGateway) site.GatewayDeviceId = d.Id;
+        else if (site.GatewayDeviceId == d.Id) site.GatewayDeviceId = null;
+    }
+
+    private static SiteDto ToDto(Site s, int count) => new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
+        s.IsHeadquarters, s.GatewayDeviceId, count);
+
+    private static DeviceDto ToDto(Device d)
+    {
+        DeviceDetails? details = null;
+        if (d.State?.DetailsJson is { } json)
+        {
+            try { details = JsonSerializer.Deserialize<DeviceDetails>(json, JsonDefaults.Options); }
+            catch (JsonException) { }
+        }
+        return new DeviceDto(d.Id, d.SiteId, d.Site?.Name ?? "", d.Name, d.Sector, d.Ip, d.Category, d.Method, d.TcpPort,
+            d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
+            d.Site?.GatewayDeviceId == d.Id, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
+            d.State?.LatencyMs, d.State?.LossPercent, details);
+    }
+
+    private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled);
+}

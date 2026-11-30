@@ -1,0 +1,161 @@
+# NetMap — Monitoramento de unidades e equipamentos em mapa (Fase 1)
+
+> Nome "NetMap" é provisório.
+
+## Intenção
+
+A empresa tem filiais espalhadas pelo Nordeste. Hoje usa Zabbix, mas o visual é
+ultrapassado e há atraso entre a queda e a visualização. Queremos um painel
+**amigável, em tempo real e confiável**, exibido numa **TV da TI**, que mostre:
+
+- um **mapa** com todas as unidades interligadas à matriz (linhas coloridas);
+- **quadros por categoria** (Links, Switches, Impressoras, Telefones IP, …)
+  agregando todas as filiais, verdes quando tudo está ok e, quando há problema,
+  listando **filial – setor – IP – motivo**;
+- **avisos** por **e-mail** e **Microsoft Teams** quando um link ou equipamento
+  crítico cai e quando volta.
+
+Fase 1 roda num servidor interno com **IIS**. Depois o mesmo produto vai para
+uma VPS com domínio próprio e é vendido como **SaaS** para outras empresas.
+
+Quem mantém o código é o Claude, a partir de pedidos do usuário (vibe coding):
+priorizar simplicidade, uma linguagem só no backend e documentação para retomada.
+
+## Objetivos (Fase 1)
+
+1. Mapa (Leaflet, tema escuro) com unidades e linhas Matriz → Filial.
+   Unidade verde (ok), amarela (algum equipamento com problema), vermelha (link fora).
+2. Quadros por categoria com lista de problemas (filial – setor – IP – motivo).
+3. Agente coletor checando cada equipamento a cada **5 s** (ping; porta TCP como
+   alternativa). DOWN após **3 falhas seguidas**, UP após **2 sucessos**.
+4. **Link fora x equipamento fora**: cada unidade tem um equipamento "porta de
+   entrada" (roteador/firewall). Se ele cai, a unidade fica "LINK FORA" e os demais
+   equipamentos dela ficam cinza ("sem acesso"), gerando um alerta só.
+5. **SNMP**: estado de impressoras (sem papel, atolada, tampa aberta, toner baixo
+   com %, offline); latência/perda nos links (amarelo antes de cair); status de
+   portas dos switches.
+6. **Diagnóstico pela porta do switch**: se um equipamento não responde e tem
+   switch/porta cadastrados, consultar a porta: apagada ⇒ "desligado ou cabo
+   desconectado"; acesa ⇒ "travado ou IP alterado".
+7. Histórico de quedas com duração e disponibilidade (%).
+8. Avisos por e-mail + Teams (Workflows webhook) para: link de unidade, equipamento
+   marcado como **crítico**, agente parado. Também avisa a volta (com duração).
+   Quedas simultâneas são agrupadas numa mensagem só.
+9. Faixa "Monitoramento parado" no painel se o agente parar de mandar sinal.
+10. Importação de unidades e equipamentos do **Zabbix 6.0** via API (token de leitura),
+    com prévia e revisão; geolocalização por endereço/CEP ou clique no mapa.
+11. Cadastro simples pela tela (unidades, equipamentos, canais de aviso, agentes).
+12. Modo TV: link com chave que abre o painel sem login.
+
+## Não-objetivos (Fase 1)
+
+- WhatsApp (entra depois via API oficial; canais de aviso já são plugáveis).
+- Telegram (empresa não usa).
+- Cobrança/planos do SaaS, cadastro self-service de empresas.
+- Auto-discovery de rede (varredura de sub-rede) e descoberta automática de porta
+  do switch via tabela MAC/LLDP — porta é informada no cadastro.
+- Gráficos detalhados de séries históricas (o Zabbix continua existindo para isso).
+
+## Anti-objetivos
+
+- **Verde enganoso**: nunca mostrar ok quando o monitoramento parou.
+- **Enxurrada de alertas**: grupo que recebe 40 mensagens por queda passa a ser ignorado.
+- **Monitoramento que morre junto com o IIS** (reciclagem de app pool).
+- Dependência do Zabbix para funcionar (impediria vender o SaaS).
+
+## Restrições
+
+- Fase 1: Windows Server + IIS na matriz; o servidor da matriz **alcança** os
+  equipamentos das filiais (VPN/MPLS) ⇒ um único agente na matriz basta.
+- Depois: VPS (Linux ou Windows) com domínio externo, multi-empresa.
+- Zabbix 6.0.40 existente; Microsoft 365 + Teams disponíveis.
+
+## Abordagens consideradas
+
+| Abordagem | Prós | Contras | Decisão |
+|---|---|---|---|
+| **A. Site ASP.NET Core no IIS + agente separado (Serviço do Windows)** | Agente sobrevive à reciclagem do IIS; é o mesmo agente que cada cliente do SaaS instalará; uma instalação web só | Duas peças para instalar | **Escolhida** |
+| B. Tudo dentro do site (BackgroundService no IIS) | Instalação única | IIS recicla/desliga o site ⇒ monitoramento para sem aviso | Descartada |
+| C. Só camada visual lendo o Zabbix | Mais rápido | Herda atraso, sem diagnóstico, não vendável sem Zabbix | Descartada |
+
+Usuário delegou as escolhas técnicas ao Claude.
+
+## Arquitetura
+
+```
+ ┌────────────── Servidor da matriz ──────────────┐
+ │  IIS ─ NetMap.Server (ASP.NET Core .NET 10)    │◄── TV / navegador (React + SignalR)
+ │        API REST + SignalR + SPA React          │──► E-mail (SMTP) / Teams (webhook)
+ │        PostgreSQL                              │◄── Zabbix API (importação)
+ │                     ▲ HTTPS (chave do agente)  │
+ │  Serviço Windows ─ NetMap.Agent ───────────────┼──► ping / TCP / SNMP nos equipamentos
+ └────────────────────────────────────────────────┘     das filiais (via VPN/MPLS)
+```
+
+### Peças
+
+- **NetMap.Shared** — DTOs do protocolo agente↔servidor, enums e regras puras
+  (histerese, status efetivo da unidade, decodificação de erros de impressora).
+- **NetMap.Server** — ASP.NET Core: EF Core + PostgreSQL, autenticação por cookie,
+  SignalR (`/hubs/status`), API de cadastro, API do agente, importação Zabbix,
+  geocodificação (ViaCEP + Nominatim), notificações (MailKit + Teams Adaptive Card),
+  vigia de agente parado. Serve a SPA React compilada em `wwwroot`.
+- **NetMap.Agent** — Worker Service (Serviço do Windows): baixa a configuração
+  (lista de equipamentos) a cada 30 s, checa a cada 5 s em paralelo, mantém a
+  histerese, faz SNMP (impressoras 60 s, links/qualidade contínua), diagnóstico de
+  porta do switch quando algo cai, e envia ao servidor **apenas mudanças** + um
+  snapshot completo a cada 30 s (heartbeat).
+- **web/** — React + TypeScript + Vite, react-leaflet, @microsoft/signalr.
+
+### Multi-empresa desde o início
+
+Todas as tabelas têm `TenantId`. Usuário e agente pertencem a um tenant; filtros
+globais do EF garantem isolamento. Fase 1 cria um tenant único na primeira execução.
+
+### Modelo de dados (principal)
+
+- `Tenant` (Nome, TvToken)
+- `User` (Email, Nome, SenhaHash, Papel Admin/Viewer)
+- `Site` — unidade (Nome, Cidade, UF, Endereço, Lat/Lon, ÉMatriz, GatewayDeviceId)
+- `Device` — equipamento (Unidade, Nome, Setor, IP, Categoria, Método de checagem,
+  Porta TCP, Crítico, SNMP habilitado/community, Switch de uplink + porta, ZabbixHostId)
+- `DeviceState` — estado atual (Status, Motivo, Latência, Perda, Desde, Detalhes JSON)
+- `Outage` — histórico de quedas (início, fim, duração, motivo)
+- `Agent` — agentes (Nome, hash da chave, último sinal, versão)
+- `NotificationChannel` — canais (Email | Teams, destino, ativo)
+
+### Status
+
+`Up` (verde) · `Degraded` (amarelo: impressora com erro, link lento/com perda) ·
+`Down` (vermelho) · `Unreachable` (cinza: atrás de um link fora) · `Unknown`.
+
+Status da unidade: gateway Down ⇒ **LinkDown**; senão algum equipamento Down/Degraded
+⇒ **Warning**; senão **Ok**.
+
+### Avisos
+
+Disparam em: unidade LinkDown/volta, equipamento crítico Down/volta, agente parado/volta.
+Janela de agrupamento de 20 s por empresa. Equipamentos `Unreachable` não geram aviso.
+Teams: Workflow "Ao receber uma solicitação de webhook, postar em um canal/chat".
+
+## Decidido pelo usuário
+
+- Painel na TV + avisos por e-mail e Teams. Telegram descartado; WhatsApp depois.
+- Quadros por categoria agregando todas as filiais, listando filial – setor – IP – motivo.
+- SNMP de impressoras/links **e** diagnóstico pela porta do switch já na fase 1.
+- Importar do Zabbix 6.0.
+- Rodar primeiro no IIS, depois VPS como SaaS.
+
+## Decisões do Claude (podem ser revistas)
+
+- C# / ASP.NET Core .NET 10 (LTS), PostgreSQL, React + Vite, Leaflet com mapa
+  escuro CARTO, SignalR, MailKit.
+- Intervalos: checagem 5 s, config 30 s, heartbeat 30 s, agente "parado" após 90 s,
+  SNMP de impressora 60 s. Link amarelo com perda ≥ 20 % ou latência ≥ 300 ms
+  (janela das últimas 20 checagens).
+- Agrupamento de avisos: 20 s.
+- Modo TV por URL com chave (`/tv?k=...`), sem login.
+
+## Deixado para quem constrói
+
+Layout fino das telas, mensagens exatas, estrutura de pastas, testes.

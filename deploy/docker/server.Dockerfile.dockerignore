@@ -1,0 +1,15 @@
+# Usado pelo BuildKit quando o build usa -f deploy/docker/server.Dockerfile
+**/bin/
+**/obj/
+**/node_modules/
+out/
+.git/
+.vs/
+.vscode/
+src/NetMap.Server/wwwroot/
+tests/
+docs/
+**/appsettings.Development.json
+**/appsettings.Production.json
+.env
+deploy/docker/.env

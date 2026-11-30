@@ -1,0 +1,189 @@
+<#
+.SYNOPSIS
+    Instala (ou atualiza) o NetMap Agent como Servico do Windows.
+
+.DESCRIPTION
+    Rode no Windows PowerShell COMO ADMINISTRADOR, de dentro da pasta onde o
+    NetMap-Agent.zip foi extraido. Pode ser executado de novo para atualizar:
+    os arquivos sao substituidos e a configuracao existente (ServerUrl/Key) e
+    mantida quando os parametros nao forem informados.
+
+    O que ele faz:
+      1. Para o servico (se ja existir) e copia os arquivos para C:\NetMap\agent
+      2. Grava o appsettings.json com ServerUrl e Key
+      3. Cria/atualiza o servico "NetMap Agent" (inicio automatico)
+      4. Configura a recuperacao: reinicia sozinho se falhar
+      5. Inicia o servico e mostra o status
+
+    A chave (Key) e criada no NetMap: Cadastro > Agentes > Novo agente.
+    Ela aparece uma unica vez - copie na hora.
+
+.EXAMPLE
+    .\install-agent.ps1 -ServerUrl http://netmap.empresa.local -Key 'COLE-A-CHAVE-AQUI'
+
+.EXAMPLE
+    # Atualizar para uma nova versao mantendo a configuracao
+    .\install-agent.ps1
+#>
+#Requires -RunAsAdministrator
+[CmdletBinding()]
+param(
+    # Endereco do NetMap (o mesmo que voce abre no navegador)
+    [string]$ServerUrl = '',
+    # Chave do agente (Cadastro > Agentes > Novo agente)
+    [string]$Key = '',
+    # Pasta ou .zip com o agente publicado. Padrao: a pasta deste script.
+    [string]$SourcePath = $PSScriptRoot,
+    [string]$InstallPath = 'C:\NetMap\agent',
+    [int]$MaxParallelChecks = 0,
+    # Use so se o NetMap tiver certificado HTTPS autoassinado
+    [switch]$IgnoreTlsErrors,
+    [string]$ServiceName = 'NetMapAgent',
+    [string]$DisplayName = 'NetMap Agent'
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
+function Ok([string]$msg) { Write-Host "    [OK] $msg" -ForegroundColor Green }
+function Info([string]$msg) { Write-Host "    $msg" }
+function Warn([string]$msg) { Write-Host "    [ATENCAO] $msg" -ForegroundColor Yellow }
+
+function Write-Utf8NoBom([string]$path, [string]$content) {
+    [IO.File]::WriteAllText($path, $content, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Read-JsonFile([string]$path) {
+    if (Test-Path $path) {
+        try { return (Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { Warn "Nao consegui ler $path ($($_.Exception.Message))" }
+    }
+    return $null
+}
+
+function Set-Prop($obj, [string]$name, $value) {
+    if ($obj.PSObject.Properties[$name]) { $obj.$name = $value }
+    else { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value }
+}
+
+$exeName = 'NetMap.Agent.exe'
+$exePath = Join-Path $InstallPath $exeName
+$configPath = Join-Path $InstallPath 'appsettings.json'
+
+# ---------------------------------------------------------------- Origem
+Step 'Localizando o pacote do agente'
+$source = $null
+$tempExtract = $null
+if ($SourcePath -and (Test-Path $SourcePath)) {
+    if ((Get-Item $SourcePath).PSIsContainer) { $source = (Resolve-Path $SourcePath).Path }
+    elseif ($SourcePath -like '*.zip') {
+        $tempExtract = Join-Path $env:TEMP ("netmap-agent-" + [Guid]::NewGuid().ToString('N'))
+        Expand-Archive -Path $SourcePath -DestinationPath $tempExtract -Force
+        $source = $tempExtract
+    }
+}
+if (-not $source -or -not (Test-Path (Join-Path $source $exeName))) {
+    throw "Nao encontrei $exeName em '$SourcePath'. Extraia o NetMap-Agent.zip e rode o script de dentro da pasta."
+}
+$sameFolder = [IO.Path]::GetFullPath($source).TrimEnd('\') -ieq [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
+Ok "Pacote: $source"
+
+# Configuracao atual (para manter ServerUrl/Key numa atualizacao)
+$existing = Read-JsonFile $configPath
+$oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null }
+if (-not $ServerUrl -and $oldAgent) { $ServerUrl = [string]$oldAgent.ServerUrl }
+if (-not $Key -and $oldAgent) { $Key = [string]$oldAgent.Key }
+if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do NetMap (ex.: http://netmap.empresa.local)' }
+if (-not $Key) { $Key = Read-Host 'Chave do agente (Cadastro > Agentes > Novo agente)' }
+if (-not $ServerUrl -or -not $Key) { throw 'ServerUrl e Key sao obrigatorios.' }
+$ServerUrl = $ServerUrl.TrimEnd('/')
+
+# ---------------------------------------------------------------- Parar servico
+$svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+if ($svc -and $svc.Status -ne 'Stopped') {
+    Step 'Parando o servico atual'
+    Stop-Service -Name $ServiceName -Force
+    $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    Ok 'Parado'
+}
+
+# ---------------------------------------------------------------- Arquivos
+Step "Copiando arquivos para $InstallPath"
+New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
+if (-not $sameFolder) {
+    & robocopy $source $InstallPath /MIR /R:5 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.json /XD logs | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar arquivos (robocopy codigo $LASTEXITCODE)" }
+    $global:LASTEXITCODE = 0
+    Ok 'Arquivos copiados'
+} else { Ok 'Os arquivos ja estao na pasta de instalacao' }
+
+# ---------------------------------------------------------------- Configuracao
+Step 'Gravando appsettings.json'
+# Base: appsettings.json do pacote (traz configuracoes novas da versao); por cima, os valores da instalacao.
+$config = Read-JsonFile (Join-Path $source 'appsettings.json')
+if (-not $config) { $config = $existing }
+if (-not $config) { $config = New-Object PSObject }
+if (-not $config.PSObject.Properties['Agent'] -or -not $config.Agent) { Set-Prop $config 'Agent' (New-Object PSObject) }
+# Mantem ajustes que ja existiam na secao Agent instalada
+if ($oldAgent) {
+    foreach ($p in $oldAgent.PSObject.Properties) { Set-Prop $config.Agent $p.Name $p.Value }
+}
+Set-Prop $config.Agent 'ServerUrl' $ServerUrl
+Set-Prop $config.Agent 'Key' $Key
+if ($MaxParallelChecks -gt 0) { Set-Prop $config.Agent 'MaxParallelChecks' $MaxParallelChecks }
+elseif (-not $config.Agent.PSObject.Properties['MaxParallelChecks']) { Set-Prop $config.Agent 'MaxParallelChecks' 64 }
+if ($PSBoundParameters.ContainsKey('IgnoreTlsErrors')) { Set-Prop $config.Agent 'IgnoreTlsErrors' ([bool]$IgnoreTlsErrors) }
+elseif (-not $config.Agent.PSObject.Properties['IgnoreTlsErrors']) { Set-Prop $config.Agent 'IgnoreTlsErrors' $false }
+
+Write-Utf8NoBom $configPath ($config | ConvertTo-Json -Depth 10)
+# A chave e um segredo: so Administradores e SYSTEM (o servico roda como SYSTEM) leem o arquivo.
+& icacls $configPath /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /Q | Out-Null
+Ok "ServerUrl = $ServerUrl"
+
+# ---------------------------------------------------------------- Servico
+Step "Servico '$DisplayName'"
+$binPath = "`"$exePath`""
+$svcInfo = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'" -ErrorAction SilentlyContinue
+if ($svcInfo -and $svcInfo.PathName -ne $binPath) {
+    Info 'Caminho do executavel mudou; recriando o servico...'
+    & sc.exe delete $ServiceName | Out-Null
+    Start-Sleep -Seconds 2
+    $svcInfo = $null
+}
+if (-not $svcInfo) {
+    New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName $DisplayName -StartupType Automatic `
+        -Description 'NetMap: verifica links e equipamentos (ping, TCP, SNMP) e envia o status ao servidor NetMap.' | Out-Null
+    Ok 'Criado'
+} else {
+    Set-Service -Name $ServiceName -StartupType Automatic -DisplayName $DisplayName
+    Ok 'Ja existia - atualizado'
+}
+
+# Recuperacao: reinicia apos 5 s, 10 s e 60 s; zera a contagem depois de 1 dia
+& sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/10000/restart/60000 | Out-Null
+if ($LASTEXITCODE -ne 0) { Warn 'Nao foi possivel configurar a recuperacao do servico (sc.exe failure).' }
+& sc.exe failureflag $ServiceName 1 | Out-Null
+$global:LASTEXITCODE = 0
+Ok 'Recuperacao: reiniciar em caso de falha'
+
+# ---------------------------------------------------------------- Iniciar
+Step 'Iniciando'
+Start-Service -Name $ServiceName
+Start-Sleep -Seconds 5
+$svc = Get-Service -Name $ServiceName
+if ($svc.Status -eq 'Running') { Ok "Servico em execucao ($($svc.Status))" }
+else { Warn "Status do servico: $($svc.Status). Veja o Visualizador de Eventos > Logs do Windows > Aplicativo." }
+
+if ($tempExtract) { Remove-Item $tempExtract -Recurse -Force -ErrorAction SilentlyContinue }
+
+Step 'Testando acesso ao servidor'
+try {
+    $r = Invoke-WebRequest -Uri "$ServerUrl/healthz" -UseBasicParsing -TimeoutSec 15
+    Ok "$ServerUrl/healthz respondeu $($r.StatusCode)"
+} catch {
+    Warn "Nao consegui acessar $ServerUrl/healthz a partir desta maquina: $($_.Exception.Message)"
+    Warn 'Confira o endereco, o DNS/arquivo hosts e o firewall. (Com certificado autoassinado este teste falha; use -IgnoreTlsErrors.)'
+}
+
+Write-Host ''
+Write-Host 'Pronto! Em ate 1 minuto o agente deve aparecer como "online" em Cadastro > Agentes.' -ForegroundColor Green
+Write-Host "Status do servico a qualquer momento:  Get-Service $ServiceName" -ForegroundColor Green

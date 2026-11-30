@@ -1,0 +1,91 @@
+# NetMap na VPS: PostgreSQL + NetMap.Server + Caddy (HTTPS automatico).
+#
+#   cd deploy/docker
+#   cp .env.example .env      # e edite
+#   docker compose up -d --build
+#
+# Agente em container (opcional, so se esta maquina alcanca os equipamentos):
+#   docker compose --profile agent up -d --build
+name: netmap
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: netmap
+      POSTGRES_USER: netmap
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netmap -d netmap"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/server.Dockerfile
+    image: netmap-server:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=netmap;Username=netmap;Password=${DB_PASSWORD}"
+      Admin__Email: ${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
+      Admin__Password: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      Admin__TenantName: ${TENANT_NAME:-Minha Empresa}
+      App__PublicUrl: https://${DOMAIN:?defina DOMAIN no .env}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
+      Smtp__UseStartTls: ${SMTP_USE_STARTTLS:-true}
+      Demo__Enabled: ${DEMO_ENABLED:-false}
+      # Atras do Caddy: respeita X-Forwarded-Proto/For (cookies seguros, IP real)
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      - dpkeys:/home/app/.aspnet/DataProtection-Keys
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  agent:
+    profiles: ["agent"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/agent.Dockerfile
+    image: netmap-agent:latest
+    restart: unless-stopped
+    depends_on:
+      - server
+    cap_add:
+      - NET_RAW
+    environment:
+      Agent__ServerUrl: http://server:8080
+      Agent__Key: ${AGENT_KEY:-}
+
+volumes:
+  pgdata:
+  dpkeys:
+  caddy_data:
+  caddy_config:

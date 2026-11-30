@@ -1,0 +1,215 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Json;
+using System.Threading.Channels;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.EntityFrameworkCore;
+using MimeKit;
+using NetMap.Server.Data;
+
+namespace NetMap.Server.Services;
+
+public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline }
+
+public sealed record NotifyEvent(Guid TenantId, NotifyKind Kind, string SiteName, string Title, string Detail, DateTimeOffset At,
+    string? Subject = null)
+{
+    public bool IsBad => Kind is NotifyKind.LinkDown or NotifyKind.DeviceDown or NotifyKind.AgentOffline;
+}
+
+public sealed class NotificationQueue
+{
+    private readonly Channel<NotifyEvent> _channel = Channel.CreateUnbounded<NotifyEvent>();
+    public void Enqueue(NotifyEvent e) => _channel.Writer.TryWrite(e);
+    public ChannelReader<NotifyEvent> Reader => _channel.Reader;
+}
+
+public sealed record OutgoingMessage(string Subject, IReadOnlyList<NotifyEvent> Events);
+
+public interface INotificationSender
+{
+    ChannelType Type { get; }
+    Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct);
+}
+
+/// <summary>
+/// Agrupa avisos por empresa numa janela curta (padrão 20 s) e envia uma única mensagem
+/// por canal, evitando enxurrada quando várias coisas caem juntas.
+/// </summary>
+public sealed class NotificationDispatcher(
+    NotificationQueue queue,
+    IServiceScopeFactory scopes,
+    IEnumerable<INotificationSender> senders,
+    IConfiguration config,
+    ILogger<NotificationDispatcher> log) : BackgroundService
+{
+    private readonly ConcurrentDictionary<Guid, List<NotifyEvent>> _buffers = new();
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var window = TimeSpan.FromSeconds(config.GetValue("Notifications:GroupingSeconds", 20));
+        await foreach (var e in queue.Reader.ReadAllAsync(ct))
+        {
+            var isNew = false;
+            var list = _buffers.GetOrAdd(e.TenantId, _ => { isNew = true; return []; });
+            lock (list) list.Add(e);
+            if (isNew) _ = FlushLaterAsync(e.TenantId, window, ct);
+        }
+    }
+
+    private async Task FlushLaterAsync(Guid tenantId, TimeSpan window, CancellationToken ct)
+    {
+        try { await Task.Delay(window, ct); } catch (OperationCanceledException) { return; }
+        if (!_buffers.TryRemove(tenantId, out var list)) return;
+        List<NotifyEvent> events;
+        lock (list) events = Collapse(list);
+        if (events.Count == 0) return;
+
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var channels = await db.Channels.AsNoTracking()
+                .Where(c => c.TenantId == tenantId && c.Enabled).ToListAsync(ct);
+            var msg = new OutgoingMessage(BuildSubject(events), events);
+            foreach (var ch in channels)
+            {
+                var sender = senders.FirstOrDefault(s => s.Type == ch.Type);
+                if (sender is null) continue;
+                try { await sender.SendAsync(ch, msg, ct); }
+                catch (Exception ex) { log.LogWarning(ex, "Falha ao enviar aviso pelo canal {Canal}", ch.Name); }
+            }
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Falha ao processar avisos");
+        }
+    }
+
+    /// <summary>Se algo caiu e voltou dentro da mesma janela, mantém só o último evento por assunto.</summary>
+    internal static List<NotifyEvent> Collapse(List<NotifyEvent> events)
+    {
+        // Mesmo assunto (unidade, equipamento ou agente): fica só o último estado.
+        static string Key(NotifyEvent e) => e.Kind switch
+        {
+            NotifyKind.LinkDown or NotifyKind.LinkUp => "link:" + e.SiteName,
+            NotifyKind.AgentOffline or NotifyKind.AgentOnline => "agent",
+            _ => "dev:" + e.Subject,
+        };
+        var latest = events.GroupBy(Key).Select(g => g.Last()).ToList();
+        // Se o link da unidade caiu/voltou, os avisos de equipamentos dela são redundantes.
+        var linkSites = latest.Where(e => e.Kind is NotifyKind.LinkDown or NotifyKind.LinkUp)
+            .Select(e => e.SiteName).ToHashSet();
+        return latest
+            .Where(e => e.Kind is not (NotifyKind.DeviceDown or NotifyKind.DeviceUp) || !linkSites.Contains(e.SiteName))
+            .OrderByDescending(e => e.IsBad).ThenBy(e => e.At).ToList();
+    }
+
+    internal static string BuildSubject(IReadOnlyList<NotifyEvent> events)
+    {
+        if (events.Count == 1) return (events[0].IsBad ? "🔴 " : "✅ ") + events[0].Title;
+        var bad = events.Count(e => e.IsBad);
+        return bad > 0 ? $"🔴 {bad} problema(s) e {events.Count - bad} normalização(ões)" : $"✅ {events.Count} normalizações";
+    }
+}
+
+public sealed class SmtpOptions
+{
+    public string? Host { get; set; }
+    public int Port { get; set; } = 587;
+    public string? User { get; set; }
+    public string? Password { get; set; }
+    public string? From { get; set; }
+    public bool UseStartTls { get; set; } = true;
+}
+
+public sealed class EmailSender(IConfiguration config) : INotificationSender
+{
+    public ChannelType Type => ChannelType.Email;
+
+    public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
+    {
+        var opt = config.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
+        if (string.IsNullOrWhiteSpace(opt.Host))
+            throw new InvalidOperationException("SMTP não configurado (Smtp:Host no appsettings).");
+
+        var mail = new MimeMessage();
+        mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "netmap@localhost"));
+        foreach (var to in channel.Target.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            mail.To.Add(MailboxAddress.Parse(to));
+        mail.Subject = "[NetMap] " + message.Subject;
+
+        var html = string.Join("", message.Events.Select(e =>
+            $"<tr><td style='padding:6px 10px;font-size:18px'>{(e.IsBad ? "🔴" : "✅")}</td>" +
+            $"<td style='padding:6px 10px'><b>{Esc(e.Title)}</b><br><span style='color:#555'>{Esc(e.Detail)}</span><br>" +
+            $"<small style='color:#888'>{e.At.ToOffset(TimeSpan.FromHours(-3)):dd/MM HH:mm}</small></td></tr>"));
+        mail.Body = new BodyBuilder
+        {
+            HtmlBody = $"<div style='font-family:Segoe UI,Arial,sans-serif'><table>{html}</table></div>",
+            TextBody = string.Join("\n\n", message.Events.Select(e => $"{e.Title}\n{e.Detail}")),
+        }.ToMessageBody();
+
+        using var smtp = new SmtpClient();
+        await smtp.ConnectAsync(opt.Host, opt.Port, opt.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto, ct);
+        if (!string.IsNullOrWhiteSpace(opt.User)) await smtp.AuthenticateAsync(opt.User, opt.Password ?? "", ct);
+        await smtp.SendAsync(mail, ct);
+        await smtp.DisconnectAsync(true, ct);
+    }
+
+    private static string Esc(string s) => System.Net.WebUtility.HtmlEncode(s);
+}
+
+/// <summary>Teams via Workflows ("Postar em um canal quando uma solicitação de webhook for recebida").</summary>
+public sealed class TeamsSender(IHttpClientFactory http) : INotificationSender
+{
+    public ChannelType Type => ChannelType.Teams;
+
+    public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(channel.Target, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("URL do webhook do Teams inválida.");
+
+        var body = new List<object>
+        {
+            new { type = "TextBlock", text = message.Subject, weight = "Bolder", size = "Large", wrap = true },
+        };
+        foreach (var e in message.Events)
+        {
+            body.Add(new
+            {
+                type = "Container", separator = true, spacing = "Medium",
+                items = new object[]
+                {
+                    new { type = "TextBlock", text = (e.IsBad ? "🔴 " : "✅ ") + e.Title, weight = "Bolder",
+                          color = e.IsBad ? "Attention" : "Good", wrap = true },
+                    new { type = "TextBlock", text = e.Detail, wrap = true, spacing = "None" },
+                    new { type = "TextBlock", text = e.At.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM HH:mm"),
+                          isSubtle = true, size = "Small", spacing = "None" },
+                },
+            });
+        }
+
+        var payload = new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    content = new Dictionary<string, object>
+                    {
+                        ["$schema"] = "http://adaptivecards.io/schemas/adaptive-card.json",
+                        ["type"] = "AdaptiveCard",
+                        ["version"] = "1.4",
+                        ["body"] = body,
+                    },
+                },
+            },
+        };
+        using var client = http.CreateClient("teams");
+        using var res = await client.PostAsJsonAsync(uri, payload, ct);
+        if (!res.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Teams respondeu {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync(ct)}");
+    }
+}

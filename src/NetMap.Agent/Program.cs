@@ -1,0 +1,30 @@
+using NetMap.Agent;
+using NetMap.Agent.Checkers;
+using NetMap.Agent.Server;
+using NetMap.Agent.Snmp;
+
+var builder = Host.CreateApplicationBuilder(args);
+
+// Roda como Serviço do Windows ("NetMap Agent") ou como processo comum (Linux / desenvolvimento).
+builder.Services.AddWindowsService(o => o.ServiceName = "NetMap Agent");
+builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "yyyy-MM-dd HH:mm:ss "; });
+if (OperatingSystem.IsWindows())
+    builder.Logging.AddEventLog(new Microsoft.Extensions.Logging.EventLog.EventLogSettings
+    {
+        SourceName = "NetMap Agent",
+        LogName = "Application",
+    });
+
+builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection(AgentOptions.Section));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IIcmpChecker, IcmpChecker>();
+builder.Services.AddSingleton<ITcpChecker, TcpChecker>();
+builder.Services.AddSingleton<IReachabilityChecker, ReachabilityChecker>();
+builder.Services.AddSingleton<ISnmpClient, SnmpClient>();
+builder.Services.AddSingleton<IPrinterProbe, PrinterProbe>();
+builder.Services.AddSingleton<IPortDiagnoser, PortDiagnoser>();
+builder.Services.AddSingleton<IServerClient, ServerClient>();
+builder.Services.AddSingleton<MonitorEngine>();
+builder.Services.AddHostedService<MonitorWorker>();
+
+builder.Build().Run();

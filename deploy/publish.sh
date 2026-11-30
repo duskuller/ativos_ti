@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Gera os pacotes de instalacao do NetMap (servidor + agente) numa maquina Linux.
+# Requisitos: .NET 10 SDK, Node.js 22, zip.
+#
+# Uso:
+#   ./deploy/publish.sh                 # build completo
+#   SKIP_WEB=1 ./deploy/publish.sh      # pula o build do React
+#   AGENT_RUNTIME=linux-x64 ./deploy/publish.sh   # agente para Linux em vez de Windows
+set -euo pipefail
+
+CONFIGURATION="${CONFIGURATION:-Release}"
+AGENT_RUNTIME="${AGENT_RUNTIME:-win-x64}"
+SKIP_WEB="${SKIP_WEB:-0}"
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$REPO/out"
+OUT_SERVER="$OUT/server"
+OUT_AGENT="$OUT/agent"
+
+step() { printf '\n==> %s\n' "$1"; }
+
+step "Verificando ferramentas"
+command -v dotnet >/dev/null || { echo ".NET SDK nao encontrado (instale o .NET 10 SDK)"; exit 1; }
+echo "    dotnet $(dotnet --version)"
+if [[ "$SKIP_WEB" != "1" ]]; then
+  command -v npm >/dev/null || { echo "Node.js/npm nao encontrado (instale o Node.js 22)"; exit 1; }
+  echo "    node $(node --version)"
+fi
+HAS_ZIP=1
+command -v zip >/dev/null || { HAS_ZIP=0; echo "    aviso: 'zip' nao encontrado; os pacotes .zip nao serao gerados"; }
+
+step "Limpando out/"
+rm -rf "$OUT"
+mkdir -p "$OUT_SERVER" "$OUT_AGENT"
+
+if [[ "$SKIP_WEB" != "1" ]]; then
+  step "Compilando o frontend (web/)"
+  (cd "$REPO/web" && npm ci && npm run build)
+fi
+
+step "Publicando NetMap.Server"
+dotnet publish "$REPO/src/NetMap.Server" -c "$CONFIGURATION" -o "$OUT_SERVER"
+[[ -f "$OUT_SERVER/wwwroot/index.html" ]] || echo "    aviso: wwwroot/index.html ausente no pacote do servidor"
+
+step "Publicando NetMap.Agent ($AGENT_RUNTIME, self-contained, arquivo unico)"
+dotnet publish "$REPO/src/NetMap.Agent" -c "$CONFIGURATION" -r "$AGENT_RUNTIME" \
+  --self-contained true -p:PublishSingleFile=true -o "$OUT_AGENT"
+
+step "Copiando scripts de instalacao"
+cp "$REPO/deploy/iis/install-iis.ps1" "$OUT_SERVER/"
+cp "$REPO/deploy/agent/install-agent.ps1" "$REPO/deploy/agent/uninstall-agent.ps1" "$OUT_AGENT/"
+
+if [[ "$HAS_ZIP" == "1" ]]; then
+  step "Compactando"
+  (cd "$OUT_SERVER" && zip -qr "$OUT/NetMap-Server.zip" .)
+  (cd "$OUT_AGENT" && zip -qr "$OUT/NetMap-Agent.zip" .)
+fi
+
+printf '\nPronto!\n  Servidor: %s\n  Agente:   %s\n' "$OUT/NetMap-Server.zip" "$OUT/NetMap-Agent.zip"

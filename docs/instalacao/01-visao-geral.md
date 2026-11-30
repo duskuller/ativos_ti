@@ -1,0 +1,92 @@
+# 1. Visão geral da instalação
+
+Este guia explica **o que** é instalado, **onde** e **o que precisa estar liberado na rede**.
+Leia antes de começar — leva 5 minutos e evita surpresas.
+
+## As peças
+
+| Peça | O que faz | Onde fica |
+|---|---|---|
+| **NetMap Server** (site) | Mostra o painel, o mapa e os cadastros; recebe os dados do agente; envia os avisos por e-mail e Teams. | IIS do servidor da matriz, pasta `C:\NetMap\server` |
+| **PostgreSQL** (banco de dados) | Guarda unidades, equipamentos, histórico de quedas. | Mesmo servidor (recomendado) |
+| **NetMap Agent** (serviço do Windows) | A cada 5 segundos testa todos os links e equipamentos (ping, porta TCP, SNMP) e manda o resultado ao site. | Um servidor da matriz que **alcança as filiais** (pode ser o mesmo do IIS), pasta `C:\NetMap\agent` |
+| **TV / navegador** | Abre o painel. A TV usa um link especial que não pede senha. | Qualquer computador/TV da rede |
+
+Por que o agente é separado do site? Porque o IIS desliga e recicla sites de tempos em tempos.
+Se o monitoramento rodasse dentro do site, ele pararia sem avisar. Como serviço do Windows,
+o agente fica ligado sempre e, se travar, o Windows reinicia sozinho.
+
+## Desenho
+
+```
+                       ┌──────────── Servidor da matriz (Windows Server) ────────────┐
+                       │                                                             │
+ TV da TI  ──HTTP(S)──►│  IIS ── site "NetMap" (C:\NetMap\server)                    │──► Internet: e-mail (SMTP 587),
+ Navegadores ─────────►│           │  painel, mapa, cadastros, avisos                │    Teams (HTTPS 443),
+                       │           │                                                 │    CEP/mapa (HTTPS 443)
+                       │           ├──► PostgreSQL (localhost:5432)                  │
+                       │           ▲                                                 │──► Zabbix API (só na importação)
+                       │           │ HTTP(S) + chave do agente                       │
+                       │  Serviço "NetMap Agent" (C:\NetMap\agent)                   │
+                       └───────────┼─────────────────────────────────────────────────┘
+                                   │ ping (ICMP), TCP, SNMP (UDP 161)
+                                   ▼  via VPN / MPLS
+                 Filiais: roteadores, firewalls, switches, impressoras, telefones IP...
+```
+
+## Requisitos
+
+### Servidor (IIS + banco)
+
+- [ ] Windows Server 2019, 2022 ou 2025 (64 bits), com acesso de **Administrador**.
+- [ ] 2 vCPU, 4 GB de RAM e 10 GB livres em disco (sobra para algumas centenas de equipamentos).
+- [ ] IIS com **Protocolo WebSocket** (o script instala).
+- [ ] **ASP.NET Core 10 Hosting Bundle** (você baixa da Microsoft — explicado no passo 2).
+- [ ] **PostgreSQL 16 ou mais novo** ([guia](../../deploy/postgres/README.md)).
+- [ ] Saída para a internet (para e-mail, Teams e busca de endereço/CEP).
+
+### Agente
+
+- [ ] Windows Server (ou Windows 10/11) 64 bits que **alcança as filiais** pela VPN/MPLS.
+  Teste: do servidor, `ping` no roteador de uma filial deve responder.
+- [ ] Não precisa instalar .NET: o agente já vem completo num único `.exe`.
+
+### Para gerar os pacotes (uma vez por versão)
+
+- [ ] Um computador com **.NET 10 SDK** e **Node.js 22** (pode ser seu notebook).
+  Quem mantém o código (o Claude) normalmente já entrega os `.zip` prontos.
+
+### TV
+
+- [ ] Navegador moderno (Edge ou Chrome) e **acesso à internet** — as imagens do mapa vêm da internet (CARTO).
+
+## Portas e liberações
+
+| De → Para | Porta | Para quê |
+|---|---|---|
+| Navegadores/TV → servidor NetMap | TCP 80 (HTTP) e/ou 443 (HTTPS) | Abrir o painel (inclui WebSocket do tempo real) |
+| Agente → servidor NetMap | TCP 80/443 | Enviar os resultados (se estiverem na mesma máquina, nada a liberar) |
+| Agente → equipamentos das filiais | ICMP (ping) | Teste principal |
+| Agente → equipamentos | TCP (porta cadastrada, ex.: 80, 443, 9100) | Teste alternativo quando o ping é bloqueado |
+| Agente → equipamentos | UDP 161 (SNMP) | Impressoras, qualidade dos links, portas de switch |
+| Servidor NetMap → internet | TCP 587 (SMTP) | Avisos por e-mail |
+| Servidor NetMap → internet | TCP 443 | Teams, ViaCEP e OpenStreetMap (geolocalização) |
+| Servidor NetMap → Zabbix | TCP 80/443 | Só durante a importação |
+| TV/navegador → internet | TCP 443 | Imagens do mapa (CARTO) |
+| Servidor NetMap → PostgreSQL | TCP 5432 | Local (`localhost`), nada a liberar |
+
+> **Firewall do Windows**: as **saídas** (ping, SNMP) normalmente já são permitidas. O script do IIS
+> cria a regra de **entrada** para a porta do site. Do lado dos equipamentos, confira se o
+> SNMP aceita consultas vindas do IP do servidor do agente (ACL/community).
+
+## Ordem da instalação
+
+1. [Instalar o PostgreSQL](../../deploy/postgres/README.md)
+2. [Instalar o servidor no IIS](02-instalar-servidor-iis.md)
+3. [Instalar o agente](03-instalar-agente.md)
+4. [Primeiro acesso e cadastros](04-primeiro-acesso.md)
+5. [Avisos por e-mail e Teams](05-avisos-email-teams.md)
+6. [TV em modo painel](06-tv-modo-painel.md)
+
+Se algo der errado: [Solução de problemas](07-solucao-de-problemas.md).
+No futuro, para vender como serviço: [Migrar para VPS/SaaS](08-migrar-para-vps-saas.md).

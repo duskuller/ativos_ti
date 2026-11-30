@@ -1,0 +1,109 @@
+# Contrato da API (NetMap.Server)
+
+JSON em camelCase; enums como texto (ex.: `"Down"`, `"Printer"`). Datas ISO-8601 (UTC).
+Autenticação por cookie (`POST /api/auth/login`). Respostas 401 quando não logado.
+Rotas `/api/agent/*` usam o cabeçalho `X-Agent-Key` em vez de cookie.
+
+## Enums
+- `DeviceStatus`: `Unknown | Up | Degraded | Down | Unreachable`
+- `SiteStatus`: `Unknown | Ok | Warning | LinkDown`
+- `DeviceCategory`: `Link | Firewall | Switch | Printer | IpPhone | AccessPoint | Camera | Server | Other`
+- `CheckMethod`: `Auto | Icmp | Tcp`
+- `ChannelType`: `Email | Teams`
+- `UserRole`: `Admin | Viewer`
+
+## Autenticação
+- `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName}` | `401`
+- `POST /api/auth/logout` → `204`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName}` | `401`
+- `GET /api/tv/enter?k=TOKEN` → define cookie de visualização (papel Viewer) e redireciona para `/tv`.
+  A rota `/tv` do frontend mostra o painel em tela cheia, sem menu. Se `/api/dashboard` der 401 e a URL tiver `?k=`,
+  o frontend redireciona para `/api/tv/enter?k=...`.
+
+## Painel (tempo real)
+- `GET /api/dashboard` → `DashboardSnapshot`
+- SignalR em `/hubs/status`: evento `"snapshot"` com o mesmo `DashboardSnapshot` sempre que algo muda.
+
+```ts
+DashboardSnapshot {
+  tenantName: string; generatedAt: string;
+  agent: { anyAgent: boolean; online: boolean; lastSeen: string | null };
+  totals: { devices: number; up: number; problems: number; unreachable: number; sitesLinkDown: number };
+  sites: SiteView[]; categories: CategoryView[]; recentEvents: EventView[];
+}
+SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: boolean;
+  status: SiteStatus; linkStatus: DeviceStatus|null; linkLatencyMs: number|null; linkLossPercent: number|null;
+  linkDownSince: string|null; total; up; problems; unreachable }
+CategoryView { category: DeviceCategory; label: string; total; up; problems; unreachable; items: ProblemView[] }
+ProblemView { deviceId; siteId; siteName; sector: string|null; deviceName; ip; status: DeviceStatus;
+  reason: string|null; since: string; isCritical: boolean }
+EventView { at; siteName; deviceName; status: DeviceStatus; reason: string|null; ended: boolean; endedAt: string|null }
+```
+Regras de exibição: `problems` = Down + Degraded. `Unreachable` = cinza ("sem acesso", atrás de link fora).
+Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". Se `!agent.anyAgent` → aviso
+"Nenhum agente instalado" com link para o cadastro de agentes.
+
+## Unidades
+- `GET /api/sites` → `SiteDto[]`
+- `POST /api/sites` `SiteInput` → `SiteDto`; `PUT /api/sites/{id}` `SiteInput` → `SiteDto`; `DELETE /api/sites/{id}` → `204`
+```ts
+SiteDto { id; name; city; state; address; latitude; longitude; isHeadquarters: boolean;
+  gatewayDeviceId: string|null; deviceCount: number }
+SiteInput { name; city?; state?; address?; latitude?; longitude?; isHeadquarters: boolean; gatewayDeviceId?: string|null }
+```
+
+## Equipamentos
+- `GET /api/devices?siteId=` → `DeviceDto[]` (siteId opcional)
+- `POST /api/devices` `DeviceInput` → `DeviceDto`; `PUT /api/devices/{id}`; `DELETE /api/devices/{id}`
+```ts
+DeviceDto { id; siteId; siteName; name; sector; ip; category; method; tcpPort: number|null; isCritical; enabled;
+  snmpEnabled; snmpCommunity: string|null; snmpVersion: number; uplinkSwitchId: string|null; uplinkPort: string|null;
+  isGateway: boolean; status: DeviceStatus; reason: string|null; since: string|null; latencyMs: number|null;
+  lossPercent: number|null; details: { printerAlerts?: string[]; supplies?: {name: string; percent: number|null}[];
+  portDiagnosis?: string } | null }
+DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical; enabled; snmpEnabled;
+  snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean }
+```
+`isGateway: true` marca o equipamento como "porta de entrada" (link/roteador) da unidade.
+
+## Avisos (canais)
+- `GET /api/channels` → `ChannelDto[]`; `POST`, `PUT /{id}`, `DELETE /{id}`
+- `POST /api/channels/{id}/test` → `{ ok: boolean; error: string|null }`
+```ts
+ChannelDto { id; type: ChannelType; name; target; enabled }   // Email: destinatários separados por vírgula; Teams: URL do webhook
+```
+
+## Agentes
+- `GET /api/agents` → `{ id; name; keyPrefix; lastSeen: string|null; version: string|null; online: boolean }[]`
+- `POST /api/agents` `{name}` → `{ id; name; key }` (a chave só aparece nesta resposta)
+- `DELETE /api/agents/{id}` → `204`
+
+## Geolocalização
+- `GET /api/geocode?q=` (endereço ou CEP) → `{ label: string; lat: number; lon: number }[]`
+
+## Importação do Zabbix
+- `POST /api/zabbix/preview` `{url, token}` →
+```ts
+{ version: string;
+  groups: { groupId; name; hostCount; existingSiteId: string|null; lat: number|null; lon: number|null }[];
+  hosts: { hostId; name; ip; groupIds: string[]; suggestedCategory: DeviceCategory; snmpEnabled: boolean;
+           snmpCommunity: string|null; alreadyImported: boolean }[] }
+```
+- `POST /api/zabbix/import`
+```ts
+{ sites: { groupId; name; latitude?; longitude? }[];
+  devices: { hostId; groupId; name; ip; category; sector?; snmpEnabled; snmpCommunity? }[] }
+→ { sitesCreated: number; devicesCreated: number }
+```
+
+## Histórico
+- `GET /api/outages?days=30` →
+```ts
+{ items: { id; siteName; deviceName; ip; category; status; reason; startedAt; endedAt: string|null; durationSeconds: number }[];
+  availability: { siteId; siteName; percent: number }[] }   // disponibilidade do link da unidade no período
+```
+
+## Configurações
+- `GET /api/settings` → `{ tenantName; tvUrl }`
+- `PUT /api/settings` `{ tenantName }` → `204`
+- `POST /api/settings/tv-token` → `{ tvUrl }` (gera nova chave, invalidando o link antigo)

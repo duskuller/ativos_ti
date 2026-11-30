@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace NetMap.Server.Data;
+
+/// <summary>Empresa da requisição atual (vem do login ou da chave do agente).</summary>
+public interface ITenantContext
+{
+    Guid? TenantId { get; }
+}
+
+public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbContext(options), IDataProtectionKeyContext
+{
+    /// <summary>Chaves que protegem os cookies de login (guardadas no banco para sobreviver a reinícios).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    // Lido pelos filtros globais a cada consulta. Null = sem filtro (serviços internos).
+    private Guid? CurrentTenant => tenant.TenantId;
+
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Site> Sites => Set<Site>();
+    public DbSet<Device> Devices => Set<Device>();
+    public DbSet<DeviceState> DeviceStates => Set<DeviceState>();
+    public DbSet<Outage> Outages => Set<Outage>();
+    public DbSet<Agent> Agents => Set<Agent>();
+    public DbSet<NotificationChannel> Channels => Set<NotificationChannel>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<Site>().HasIndex(s => s.TenantId);
+        b.Entity<Device>().HasIndex(d => new { d.TenantId, d.SiteId });
+        b.Entity<Device>().HasOne(d => d.Site).WithMany(s => s.Devices).HasForeignKey(d => d.SiteId)
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Entity<DeviceState>().HasKey(s => s.DeviceId);
+        b.Entity<Device>().HasOne(d => d.State).WithOne().HasForeignKey<DeviceState>(s => s.DeviceId)
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Outage>().HasIndex(o => new { o.TenantId, o.StartedAt });
+        b.Entity<Outage>().HasIndex(o => new { o.DeviceId, o.EndedAt });
+        b.Entity<Agent>().HasIndex(a => a.KeyHash).IsUnique();
+
+        // Isolamento entre empresas.
+        b.Entity<User>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<Site>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<Device>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<DeviceState>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<Outage>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<Agent>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<NotificationChannel>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+    }
+}

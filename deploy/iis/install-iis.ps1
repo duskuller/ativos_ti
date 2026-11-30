@@ -1,0 +1,375 @@
+<#
+.SYNOPSIS
+    Instala (ou atualiza) o NetMap no IIS de um Windows Server.
+
+.DESCRIPTION
+    Rode no Windows PowerShell COMO ADMINISTRADOR. O script pode ser executado
+    varias vezes (idempotente): na primeira vez instala tudo; nas proximas,
+    atualiza os arquivos e mantem a configuracao (appsettings.Production.json).
+
+    O que ele faz:
+      1. Instala os recursos do IIS: Servidor Web, Protocolo WebSocket,
+         Inicializacao de Aplicativos e Console de Gerenciamento.
+      2. Verifica se o "ASP.NET Core 10 Hosting Bundle" esta instalado.
+      3. Copia os arquivos do pacote para C:\NetMap\server (usa app_offline.htm
+         para o IIS soltar os arquivos durante a atualizacao).
+      4. Cria/ajusta o pool de aplicativos "NetMap" (Sem Codigo Gerenciado,
+         AlwaysRunning, sem tempo limite de ociosidade).
+      5. Cria/ajusta o site "NetMap" com a porta/nome informados.
+      6. Da permissao de leitura para a identidade do pool.
+      7. Cria o appsettings.Production.json (banco, admin, URL publica) se nao existir.
+      8. Libera a porta no Firewall do Windows e testa /healthz.
+
+.EXAMPLE
+    # Primeira instalacao (rodar dentro da pasta onde o NetMap-Server.zip foi extraido)
+    .\install-iis.ps1 -HostName netmap.empresa.local -DbPassword 'SenhaDoBanco' `
+        -AdminEmail ti@empresa.com.br -AdminPassword 'SenhaForte!2026' -TenantName 'Minha Empresa'
+
+.EXAMPLE
+    # Sem nome (acesso por http://NOME-DO-SERVIDOR:8080)
+    .\install-iis.ps1 -Port 8080 -DbPassword 'SenhaDoBanco' -AdminEmail ti@empresa.com.br -AdminPassword 'SenhaForte!2026'
+
+.EXAMPLE
+    # Atualizar para uma nova versao (a configuracao existente e mantida)
+    .\install-iis.ps1 -PackagePath C:\Temp\NetMap-Server.zip
+#>
+#Requires -RunAsAdministrator
+[CmdletBinding()]
+param(
+    # Pasta ou .zip com os arquivos publicados do servidor. Padrao: a pasta deste script.
+    [string]$PackagePath = $PSScriptRoot,
+    [string]$InstallPath = 'C:\NetMap\server',
+    [string]$SiteName = 'NetMap',
+    [string]$AppPoolName = 'NetMap',
+
+    # Ligacao (binding) HTTP do site
+    [int]$Port = 80,
+    [string]$HostName = '',
+
+    # Opcional: impressao digital (thumbprint) de um certificado ja instalado em
+    # "Computador Local > Pessoal" para criar tambem a ligacao HTTPS.
+    [string]$CertificateThumbprint = '',
+    [int]$HttpsPort = 443,
+
+    # URL que os usuarios digitam no navegador (usada no link da TV). Padrao: montada a partir do nome/porta.
+    [string]$PublicUrl = '',
+
+    # Banco de dados PostgreSQL
+    [string]$DbHost = 'localhost',
+    [int]$DbPort = 5432,
+    [string]$DbName = 'netmap',
+    [string]$DbUser = 'netmap',
+    [string]$DbPassword = '',
+
+    # Primeiro administrador (criado so se o banco ainda nao tiver usuarios)
+    [string]$AdminEmail = '',
+    [string]$AdminPassword = '',
+    [string]$TenantName = 'Minha Empresa',
+
+    # Para o "Default Web Site" se ele estiver usando a mesma porta/nome
+    [switch]$StopDefaultWebSite,
+    # Nao tenta instalar recursos do IIS
+    [switch]$SkipFeatures
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
+function Ok([string]$msg) { Write-Host "    [OK] $msg" -ForegroundColor Green }
+function Info([string]$msg) { Write-Host "    $msg" }
+function Warn([string]$msg) { Write-Host "    [ATENCAO] $msg" -ForegroundColor Yellow }
+
+function Read-Secret([string]$prompt) {
+    $secure = Read-Host -Prompt $prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+# Coloca o valor entre aspas se tiver caracteres especiais (regra de connection string).
+function Format-ConnValue([string]$value) {
+    if ($value -match '[;''"=\s]') { return '"' + $value.Replace('"', '""') + '"' }
+    return $value
+}
+
+function Write-Utf8NoBom([string]$path, [string]$content) {
+    [IO.File]::WriteAllText($path, $content, (New-Object Text.UTF8Encoding($false)))
+}
+
+# GET simples que permite definir o cabecalho Host (Invoke-WebRequest do PS 5.1 nao permite).
+function Test-Url([string]$url, [string]$hostHeader) {
+    try {
+        $req = [Net.HttpWebRequest]::Create($url)
+        $req.Timeout = 15000
+        if ($hostHeader) { $req.Host = $hostHeader }
+        $resp = $req.GetResponse()
+        $code = [int]$resp.StatusCode
+        $resp.Close()
+        return $code
+    } catch {
+        $ex = $_.Exception
+        while ($ex -and -not ($ex -is [Net.WebException])) { $ex = $ex.InnerException }
+        if ($ex -and $ex.Response) { return [int]$ex.Response.StatusCode }
+        return 0
+    }
+}
+
+# ---------------------------------------------------------------- 1. IIS
+Step 'Recursos do IIS'
+if ($SkipFeatures) {
+    Info 'Pulado (-SkipFeatures).'
+} elseif (Get-Command Install-WindowsFeature -ErrorAction SilentlyContinue) {
+    # Windows Server
+    $features = 'Web-Server', 'Web-WebSockets', 'Web-AppInit', 'Web-Mgmt-Console'
+    foreach ($f in $features) {
+        $state = Get-WindowsFeature -Name $f
+        if ($state.Installed) { Ok "$f ja instalado" }
+        else {
+            Info "Instalando $f ..."
+            $r = Install-WindowsFeature -Name $f
+            if (-not $r.Success) { throw "Nao foi possivel instalar o recurso $f" }
+            if ($r.RestartNeeded -eq 'Yes') { Warn 'O Windows pede reinicializacao. Reinicie e rode o script de novo.' }
+            Ok "$f instalado"
+        }
+    }
+} else {
+    # Windows 10/11 (testes)
+    $features = 'IIS-WebServerRole', 'IIS-WebServer', 'IIS-WebSockets', 'IIS-ApplicationInit', 'IIS-ManagementConsole'
+    foreach ($f in $features) {
+        $state = Get-WindowsOptionalFeature -Online -FeatureName $f
+        if ($state.State -eq 'Enabled') { Ok "$f ja habilitado" }
+        else {
+            Info "Habilitando $f ..."
+            Enable-WindowsOptionalFeature -Online -FeatureName $f -All -NoRestart | Out-Null
+            Ok "$f habilitado"
+        }
+    }
+}
+
+# ---------------------------------------------------------------- 2. Hosting Bundle
+Step 'ASP.NET Core 10 Hosting Bundle'
+$ancm = Join-Path $env:ProgramFiles 'IIS\Asp.Net Core Module\V2\aspnetcorev2.dll'
+$aspnetDir = Join-Path $env:ProgramFiles 'dotnet\shared\Microsoft.AspNetCore.App'
+$hasRuntime = (Test-Path $aspnetDir) -and @(Get-ChildItem $aspnetDir -Directory -Filter '10.*' -ErrorAction SilentlyContinue).Count -gt 0
+$hasAncm = Test-Path $ancm
+if ($hasRuntime -and $hasAncm) {
+    Ok 'Hosting Bundle encontrado'
+} else {
+    if (-not $hasRuntime) { Warn 'Runtime do ASP.NET Core 10 nao encontrado.' }
+    if (-not $hasAncm) { Warn 'Modulo do ASP.NET Core para o IIS (ANCM V2) nao encontrado.' }
+    Write-Host ''
+    Write-Host '    Instale o "Hosting Bundle" do ASP.NET Core 10:' -ForegroundColor Yellow
+    Write-Host '      1. Abra https://dotnet.microsoft.com/download/dotnet/10.0' -ForegroundColor Yellow
+    Write-Host '      2. Na coluna "ASP.NET Core Runtime", em Windows, clique em "Hosting Bundle".' -ForegroundColor Yellow
+    Write-Host '      3. Execute o instalador e depois rode este script de novo.' -ForegroundColor Yellow
+    Write-Host '    (Se o Hosting Bundle ja estava instalado ANTES do IIS, execute o instalador de novo e escolha "Reparar".)' -ForegroundColor Yellow
+    exit 1
+}
+
+Import-Module WebAdministration
+
+# ---------------------------------------------------------------- 3. Arquivos
+Step "Arquivos em $InstallPath"
+New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
+$logsPath = Join-Path $InstallPath 'logs'
+New-Item -ItemType Directory -Path $logsPath -Force | Out-Null
+
+$source = $null
+$tempExtract = $null
+if ($PackagePath -and (Test-Path $PackagePath)) {
+    if ((Get-Item $PackagePath).PSIsContainer) {
+        $source = (Resolve-Path $PackagePath).Path
+    } elseif ($PackagePath -like '*.zip') {
+        $tempExtract = Join-Path $env:TEMP ("netmap-" + [Guid]::NewGuid().ToString('N'))
+        Info "Extraindo $PackagePath ..."
+        Expand-Archive -Path $PackagePath -DestinationPath $tempExtract -Force
+        $source = $tempExtract
+    }
+}
+
+$fullInstall = [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
+if (-not $source -or -not (Test-Path (Join-Path $source 'NetMap.Server.dll'))) {
+    if (Test-Path (Join-Path $InstallPath 'NetMap.Server.dll')) {
+        Warn 'Pacote nao encontrado (NetMap.Server.dll). Mantendo os arquivos ja instalados.'
+        $source = $null
+    } else {
+        throw "Nao encontrei NetMap.Server.dll em '$PackagePath'. Extraia o NetMap-Server.zip e rode o script de dentro da pasta, ou use -PackagePath."
+    }
+} elseif ([IO.Path]::GetFullPath($source).TrimEnd('\') -ieq $fullInstall) {
+    Ok 'Os arquivos ja estao na pasta de instalacao.'
+    $source = $null
+}
+
+if ($source) {
+    # app_offline.htm faz o IIS parar o app e soltar os arquivos
+    $offline = Join-Path $InstallPath 'app_offline.htm'
+    Write-Utf8NoBom $offline '<html><body style="font-family:sans-serif;background:#111;color:#eee"><h2>NetMap em atualizacao. Volta em instantes...</h2></body></html>'
+    Start-Sleep -Seconds 3
+    Info 'Copiando arquivos (a configuracao appsettings.Production.json e a pasta logs sao mantidas)...'
+    & robocopy $source $InstallPath /MIR /R:3 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.Production.json app_offline.htm /XD logs | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar arquivos (robocopy codigo $LASTEXITCODE)" }
+    $global:LASTEXITCODE = 0
+    Ok 'Arquivos copiados'
+}
+if ($tempExtract) { Remove-Item $tempExtract -Recurse -Force -ErrorAction SilentlyContinue }
+
+# ---------------------------------------------------------------- 4. Pool de aplicativos
+Step "Pool de aplicativos '$AppPoolName'"
+$poolPath = "IIS:\AppPools\$AppPoolName"
+if (-not (Test-Path $poolPath)) {
+    New-WebAppPool -Name $AppPoolName | Out-Null
+    Ok 'Criado'
+}
+Set-ItemProperty $poolPath -Name managedRuntimeVersion -Value ''                  # Sem Codigo Gerenciado
+Set-ItemProperty $poolPath -Name startMode -Value 'AlwaysRunning'
+Set-ItemProperty $poolPath -Name processModel.identityType -Value 'ApplicationPoolIdentity'
+Set-ItemProperty $poolPath -Name processModel.idleTimeout -Value ([TimeSpan]::Zero)
+Set-ItemProperty $poolPath -Name processModel.loadUserProfile -Value $true
+Set-ItemProperty $poolPath -Name recycling.periodicRestart.time -Value ([TimeSpan]::Zero)
+Ok 'Sem Codigo Gerenciado, AlwaysRunning, ociosidade 0, sem reciclagem periodica'
+
+# ---------------------------------------------------------------- 5. Site
+Step "Site '$SiteName'"
+$bindingInfo = "*:${Port}:$HostName"
+
+# Outro site usando a mesma ligacao?
+$conflicts = @(Get-WebBinding -Protocol http | Where-Object {
+    $_.bindingInformation -eq $bindingInfo -and $_.ItemXPath -notmatch "@name='$([Regex]::Escape($SiteName))'"
+})
+foreach ($c in $conflicts) {
+    $otherName = if ($c.ItemXPath -match "@name='([^']+)'") { $Matches[1] } else { '?' }
+    if ($otherName -eq 'Default Web Site' -and $StopDefaultWebSite) {
+        Stop-Website -Name 'Default Web Site' -ErrorAction SilentlyContinue
+        Set-ItemProperty 'IIS:\Sites\Default Web Site' -Name serverAutoStart -Value $false
+        Ok "Site 'Default Web Site' parado (usava a mesma porta)"
+    } else {
+        Warn "O site '$otherName' ja usa a ligacao $bindingInfo. Use outro -Port/-HostName, ou -StopDefaultWebSite se for o 'Default Web Site'."
+    }
+}
+
+$sitePath = "IIS:\Sites\$SiteName"
+if (-not (Test-Path $sitePath)) {
+    $newSite = @{ Name = $SiteName; PhysicalPath = $InstallPath; ApplicationPool = $AppPoolName; Port = $Port }
+    if ($HostName) { $newSite.HostHeader = $HostName }
+    New-Website @newSite | Out-Null
+    Ok "Criado ($bindingInfo)"
+} else {
+    Set-ItemProperty $sitePath -Name physicalPath -Value $InstallPath
+    Set-ItemProperty $sitePath -Name applicationPool -Value $AppPoolName
+    if (-not (Get-WebBinding -Name $SiteName -Protocol http -Port $Port -HostHeader $HostName)) {
+        New-WebBinding -Name $SiteName -Protocol http -Port $Port -HostHeader $HostName
+        Ok "Ligacao $bindingInfo adicionada"
+    }
+    Ok 'Atualizado'
+}
+Set-ItemProperty $sitePath -Name applicationDefaults.preloadEnabled -Value $true
+Set-ItemProperty $sitePath -Name serverAutoStart -Value $true
+
+if ($CertificateThumbprint) {
+    $thumb = ($CertificateThumbprint -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+    if (-not (Test-Path "Cert:\LocalMachine\My\$thumb")) {
+        Warn "Certificado $thumb nao encontrado em Computador Local > Pessoal. HTTPS nao configurado."
+    } else {
+        $sslFlags = if ($HostName) { 1 } else { 0 }   # 1 = SNI (exige nome)
+        if (-not (Get-WebBinding -Name $SiteName -Protocol https -Port $HttpsPort -HostHeader $HostName)) {
+            New-WebBinding -Name $SiteName -Protocol https -Port $HttpsPort -HostHeader $HostName -SslFlags $sslFlags
+        }
+        $httpsBinding = Get-WebBinding -Name $SiteName -Protocol https -Port $HttpsPort -HostHeader $HostName
+        try {
+            $httpsBinding.AddSslCertificate($thumb, 'My')
+            Ok "HTTPS na porta $HttpsPort com o certificado $thumb"
+        } catch {
+            Info "HTTPS: certificado ja associado ou em uso ($($_.Exception.Message.Trim()))"
+        }
+    }
+}
+
+# ---------------------------------------------------------------- 6. Permissoes
+Step 'Permissoes da pasta'
+$identity = "IIS AppPool\$AppPoolName"
+& icacls $InstallPath /grant "${identity}:(OI)(CI)RX" /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar leitura para $identity" }
+& icacls $logsPath /grant "${identity}:(OI)(CI)M" /Q | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "icacls falhou ao dar escrita em logs para $identity" }
+Ok "${identity}: leitura em $InstallPath, escrita em $logsPath"
+
+# ---------------------------------------------------------------- 7. Configuracao
+Step 'Configuracao (appsettings.Production.json)'
+if (-not $PublicUrl) {
+    $useHttps = [bool]$CertificateThumbprint
+    $scheme = if ($useHttps) { 'https' } else { 'http' }
+    $name = if ($HostName) { $HostName } else { $env:COMPUTERNAME.ToLowerInvariant() }
+    $p = if ($useHttps) { $HttpsPort } else { $Port }
+    $defaultPort = ($useHttps -and $p -eq 443) -or (-not $useHttps -and $p -eq 80)
+    $PublicUrl = if ($defaultPort) { "${scheme}://$name" } else { "${scheme}://${name}:$p" }
+}
+
+$configFile = Join-Path $InstallPath 'appsettings.Production.json'
+if (Test-Path $configFile) {
+    Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar senha do banco, SMTP etc.)'
+} else {
+    if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
+    if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do NetMap' }
+    if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do NetMap' }
+
+    $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
+    $config = [ordered]@{
+        ConnectionStrings = [ordered]@{ Default = $conn }
+        Admin = [ordered]@{ Email = $AdminEmail; Password = $AdminPassword; TenantName = $TenantName }
+        App = [ordered]@{ PublicUrl = $PublicUrl }
+        Smtp = [ordered]@{ Host = ''; Port = 587; User = ''; Password = ''; From = ''; UseStartTls = $true }
+        Demo = [ordered]@{ Enabled = $false }
+    }
+    Write-Utf8NoBom $configFile ($config | ConvertTo-Json -Depth 5)
+    # Arquivo com senhas: so Administradores, SYSTEM e o pool podem ler
+    # (SIDs: S-1-5-32-544 = Administradores, S-1-5-18 = SYSTEM; funciona em Windows em portugues)
+    & icacls $configFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "${identity}:R" /Q | Out-Null
+    Ok "Criado com URL publica $PublicUrl"
+}
+
+# ---------------------------------------------------------------- 8. Firewall + iniciar
+Step 'Firewall do Windows'
+$ports = @($Port)
+if ($CertificateThumbprint) { $ports += $HttpsPort }
+foreach ($fp in $ports) {
+    $ruleName = "NetMap (TCP $fp)"
+    if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort $fp -Action Allow -Profile Any | Out-Null
+        Ok "Regra de entrada criada para TCP $fp"
+    } else { Ok "Regra para TCP $fp ja existe" }
+}
+
+Step 'Iniciando'
+$offline = Join-Path $InstallPath 'app_offline.htm'
+if (Test-Path $offline) { Remove-Item $offline -Force }
+if ((Get-WebAppPoolState -Name $AppPoolName).Value -eq 'Started') { Restart-WebAppPool -Name $AppPoolName }
+else { Start-WebAppPool -Name $AppPoolName }
+if ((Get-WebsiteState -Name $SiteName).Value -ne 'Started') {
+    try { Start-Website -Name $SiteName }
+    catch { throw "Nao foi possivel iniciar o site '$SiteName' (porta $Port ja em uso por outro site?). Detalhe: $($_.Exception.Message)" }
+}
+Ok 'Pool e site iniciados'
+
+Step 'Testando /healthz (o primeiro inicio cria as tabelas do banco e pode demorar)'
+$healthy = $false
+for ($i = 1; $i -le 12; $i++) {
+    $code = Test-Url "http://localhost:$Port/healthz" $HostName
+    if ($code -eq 200) { $healthy = $true; break }
+    Info "Tentativa $i/12: resposta $code. Aguardando..."
+    Start-Sleep -Seconds 5
+}
+
+Write-Host ''
+if ($healthy) {
+    Write-Host '==================================================' -ForegroundColor Green
+    Write-Host ' NetMap instalado e respondendo!' -ForegroundColor Green
+    Write-Host "  Endereco: $PublicUrl" -ForegroundColor Green
+    Write-Host '  Login: o e-mail/senha de administrador informados na instalacao' -ForegroundColor Green
+    Write-Host '  Proximo passo: instalar o agente (docs/instalacao/03-instalar-agente.md)' -ForegroundColor Green
+    Write-Host '==================================================' -ForegroundColor Green
+} else {
+    Write-Host ' O site nao respondeu 200 em /healthz.' -ForegroundColor Red
+    Write-Host ' Veja docs/instalacao/07-solucao-de-problemas.md (erros 500.30 / 502.5).' -ForegroundColor Red
+    Write-Host ' Dica: Visualizador de Eventos > Logs do Windows > Aplicativo (origem "IIS AspNetCore Module V2").' -ForegroundColor Red
+    exit 2
+}

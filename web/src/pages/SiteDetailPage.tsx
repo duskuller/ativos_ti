@@ -1,0 +1,135 @@
+// Detalhe de uma unidade: equipamentos agrupados por categoria, com detalhes SNMP.
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api, type DeviceDto } from '../api';
+import { DeviceForm } from '../components/DeviceForm';
+import { Icon } from '../components/Icon';
+import { StatusBadge } from '../components/StatusBadge';
+import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
+import { fmtAgo } from '../lib/format';
+import { CATEGORY_LABELS, CATEGORY_ORDER, deviceTone } from '../lib/labels';
+import { useAsync } from '../lib/useAsync';
+import { useNow } from '../lib/useNow';
+
+export function SiteDetailPage() {
+  const { id = '' } = useParams();
+  const sites = useAsync(() => api.sites.list());
+  const devices = useAsync(() => api.devices.list(id), [id]);
+  const [editing, setEditing] = useState<DeviceDto | null>(null);
+  const now = useNow(15000);
+
+  // Atualiza os status a cada 15 s enquanto a tela está aberta.
+  const { reload } = devices;
+  useEffect(() => {
+    const t = window.setInterval(() => void reload(), 15000);
+    return () => window.clearInterval(t);
+  }, [reload]);
+
+  const site = sites.data?.find((s) => s.id === id);
+  const list = devices.data ?? [];
+  const up = list.filter((d) => d.status === 'Up').length;
+  const problems = list.filter((d) => d.status === 'Down' || d.status === 'Degraded').length;
+  const gateway = list.find((d) => d.isGateway || d.id === site?.gatewayDeviceId);
+
+  return (
+    <div className="page">
+      <Link to="/" className="back-link"><Icon name="arrowLeft" size={16} /> Painel</Link>
+      <PageHeader
+        title={site?.name ?? 'Unidade'}
+        subtitle={site ? <>{[site.city, site.state].filter(Boolean).join(' / ')}{site.isHeadquarters && <span className="tag tag-info">MATRIZ</span>}</> : undefined}
+        actions={<Link className="btn btn-secondary" to={`/cadastro/equipamentos?unidade=${id}`}><Icon name="server" size={16} /> Gerenciar equipamentos</Link>}
+      />
+
+      {(sites.error || devices.error) && <ErrorBox error={(sites.error || devices.error)!} onRetry={devices.reload} />}
+      {devices.loading && !devices.data && <Loading />}
+
+      {devices.data && (
+        <div className="stat-row">
+          <div className="stat tone-ok"><b>{up}</b><span>operando</span></div>
+          <div className={`stat ${problems ? 'tone-down' : ''}`}><b>{problems}</b><span>com problema</span></div>
+          <div className="stat tone-unknown"><b>{list.filter((d) => d.status === 'Unreachable').length}</b><span>sem acesso</span></div>
+          <div className={`stat tone-${deviceTone(gateway?.status)}`}>
+            <b>{gateway?.latencyMs != null ? `${Math.round(gateway.latencyMs)} ms` : '—'}</b>
+            <span>link {gateway ? `(${gateway.name})` : '— sem porta de entrada'}</span>
+          </div>
+        </div>
+      )}
+
+      {devices.data && list.length === 0 && (
+        <EmptyState icon="server" title="Nenhum equipamento nesta unidade">
+          <Link to={`/cadastro/equipamentos?unidade=${id}`}>Cadastrar equipamentos</Link>
+        </EmptyState>
+      )}
+
+      {CATEGORY_ORDER.map((cat) => {
+        const items = list.filter((d) => d.category === cat);
+        if (items.length === 0) return null;
+        return (
+          <section key={cat} className="panel">
+            <h2 className="panel-title">{CATEGORY_LABELS[cat]} <span className="muted">· {items.filter((d) => d.status === 'Up').length}/{items.length}</span></h2>
+            <div className="device-cards">
+              {items.sort((a, b) => a.name.localeCompare(b.name)).map((d) => (
+                <DeviceCard key={d.id} d={d} now={now} onEdit={() => setEditing(d)} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      {editing && sites.data && (
+        <DeviceForm
+          device={editing}
+          sites={sites.data}
+          allDevices={list}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); void devices.reload(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () => void }) {
+  const tone = deviceTone(d.status);
+  return (
+    <div className={`device-card tone-${tone}`}>
+      <div className="device-card-head">
+        <div>
+          <div className="strong">{d.name}</div>
+          <div className="muted small"><span className="mono">{d.ip}</span>{d.sector && ` · ${d.sector}`}</div>
+        </div>
+        <button className="icon-btn" title="Editar" onClick={onEdit}><Icon name="edit" size={15} /></button>
+      </div>
+      <div className="device-card-status">
+        <StatusBadge status={d.status} />
+        {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
+        {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
+        {d.since && d.status !== 'Up' && <span className="muted small">{fmtAgo(d.since, now)}</span>}
+      </div>
+      {d.reason && <div className="device-reason">{d.reason}</div>}
+      <div className="device-metrics muted small">
+        {d.latencyMs != null && <span>Latência {Math.round(d.latencyMs)} ms</span>}
+        {d.lossPercent != null && <span>Perda {Math.round(d.lossPercent)}%</span>}
+      </div>
+      {d.details?.portDiagnosis && (
+        <div className="device-diag"><Icon name="info" size={13} /> {d.details.portDiagnosis}</div>
+      )}
+      {d.details?.printerAlerts && d.details.printerAlerts.length > 0 && (
+        <ul className="printer-alerts">
+          {d.details.printerAlerts.map((a, i) => <li key={i}><Icon name="alert" size={13} /> {a}</li>)}
+        </ul>
+      )}
+      {d.details?.supplies && d.details.supplies.length > 0 && (
+        <div className="supplies">
+          {d.details.supplies.map((s, i) => (
+            <div key={i} className="supply">
+              <span className="supply-name">{s.name}</span>
+              <PercentBar percent={s.percent} />
+              <span className="supply-pct">{s.percent == null ? '—' : `${Math.round(s.percent)}%`}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
