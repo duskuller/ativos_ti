@@ -37,7 +37,7 @@ SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: bool
 CategoryView { category: DeviceCategory; label: string; total; up; problems; unreachable; items: ProblemView[] }
 ProblemView { deviceId; siteId; siteName; sector: string|null; deviceName; ip; status: DeviceStatus;
   reason: string|null; since: string; isCritical: boolean }
-EventView { at; siteName; deviceName; status: DeviceStatus; reason: string|null; ended: boolean; endedAt: string|null }
+EventView { at /* início do problema */; siteName; deviceName; status: DeviceStatus; reason: string|null; ended: boolean; endedAt: string|null }
 ```
 Regras de exibição: `problems` = Down + Degraded. `Unreachable` = cinza ("sem acesso", atrás de link fora).
 Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". Se `!agent.anyAgent` → aviso

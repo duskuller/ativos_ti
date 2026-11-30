@@ -1,5 +1,5 @@
 // Rótulos permanentes com o nome das unidades, posicionados para não se sobreporem
-// (tenta direita, esquerda, acima, abaixo). Recalcula a cada zoom/redimensionamento.
+// (tenta direita, esquerda, acima, abaixo; se nada couber, omite). Recalcula a cada zoom/movimento.
 import { useMemo, useState } from 'react';
 import { Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -50,11 +50,13 @@ export function SiteLabels({ sites }: { sites: Located[] }) {
         { dir: 'top', box: [p.x - w / 2, p.y - gap - h, p.x + w / 2, p.y - gap], anchor: [w / 2, gap + h] },
         { dir: 'bottom', box: [p.x - w / 2, p.y + gap, p.x + w / 2, p.y + gap + h], anchor: [w / 2, -gap] },
       ];
+      // Sem espaço livre: omite o rótulo (o nome continua no tooltip), exceto o da matriz.
       const best = cands.find((c) => inside(c.box) && !obstacles.some((o) => overlaps(o, c.box)))
-        ?? cands.find((c) => inside(c.box)) ?? cands[0];
+        ?? (s.isHq ? cands.find((c) => inside(c.box)) ?? cands[0] : null);
+      if (!best) return null;
       obstacles.push(best.box);
       return { s, w, h, ...best };
-    });
+    }).filter((x): x is NonNullable<typeof x> => x !== null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sites, map, tick, fontPx]);
 

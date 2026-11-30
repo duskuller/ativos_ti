@@ -1,6 +1,7 @@
 // Mapa das unidades com linhas Matriz → Filial coloridas pelo status do link.
-import { useEffect, useMemo } from 'react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { useEffect, useMemo, useState } from 'react';
+import { CircleMarker, GeoJSON, MapContainer, Pane, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import type { FeatureCollection } from 'geojson';
 import L from 'leaflet';
 import type { DeviceStatus, SiteView } from '../../api/types';
 import { fmtAgo, fmtTime } from '../../lib/format';
@@ -28,6 +29,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
         className="netmap-map" preferCanvas={false} zoomSnap={0.25}
       >
         <TileLayer url={DARK_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <StateOutlines />
         <FitToSites sites={located} />
 
         {hq && located.filter((s) => !s.isHq).map((s) => (
@@ -118,6 +120,32 @@ function SiteTip({ site, now }: { site: Located; now: number }) {
       {site.problems > 0 && <div className="tip-row"><span>Com problema</span><b className="tone-text-down">{site.problems}</b></div>}
       {site.unreachable > 0 && <div className="tip-row"><span>Sem acesso</span><b className="tone-text-unknown">{site.unreachable}</b></div>}
     </div>
+  );
+}
+
+/**
+ * Contorno dos estados (arquivo local em /geo/brasil-uf.json). Fica por cima do mapa de fundo
+ * e garante uma referência geográfica mesmo se a TV não conseguir baixar o mapa da internet.
+ */
+function StateOutlines() {
+  const [data, setData] = useState<FeatureCollection | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/geo/brasil-uf.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d) setData(d as FeatureCollection); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  if (!data) return null;
+  return (
+    <Pane name="uf" style={{ zIndex: 350 }}>
+      <GeoJSON
+        data={data}
+        interactive={false}
+        style={() => ({ color: '#33476b', weight: 1, fillColor: '#16213a', fillOpacity: 0.45 })}
+      />
+    </Pane>
   );
 }
 

@@ -112,7 +112,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var events = outages.Select(o =>
         {
             var d = deviceById.GetValueOrDefault(o.DeviceId);
-            return new EventView(o.EndedAt ?? o.StartedAt, siteById.GetValueOrDefault(o.SiteId)?.Name ?? "?",
+            return new EventView(o.StartedAt, siteById.GetValueOrDefault(o.SiteId)?.Name ?? "?",
                 d?.Name ?? "(removido)", o.Status, o.Reason, o.EndedAt is not null, o.EndedAt);
         }).ToList();
 

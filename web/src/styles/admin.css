@@ -63,8 +63,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 input:disabled, select:disabled { opacity: 0.55; }
 input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent-2); flex: none; margin: 1px 0 0; }
 .help { color: var(--muted); font-size: 12px; font-weight: 400; display: block; }
-.block-help { margin: -4px 0 14px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.45; }
-.block-help svg { flex: none; margin-top: 2px; }
+.block-help { margin: -4px 0 14px; line-height: 1.5; }
+.block-help svg { vertical-align: -2px; margin-right: 4px; }
+.block-help b { color: var(--text-2); }
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
 .check > span { display: flex; flex-direction: column; gap: 1px; font-weight: 500; }
 .checks { display: grid; gap: 0; margin: 4px 0 6px; padding: 6px 12px; background: var(--bg-2); border-radius: var(--radius-sm); border: 1px solid var(--border); }
@@ -166,7 +167,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent-2);
 
 /* Unidades: localização */
 .location-picker { margin-bottom: 6px; }
-.picker-map { height: 240px; border-radius: var(--radius-sm); border: 1px solid var(--border-2); margin-bottom: 4px; }
+.picker-map { background: #0a0f1a; height: 240px; border-radius: var(--radius-sm); border: 1px solid var(--border-2); margin-bottom: 4px; }
 .geo-results { display: grid; gap: 4px; margin: -6px 0 12px; }
 .geo-result { display: flex; gap: 6px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 6px; background: var(--bg-2); border: 1px solid var(--border); cursor: pointer; }
 .geo-result:hover { border-color: var(--accent); }
@@ -223,3 +224,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent-2);
   .avail-row .pbar { grid-column: 1 / -1; grid-row: 2; }
   .list-card { flex-wrap: wrap; }
 }
+
+/* Controles do Leaflet no tema escuro */
+.leaflet-bar a, .leaflet-bar a:hover { background: var(--panel-2); color: var(--text); border-bottom-color: var(--border-2); }
+.leaflet-bar { border: 1px solid var(--border-2) !important; box-shadow: none !important; }

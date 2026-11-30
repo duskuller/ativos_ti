@@ -7,6 +7,13 @@ export default defineConfig({
   build: {
     outDir: '../src/NetMap.Server/wwwroot',
     emptyOutDir: true,
+    rollupOptions: {
+      onwarn(warning, warn) {
+        // Aviso inofensivo de anotações /*#__PURE__*/ dentro do @microsoft/signalr.
+        if (warning.code === 'INVALID_ANNOTATION') return;
+        warn(warning);
+      },
+    },
   },
   server: {
     port: 5173,
