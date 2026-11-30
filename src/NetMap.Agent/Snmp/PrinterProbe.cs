@@ -111,14 +111,8 @@ public static class PrinterClassifier
 {
     public const int LowSupplyPercent = 10;
 
-    // Espelha os alertas marcados como "não graves" em NetMap.Shared.PrinterErrors.
-    private static readonly HashSet<string> NonSevere = new(StringComparer.Ordinal)
-    {
-        "Papel acabando", "Toner baixo", "Manutenção solicitada",
-        "Bandeja de saída quase cheia", "Manutenção preventiva vencida",
-    };
-
-    public static bool IsSevere(string alert) => !NonSevere.Contains(alert);
+    /// <summary>A classificação grave/não grave fica em NetMap.Shared.PrinterErrors.</summary>
+    public static bool IsSevere(string alert) => PrinterErrors.IsSevere(alert);
 
     public static (bool Degraded, string? Reason) Classify(PrinterState s)
     {

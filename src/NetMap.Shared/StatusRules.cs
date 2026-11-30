@@ -106,6 +106,9 @@ public static class PrinterErrors
         (1, 0x02, "Manutenção preventiva vencida", false),
     ];
 
+    /// <summary>Alerta grave (impede impressão) ou apenas informativo (toner baixo, papel acabando).</summary>
+    public static bool IsSevere(string label) => Bits.FirstOrDefault(b => b.Label == label) is var b && (b.Label is null || b.Severe);
+
     public static IReadOnlyList<string> Decode(byte[] state)
     {
         var result = new List<string>();

@@ -26,7 +26,7 @@ export function CategoryBoard({ cat, now, tv, grow = 0 }: { cat: CategoryView; n
     a.since.localeCompare(b.since));
 
   return (
-    <section className={`board tone-${tone}`} aria-label={cat.label} style={{ flex: grow > 0 ? `${grow} 1 0` : '0 0 auto' }}>
+    <section className={`board tone-${tone}`} aria-label={cat.label} style={{ flex: grow > 0 ? `${grow} 1 0` : '0.01 0 auto' }}>
       <div className="board-head">
         <span className="board-status-icon">
           <Icon name={tone === 'ok' ? 'checkCircle' : tone === 'down' ? 'xCircle' : tone === 'warn' ? 'alert' : 'wifiOff'} size={22} />

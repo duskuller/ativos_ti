@@ -222,15 +222,27 @@
 .event-ok { color: var(--ok); font-weight: 600; }
 
 /* ---------- Responsivo ---------- */
+/* Painel dentro do admin (com barra lateral): mais compacto. */
+.dashboard:not(.tv) .total { min-width: 0; }
+.dashboard:not(.tv) .dash-tenant { white-space: normal; max-width: 11em; line-height: 1.2; }
+@media (max-width: 1600px) {
+  .dashboard:not(.tv) { font-size: 13px; }
+  .dashboard:not(.tv) .dash-main { grid-template-columns: 1fr 1.15fr; }
+  .dashboard:not(.tv) .dash-totals { gap: 0.45em; }
+  .dashboard:not(.tv) .total { padding: 0.35em 0.75em; }
+  .dashboard:not(.tv) .total-value { font-size: 1.75em; }
+  .dashboard:not(.tv) .clock-time { font-size: 1.7em; }
+}
 @media (max-width: 1280px) {
-  .dashboard:not(.tv) .total { min-width: 0; padding: 0.35em 0.8em; }
-  .dashboard:not(.tv) .total-value { font-size: 1.7em; }
+  .dashboard .total-label { white-space: normal; max-width: 9em; line-height: 1.15; }
 }
 @media (max-width: 1000px) {
   .dashboard, .dashboard.tv, .dashboard-host { height: auto; min-height: 100vh; overflow: visible; }
   .dash-header { flex-wrap: wrap; gap: 0.75em; }
   .dash-totals { order: 3; width: 100%; flex-wrap: wrap; justify-content: stretch; }
-  .total { flex: 1 1 40%; min-width: 0; }
+  .total { flex: 1 1 40%; min-width: 0; padding: 0.4em 0.7em; }
+  .total-value { font-size: 1.7em; }
+  .total-label { white-space: normal; font-size: 0.7em; line-height: 1.15; }
   .dash-right { margin-left: auto; }
   .dash-main { grid-template-columns: 1fr; }
   .map-wrap { height: 55vh; }

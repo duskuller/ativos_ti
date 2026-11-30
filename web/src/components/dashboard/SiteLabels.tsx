@@ -25,7 +25,8 @@ const overlaps = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] &
 export function SiteLabels({ sites }: { sites: Located[] }) {
   const map = useMap();
   const [tick, setTick] = useState(0);
-  useMapEvents({ zoomend: () => setTick((t) => t + 1), resize: () => setTick((t) => t + 1) });
+  const bump = () => setTick((t) => t + 1);
+  useMapEvents({ zoomend: bump, moveend: bump, resize: bump });
 
   const fontPx = useMemo(() => {
     const fs = parseFloat(getComputedStyle(map.getContainer()).fontSize) || 14;
@@ -33,9 +34,10 @@ export function SiteLabels({ sites }: { sites: Located[] }) {
   }, [map]);
 
   const placed = useMemo(() => {
-    const zoom = map.getZoom();
     const h = fontPx + 8;
-    const pts = sites.map((s) => ({ s, p: map.project([s.lat, s.lon], zoom), r: markerRadius(s) }));
+    const size = map.getSize();
+    const pts = sites.map((s) => ({ s, p: map.latLngToContainerPoint([s.lat, s.lon]), r: markerRadius(s) }));
+    const inside = (b: Box) => b[0] >= 2 && b[1] >= 2 && b[2] <= size.x - 2 && b[3] <= size.y - 2;
     const obstacles: Box[] = pts.map(({ p, r }) => [p.x - r - 2, p.y - r - 2, p.x + r + 2, p.y + r + 2]);
     const order = [...pts].sort((a, b) => Number(b.s.isHq) - Number(a.s.isHq) || a.p.y - b.p.y);
 
@@ -48,7 +50,8 @@ export function SiteLabels({ sites }: { sites: Located[] }) {
         { dir: 'top', box: [p.x - w / 2, p.y - gap - h, p.x + w / 2, p.y - gap], anchor: [w / 2, gap + h] },
         { dir: 'bottom', box: [p.x - w / 2, p.y + gap, p.x + w / 2, p.y + gap + h], anchor: [w / 2, -gap] },
       ];
-      const best = cands.find((c) => !obstacles.some((o) => overlaps(o, c.box))) ?? cands[0];
+      const best = cands.find((c) => inside(c.box) && !obstacles.some((o) => overlaps(o, c.box)))
+        ?? cands.find((c) => inside(c.box)) ?? cands[0];
       obstacles.push(best.box);
       return { s, w, h, ...best };
     });

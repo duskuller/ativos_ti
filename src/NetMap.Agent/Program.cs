@@ -6,7 +6,7 @@ using NetMap.Agent.Snmp;
 var builder = Host.CreateApplicationBuilder(args);
 
 // Roda como Serviço do Windows ("NetMap Agent") ou como processo comum (Linux / desenvolvimento).
-builder.Services.AddWindowsService(o => o.ServiceName = "NetMap Agent");
+builder.Services.AddWindowsService(o => o.ServiceName = "NetMapAgent");
 builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "yyyy-MM-dd HH:mm:ss "; });
 if (OperatingSystem.IsWindows())
     builder.Logging.AddEventLog(new Microsoft.Extensions.Logging.EventLog.EventLogSettings
