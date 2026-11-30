@@ -1,0 +1,116 @@
+# 4. Primeiro acesso e cadastros
+
+## Entrar
+
+1. Abra o NetMap no navegador (ex.: `http://netmap.empresa.local`).
+2. Entre com o **e-mail** e a **senha de administrador** usados na instalação.
+
+O menu fica na lateral esquerda:
+**Painel · Unidades · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**.
+
+## Ordem recomendada
+
+- [ ] 1. **Agentes** → criar a chave e instalar o agente ([passo 3](03-instalar-agente.md)).
+- [ ] 2. **Unidades** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
+- [ ] 3. **Equipamentos** → cadastrar (ou importar) e marcar a **porta de entrada** de cada unidade.
+- [ ] 4. **Avisos** → e-mail e/ou Teams ([passo 5](05-avisos-email-teams.md)).
+- [ ] 5. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
+
+Se tiver Zabbix, comece pela importação (abaixo) — ela cria unidades e equipamentos de uma vez.
+
+---
+
+## Opção A — Importar do Zabbix (recomendado)
+
+O NetMap só **lê** o Zabbix; nada é alterado lá.
+
+### No Zabbix 6.0: criar um token de leitura
+
+1. (Recomendado) Crie um usuário só para isso, com papel **somente leitura** e acesso de leitura
+   aos grupos de hosts das filiais: **Usuários → Usuários → Criar usuário**.
+2. Vá em **Administração → Geral → Tokens de API** → **Criar token de API**.
+3. Escolha o usuário de leitura, dê um nome (ex.: `NetMap`), desmarque *Definir data de expiração*
+   (ou defina uma longa) → **Adicionar**.
+4. **Copie o token** que aparece (só aparece uma vez).
+
+### No NetMap
+
+1. Menu **Importar do Zabbix**.
+2. **URL do Zabbix**: o endereço da tela do Zabbix, ex.: `http://zabbix.empresa.local/zabbix`.
+3. **Token de API**: cole o token → avance.
+4. Na **prévia e revisão**:
+   - cada **grupo de hosts** vira uma **unidade** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
+   - cada **host** vira um **equipamento**: confira a **categoria** sugerida e preencha o **setor** se quiser;
+   - hosts já importados aparecem como **JÁ IMPORTADO**.
+5. Confirme. Aparece **Importação concluída** com o total criado.
+
+Depois da importação, confira cada unidade (próximas seções): **localização no mapa** e
+**porta de entrada**.
+
+> O servidor do NetMap precisa alcançar o endereço do Zabbix.
+
+---
+
+## Opção B — Cadastrar à mão
+
+### Unidades
+
+Menu **Unidades** → **Nova unidade**:
+
+| Campo | Exemplo | Observação |
+|---|---|---|
+| Nome | `Filial Recife` | Como vai aparecer no painel. |
+| Cidade / UF | `Recife` / `PE` | |
+| Endereço | `Av. Boa Viagem, 1000` ou só o CEP | Use **Localizar** para achar no mapa. |
+| Localização no mapa | — | Se a busca não achar, **clique no mapa** no lugar certo. |
+| Matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
+
+> A busca de endereço usa ViaCEP e OpenStreetMap, por isso o **servidor** precisa de internet.
+
+### Equipamentos
+
+Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma unidade, **Gerenciar equipamentos**):
+
+| Campo | O que colocar |
+|---|---|
+| Unidade, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
+| IP | IP ou nome do equipamento |
+| Categoria | Link, Firewall, Switch, Impressora, Telefone IP, Access Point, Câmera, Servidor, Outro |
+| **Porta de entrada** | Marque no **roteador/firewall do link** da unidade. Se ele cair, a unidade fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
+| **Crítico (gera aviso)** | Marque nos equipamentos que devem avisar por e-mail/Teams quando caírem (ex.: servidor, central telefônica). |
+| Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
+| Porta TCP | Ex.: `80`, `443`, `9100` (impressoras), `22`. |
+| SNMP + Community | Ligue para impressoras (papel, toner, tampa), links (qualidade) e switches (portas). Community geralmente `public`. |
+| Ligação no switch | Switch e porta onde o equipamento está ligado. Quando ele parar de responder, o NetMap olha a porta: **apagada** ⇒ "desligado ou cabo desconectado"; **acesa** ⇒ "travado ou IP alterado". |
+
+Em até 30 segundos o equipamento novo começa a ser testado.
+
+### Dica: toda unidade precisa de uma porta de entrada
+
+Sem ela, o NetMap não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
+e pode mandar vários avisos em vez de um.
+
+---
+
+## Entendendo as cores
+
+| Cor | Equipamento | Unidade no mapa |
+|---|---|---|
+| Verde | Respondendo | Tudo ok |
+| Amarelo | Com alerta (impressora sem papel, link lento ou com perda) | Algum equipamento com problema |
+| Vermelho | Fora (3 falhas seguidas) | **LINK FORA** |
+| Cinza | Sem acesso (o link da unidade caiu) | — |
+
+Faixa vermelha **"Monitoramento parado"** no topo = o agente parou de mandar sinal.
+Veja [Solução de problemas](07-solucao-de-problemas.md#agente-parado--monitoramento-parado).
+
+## Link da TV
+
+Menu **Configurações** → **Link da TV** → **Copiar**. Esse link abre o painel **sem senha**
+(somente leitura). Se ele vazar, clique em **Gerar novo link**: o antigo para de funcionar.
+Como usar na TV: [passo 6](06-tv-modo-painel.md).
+
+## Histórico
+
+Menu **Histórico**: lista as quedas com início, fim e duração, e a **disponibilidade (%)**
+do link de cada unidade no período.

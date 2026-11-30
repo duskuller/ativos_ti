@@ -1,0 +1,139 @@
+# 7. Solução de problemas
+
+Procure o sintoma abaixo. Em quase todos os casos a resposta está em um destes lugares:
+
+- **Visualizador de Eventos** (tecla Windows → `eventvwr`) → **Logs do Windows** → **Aplicativo**.
+  Procure erros com origem **IIS AspNetCore Module V2**, **.NET Runtime**, **NetMap** ou **NetMap Agent**.
+- O endereço de saúde do site: `http://SEU-ENDERECO/healthz` deve mostrar uma página com resposta 200 (OK).
+
+Ao pedir ajuda ao Claude, copie a mensagem de erro do Visualizador de Eventos.
+
+---
+
+## Site: erro HTTP 500.19
+
+O IIS não reconhece o NetMap. Quase sempre é o **Hosting Bundle** faltando ou instalado **antes** do IIS.
+
+- [ ] Instale (ou execute de novo e escolha **Reparar**) o **ASP.NET Core 10 Hosting Bundle**:
+  <https://dotnet.microsoft.com/download/dotnet/10.0> → *ASP.NET Core Runtime* → *Windows* → **Hosting Bundle**.
+- [ ] No PowerShell como administrador: `iisreset`.
+
+## Site: erro 502.5, 500.30, 500.31 ou "ANCM In-Process Start Failure"
+
+O NetMap tentou iniciar e falhou. Causas comuns, nesta ordem:
+
+1. **Hosting Bundle** errado ou faltando (500.31 / 502.5): instale o da versão **10** (acima) e rode `iisreset`.
+2. **Banco de dados** (500.30): o PostgreSQL está parado ou a senha está errada.
+   - `services.msc` → **postgresql-x64-...** → deve estar **Em Execução**.
+   - Confira `ConnectionStrings:Default` em `C:\NetMap\server\appsettings.Production.json`
+     (usuário, senha, nome do banco). Teste a senha com o `psql` ([guia](../../deploy/postgres/README.md)).
+3. **Arquivo de configuração com erro de digitação** (vírgula ou aspas faltando). Cole o conteúdo em um
+   validador de JSON, ou recrie com o `install-iis.ps1` (apague o arquivo antes).
+
+### Ver a mensagem de erro detalhada
+
+1. Abra `C:\NetMap\server\web.config` no Bloco de Notas (como Administrador).
+2. Troque `stdoutLogEnabled="false"` por `stdoutLogEnabled="true"` e `stdoutLogFile` para `.\logs\stdout`.
+3. Recicle o pool (**Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → **Reciclar...**) e abra o site.
+4. Leia o arquivo mais novo em `C:\NetMap\server\logs`.
+5. **Volte para `false`** depois (o log cresce sem parar).
+
+## Site: erro 503 "Service Unavailable"
+
+O pool de aplicativos parou (o IIS para o pool se o site falhar várias vezes seguidas).
+
+- [ ] **Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → **Iniciar**.
+- [ ] Se parar de novo, resolva a causa (seção 500.30 acima).
+
+## Site: abre a página azul do IIS ou "404"
+
+O endereço não está chegando no site NetMap.
+
+- [ ] **Gerenciador do IIS** → **Sites** → **NetMap** → **Ligações...**: confira porta e **nome do host**.
+- [ ] O nome (ex.: `netmap.empresa.local`) aponta para o IP do servidor? Teste `ping netmap.empresa.local`.
+- [ ] O **Default Web Site** está usando a mesma porta sem nome? Pare-o ou rode o script com `-StopDefaultWebSite`.
+
+## Painel não atualiza sozinho (só atualiza com F5) ou fica "Reconectando"
+
+O tempo real usa **WebSocket** (endereço `/hubs/status`).
+
+- [ ] O recurso **Protocolo WebSocket** do IIS está instalado? Rode o `install-iis.ps1` de novo (ele instala)
+  ou: **Gerenciador do Servidor** → **Adicionar Funções e Recursos** → **Servidor Web (IIS)** →
+  **Desenvolvimento de Aplicativos** → **Protocolo WebSocket**. Depois `iisreset`.
+- [ ] Há proxy/firewall entre a TV e o servidor? Ele precisa permitir WebSocket (conexões "Upgrade").
+- [ ] Teste: no navegador aperte **F12** → aba **Rede** → recarregue → procure `status` / `hubs`.
+  Deve aparecer uma linha com status **101**.
+
+## Agente parado / Monitoramento parado
+
+A faixa vermelha aparece quando o agente fica mais de 90 segundos sem mandar sinal.
+
+1. **O serviço está rodando?** `services.msc` → **NetMap Agent** → **Em Execução**? Se não, **Iniciar**.
+   Se parar logo em seguida, veja o Visualizador de Eventos (Aplicativo).
+2. **A chave está certa?** Se o agente foi apagado/recriado no NetMap, a chave antiga deixa de valer.
+   Crie um novo (**Agentes** → **Novo agente**) e reinstale com `-Key`:
+   `.\install-agent.ps1 -Key 'NOVA_CHAVE'`.
+3. **O agente alcança o site?** No servidor do agente, abra no navegador o `ServerUrl` + `/healthz`
+   (ex.: `http://netmap.empresa.local/healthz`). Se não abrir: DNS, firewall, proxy, ou endereço errado
+   em `C:\NetMap\agent\appsettings.json`.
+4. **HTTPS autoassinado?** Use `IgnoreTlsErrors: true` no `appsettings.json` do agente.
+5. **Relógio**: confira se a data/hora do servidor do agente e do servidor do site estão certas.
+
+Depois de corrigir: `Restart-Service NetMapAgent`.
+
+## Equipamento aparece vermelho, mas está funcionando
+
+- O equipamento (ou o firewall da filial) **bloqueia ping**. Teste no servidor do agente: `ping IP`.
+  Se não responder, mude o **Método de checagem** para **Porta TCP** e informe uma porta aberta
+  (ex.: `80`, `443`, `9100` para impressoras, `22`).
+- Teste a porta: `Test-NetConnection IP -Port 80` no PowerShell (deve dar `TcpTestSucceeded : True`).
+
+## Todos os equipamentos de uma filial aparecem cinza
+
+Normal quando o **link** da filial está fora (a porta de entrada caiu): os demais ficam "sem acesso".
+Se o link está ok de verdade, confira se o equipamento marcado como **Porta de entrada** é o certo
+e se ele responde ao ping.
+
+## SNMP sem dados (impressora sem detalhes, porta do switch sem diagnóstico)
+
+- [ ] **SNMP** está ligado no cadastro do equipamento e a **Community** é a mesma do equipamento.
+- [ ] Versão: o NetMap usa SNMP **v2c** (padrão). Confira se o equipamento aceita v2c.
+- [ ] A **ACL do SNMP** no equipamento permite o **IP do servidor do agente**.
+- [ ] O firewall da filial/VPN permite **UDP 161** do agente até o equipamento.
+- [ ] Switches: o **diagnóstico pela porta** precisa do SNMP ligado **no switch** e do campo
+  **Ligação no switch** (switch + porta) preenchido no equipamento.
+
+## E-mail não chega
+
+1. Use **Avisos** → canal de e-mail → **Enviar teste** e leia a mensagem de erro.
+2. Erros comuns:
+   - **Autenticação falhou / 535**: senha errada, ou **SMTP autenticado** desligado na caixa do
+     Microsoft 365 (veja o [passo 5](05-avisos-email-teams.md#microsoft-365-smtpoffice365com)).
+   - **Tempo esgotado / não conecta**: o firewall bloqueia a saída na porta **587**. Teste no servidor:
+     `Test-NetConnection smtp.office365.com -Port 587`.
+   - **Remetente recusado**: `From` precisa ser o mesmo endereço da caixa usada em `User` (ou ter permissão "Enviar como").
+3. Olhe a pasta **Lixo eletrônico / Spam** do destinatário.
+4. Depois de mudar o `appsettings.Production.json`, **recicle o pool** do IIS.
+
+## Teams não recebe
+
+- [ ] A URL colada é a do **Workflows** (começa com `https://` e é longa). URLs antigas de "Webhook de Entrada" não funcionam mais.
+- [ ] O fluxo ainda existe e a conta de quem o criou está ativa? Veja em **Teams** → **Workflows** (ou
+  <https://make.powerautomate.com>) → **Meus fluxos** → histórico de execução.
+- [ ] O servidor tem saída para a internet (HTTPS 443)?
+
+## Mapa sem imagem de fundo (cinza/preto)
+
+A TV ou o navegador está **sem internet**. As imagens do mapa vêm da CARTO pela internet.
+O resto do painel funciona normalmente.
+
+## Busca de endereço/CEP não encontra nada
+
+A busca é feita **pelo servidor** (ViaCEP e OpenStreetMap). O servidor precisa de saída para a internet
+(HTTPS 443); se a empresa usa proxy, ele precisa liberar esses sites. Alternativa: **clique no mapa** para
+marcar a localização.
+
+## Importação do Zabbix falha
+
+- [ ] A URL é a da tela do Zabbix (ex.: `http://zabbix.empresa.local/zabbix`), acessível **pelo servidor do NetMap**.
+- [ ] O token não expirou e o usuário dele tem permissão de **leitura** nos grupos de hosts.

@@ -1,0 +1,70 @@
+# 6. TV em modo painel
+
+O painel da TV mostra o mapa, os quadros por categoria e os eventos recentes, em tela cheia,
+**sem pedir senha** e atualizando sozinho em tempo real.
+
+## O que a TV precisa
+
+- [ ] Um computador ligado à TV (mini PC, notebook, PC antigo) ou uma TV com navegador moderno.
+- [ ] Navegador **Microsoft Edge** ou **Google Chrome**.
+- [ ] Acesso ao NetMap (rede interna) **e à internet** (as imagens do mapa vêm da internet).
+
+## 1. Pegar o link da TV
+
+No NetMap: **Configurações** → **Link da TV** → **Copiar**.
+O link é parecido com `http://netmap.empresa.local/tv?k=XXXXXXXX`.
+
+> Quem tiver o link vê o painel (somente leitura). Se ele vazar, use **Gerar novo link** e atualize a TV.
+
+## 2. Jeito simples: tela cheia
+
+1. Abra o link no navegador da TV.
+2. Aperte **F11** (tela cheia). Para sair, **F11** de novo.
+
+## 3. Jeito recomendado: modo quiosque (abre sozinho ao ligar)
+
+O modo quiosque do Edge abre direto em tela cheia, sem barras, e volta mesmo se alguém fechar.
+
+### Criar o atalho
+
+1. Na área de trabalho do computador da TV: botão direito → **Novo** → **Atalho**.
+2. Em "Digite o local do item", cole (troque o link):
+
+   ```
+   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://netmap.empresa.local/tv?k=XXXXXXXX" --edge-kiosk-type=fullscreen --no-first-run
+   ```
+
+3. **Avançar** → nome `Painel NetMap` → **Concluir**.
+4. Dê dois cliques para testar. Para sair do quiosque: **Alt + F4**.
+
+### Abrir sozinho quando o Windows ligar
+
+1. Tecla **Windows + R** → digite `shell:startup` → **OK**.
+2. Copie o atalho `Painel NetMap` para essa pasta.
+3. (Recomendado) Configure o login automático do usuário da TV, para o painel subir sozinho após quedas de energia.
+
+## 4. Não deixar a tela apagar
+
+No computador da TV:
+
+1. **Configurações** → **Sistema** → **Energia** (ou **Energia e bateria**) → **Tela e suspensão**.
+2. "Desligar minha tela após": **Nunca**.
+3. "Colocar meu dispositivo em suspensão após": **Nunca**.
+4. Desative a proteção de tela: **Configurações** → **Personalização** → **Tela de bloqueio** → **Proteção de tela** → **(Nenhum)**.
+
+Pelo Prompt de Comando como administrador (mesmo efeito):
+
+```bat
+powercfg /change monitor-timeout-ac 0
+powercfg /change standby-timeout-ac 0
+```
+
+Se a empresa aplica bloqueio de tela por GPO, peça uma exceção para o computador da TV.
+
+## Dicas
+
+- **Resolução**: o painel foi feito para TV Full HD (1920×1080) ou 4K. Ajuste o zoom do navegador
+  (**Ctrl +** / **Ctrl −**) se os textos ficarem grandes ou pequenos demais.
+- **Faixa vermelha "Monitoramento parado"**: o agente parou de mandar sinal. Não confie no verde até ela sumir.
+- **Mapa sem fundo (cinza)**: a TV está sem internet — o painel funciona, mas sem as imagens do mapa.
+- O painel se reconecta sozinho se a rede ou o servidor cair por um momento.

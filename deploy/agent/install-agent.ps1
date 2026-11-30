@@ -15,7 +15,7 @@
       4. Configura a recuperacao: reinicia sozinho se falhar
       5. Inicia o servico e mostra o status
 
-    A chave (Key) e criada no NetMap: Cadastro > Agentes > Novo agente.
+    A chave (Key) e criada no NetMap: menu Agentes > Novo agente.
     Ela aparece uma unica vez - copie na hora.
 
 .EXAMPLE
@@ -30,7 +30,7 @@
 param(
     # Endereco do NetMap (o mesmo que voce abre no navegador)
     [string]$ServerUrl = '',
-    # Chave do agente (Cadastro > Agentes > Novo agente)
+    # Chave do agente (menu Agentes > Novo agente)
     [string]$Key = '',
     # Pasta ou .zip com o agente publicado. Padrao: a pasta deste script.
     [string]$SourcePath = $PSScriptRoot,
@@ -93,7 +93,7 @@ $oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null
 if (-not $ServerUrl -and $oldAgent) { $ServerUrl = [string]$oldAgent.ServerUrl }
 if (-not $Key -and $oldAgent) { $Key = [string]$oldAgent.Key }
 if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do NetMap (ex.: http://netmap.empresa.local)' }
-if (-not $Key) { $Key = Read-Host 'Chave do agente (Cadastro > Agentes > Novo agente)' }
+if (-not $Key) { $Key = Read-Host 'Chave do agente (menu Agentes > Novo agente)' }
 if (-not $ServerUrl -or -not $Key) { throw 'ServerUrl e Key sao obrigatorios.' }
 $ServerUrl = $ServerUrl.TrimEnd('/')
 
@@ -185,5 +185,5 @@ try {
 }
 
 Write-Host ''
-Write-Host 'Pronto! Em ate 1 minuto o agente deve aparecer como "online" em Cadastro > Agentes.' -ForegroundColor Green
+Write-Host 'Pronto! Em ate 1 minuto o agente deve aparecer como "online" no menu Agentes.' -ForegroundColor Green
 Write-Host "Status do servico a qualquer momento:  Get-Service $ServiceName" -ForegroundColor Green

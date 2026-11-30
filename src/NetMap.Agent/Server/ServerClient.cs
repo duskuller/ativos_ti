@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NetMap.Shared;
 
@@ -53,7 +55,10 @@ public sealed class ServerClient : IServerClient, IDisposable
     public async Task SendReportAsync(AgentReport report, CancellationToken ct)
     {
         var http = Http();
-        using var resp = await http.PostAsJsonAsync("api/agent/report", report, JsonDefaults.Options, ct);
+        // Serializa antes para enviar com Content-Length (alguns proxies/IIS antigos não gostam de chunked).
+        using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(report, JsonDefaults.Options));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+        using var resp = await http.PostAsync("api/agent/report", content, ct);
         Ensure(resp);
     }
 

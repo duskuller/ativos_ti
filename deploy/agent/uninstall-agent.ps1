@@ -37,4 +37,4 @@ if ($RemoveFiles -and (Test-Path $InstallPath)) {
     Write-Host "Pasta $InstallPath apagada." -ForegroundColor Green
 }
 
-Write-Host 'Lembrete: apague tambem o agente no NetMap (Cadastro > Agentes) para invalidar a chave.'
+Write-Host 'Lembrete: apague tambem o agente no NetMap (menu Agentes) para invalidar a chave.'

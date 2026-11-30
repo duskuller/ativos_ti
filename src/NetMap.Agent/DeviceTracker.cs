@@ -225,7 +225,7 @@ public sealed class DeviceTracker
     {
         if (status == DeviceStatus.Down)
             return _portDiagnosis is null ? null : new DeviceDetails(PortDiagnosis: _portDiagnosis);
-        if (_printer is null) return null;
+        if (_printer is null || (_printer.Alerts.Count == 0 && _printer.Supplies.Count == 0)) return null;
         return new DeviceDetails(
             PrinterAlerts: _printer.Alerts.Count > 0 ? _printer.Alerts : null,
             Supplies: _printer.Supplies.Count > 0 ? _printer.Supplies : null);
