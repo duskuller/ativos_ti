@@ -38,8 +38,13 @@ internal sealed class FakeChecker : IReachabilityChecker
     public Dictionary<string, CheckResult> ByIp { get; } = new();
     public CheckResult Default { get; set; } = CheckResult.Ok(1);
 
-    public Task<CheckResult> CheckAsync(AgentDevice device, CancellationToken ct) =>
-        Task.FromResult(ByIp.TryGetValue(device.Ip, out var r) ? r : Default);
+    public List<CheckHint> Hints { get; } = new();
+
+    public Task<CheckResult> CheckAsync(AgentDevice device, CheckHint hint, CancellationToken ct)
+    {
+        lock (Hints) Hints.Add(hint);
+        return Task.FromResult(ByIp.TryGetValue(device.Ip, out var r) ? r : Default);
+    }
 }
 
 internal sealed class FakePrinterProbe : IPrinterProbe
@@ -60,18 +65,34 @@ internal sealed class FakePortDiagnoser : IPortDiagnoser
     public Task<string> DiagnoseAsync(UplinkPort uplink, CancellationToken ct) { Calls++; return Task.FromResult(Answer); }
 }
 
+/// <summary>Ping falso: <see cref="Result"/> fixo, ou uma fila de respostas (uma por ping) em <see cref="Sequence"/>.</summary>
 internal sealed class FakeIcmp : IIcmpChecker
 {
     public double? Result { get; set; }
+    public string? Failure { get; set; }
+    public Queue<PingReply> Sequence { get; } = new();
     public int Calls { get; private set; }
-    public Task<double?> PingAsync(string host, int timeoutMs, CancellationToken ct) { Calls++; return Task.FromResult(Result); }
+    public Task<PingReply> PingAsync(string host, int timeoutMs, CancellationToken ct)
+    {
+        Calls++;
+        if (Sequence.Count > 0) return Task.FromResult(Sequence.Dequeue());
+        return Task.FromResult(new PingReply(Result, Result is null ? Failure : null));
+    }
 }
 
 internal sealed class FakeTcp : ITcpChecker
 {
     public double? Result { get; set; }
+    public TcpOutcome? Outcome { get; set; }
     public int? LastPort { get; private set; }
-    public Task<double?> ConnectAsync(string host, int port, int timeoutMs, CancellationToken ct) { LastPort = port; return Task.FromResult(Result); }
+    public int Calls { get; private set; }
+    public Task<TcpReply> ConnectAsync(string host, int port, int timeoutMs, CancellationToken ct)
+    {
+        LastPort = port;
+        Calls++;
+        var outcome = Outcome ?? (Result is null ? TcpOutcome.NoAnswer : TcpOutcome.Open);
+        return Task.FromResult(new TcpReply(outcome, Result));
+    }
 }
 
 /// <summary>SNMP falso: valores por OID completo; walk devolve tudo que começa com a raiz.</summary>

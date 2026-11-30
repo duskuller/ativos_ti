@@ -130,7 +130,7 @@ if ($oldAgent) {
 Set-Prop $config.Agent 'ServerUrl' $ServerUrl
 Set-Prop $config.Agent 'Key' $Key
 if ($MaxParallelChecks -gt 0) { Set-Prop $config.Agent 'MaxParallelChecks' $MaxParallelChecks }
-elseif (-not $config.Agent.PSObject.Properties['MaxParallelChecks']) { Set-Prop $config.Agent 'MaxParallelChecks' 64 }
+elseif (-not $config.Agent.PSObject.Properties['MaxParallelChecks']) { Set-Prop $config.Agent 'MaxParallelChecks' 128 }
 if ($PSBoundParameters.ContainsKey('IgnoreTlsErrors')) { Set-Prop $config.Agent 'IgnoreTlsErrors' ([bool]$IgnoreTlsErrors) }
 elseif (-not $config.Agent.PSObject.Properties['IgnoreTlsErrors']) { Set-Prop $config.Agent 'IgnoreTlsErrors' $false }
 

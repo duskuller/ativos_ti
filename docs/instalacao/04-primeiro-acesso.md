@@ -80,8 +80,8 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma unidade, **Ger
 | **Crítico (gera aviso)** | Marque nos equipamentos que devem avisar por e-mail/Teams quando caírem (ex.: servidor, central telefônica). |
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
 | Porta TCP | Ex.: `80`, `443`, `9100` (impressoras), `22`. |
-| SNMP + Community | Ligue para impressoras (papel, toner, tampa), links (qualidade) e switches (portas). Community geralmente `public`. |
-| Ligação no switch | Switch e porta onde o equipamento está ligado. Quando ele parar de responder, o NetMap olha a porta: **apagada** ⇒ "desligado ou cabo desconectado"; **acesa** ⇒ "travado ou IP alterado". |
+| SNMP + Community | Ligue para impressoras (papel, toner, tampa) e switches (diagnóstico de porta). Use a mesma community do Zabbix. A qualidade dos links (perda/latência) vem do ping e não precisa de SNMP. |
+| Ligação no switch | Switch e porta onde o equipamento está ligado. Quando ele parar de responder, o NetMap olha a porta: **apagada** ⇒ "desligado ou cabo desconectado"; **acesa** ⇒ "travado ou IP alterado"; **desativada** ⇒ "porta em shutdown". Escreva a porta como o switch mostra (`Gi1/0/12`, `GE0/0/1`, `ether5`, `1/1/12`) ou só o número (`12`). |
 
 Em até 30 segundos o equipamento novo começa a ser testado.
 
@@ -97,7 +97,7 @@ e pode mandar vários avisos em vez de um.
 | Cor | Equipamento | Unidade no mapa |
 |---|---|---|
 | Verde | Respondendo | Tudo ok |
-| Amarelo | Com alerta (impressora sem papel, link lento ou com perda) | Algum equipamento com problema |
+| Amarelo | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Algum equipamento com problema |
 | Vermelho | Fora (3 falhas seguidas) | **LINK FORA** |
 | Cinza | Sem acesso (o link da unidade caiu) | — |
 

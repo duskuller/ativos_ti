@@ -2,6 +2,8 @@ using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using NetMap.Server.Data;
 using NetMap.Server.Services;
 using NetMap.Shared;
@@ -140,18 +142,18 @@ public static class ManagementEndpoints
         admin.MapGet("/channels", async (AppDb db) =>
             (await db.Channels.AsNoTracking().OrderBy(c => c.Name).ToListAsync()).Select(ToDto));
 
-        admin.MapPost("/channels", async (ChannelInput input, AppDb db, ClaimsPrincipal u) =>
+        admin.MapPost("/channels", async (ChannelInput input, AppDb db, ClaimsPrincipal u, IOptions<SecurityOptions> sec) =>
         {
-            if (Validate(input) is { } err) return err;
+            if (Validate(input, sec.Value) is { } err) return err;
             var ch = new NotificationChannel { TenantId = Tenant(u), Type = input.Type, Name = input.Name.Trim(), Target = input.Target.Trim(), Enabled = input.Enabled };
             db.Channels.Add(ch);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(ch));
         });
 
-        admin.MapPut("/channels/{id:guid}", async (Guid id, ChannelInput input, AppDb db) =>
+        admin.MapPut("/channels/{id:guid}", async (Guid id, ChannelInput input, AppDb db, IOptions<SecurityOptions> sec) =>
         {
-            if (Validate(input) is { } err) return err;
+            if (Validate(input, sec.Value) is { } err) return err;
             var ch = await db.Channels.FirstOrDefaultAsync(c => c.Id == id);
             if (ch is null) return Results.NotFound();
             (ch.Type, ch.Name, ch.Target, ch.Enabled) = (input.Type, input.Name.Trim(), input.Target.Trim(), input.Enabled);
@@ -181,7 +183,7 @@ public static class ManagementEndpoints
             {
                 return Results.Ok(new { ok = false, error = (string?)ex.Message });
             }
-        });
+        }).RequireRateLimiting("outbound");
 
         // ---------- Agentes ----------
         admin.MapGet("/agents", async (AppDb db) =>
@@ -212,7 +214,8 @@ public static class ManagementEndpoints
         });
 
         // ---------- Geolocalização ----------
-        admin.MapGet("/geocode", (string q, Geocoder geo, CancellationToken ct) => geo.SearchAsync(q, ct));
+        admin.MapGet("/geocode", (string q, Geocoder geo, CancellationToken ct) =>
+            geo.SearchAsync(q.Length > 200 ? q[..200] : q, ct)).RequireRateLimiting("outbound");
 
         // ---------- Zabbix ----------
         admin.MapPost("/zabbix/preview", async (ZabbixPreviewInput input, AppDb db, ZabbixClient zabbix, CancellationToken ct) =>
@@ -223,7 +226,7 @@ public static class ManagementEndpoints
             var sites = await db.Sites.Where(s => s.ZabbixGroupId != null).ToDictionaryAsync(s => s.ZabbixGroupId!, s => s.Id, ct);
             try { return Results.Ok(await zabbix.PreviewAsync(input.Url, input.Token, imported, sites, ct)); }
             catch (ZabbixException ex) { return Problem(ex.Message); }
-        });
+        }).RequireRateLimiting("outbound");
 
         admin.MapPost("/zabbix/import", async (ZabbixImportInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
         {
@@ -243,7 +246,7 @@ public static class ManagementEndpoints
             foreach (var d in input.Devices ?? [])
             {
                 if (imported.Contains(d.HostId) || !sitesByGroup.TryGetValue(d.GroupId, out var site)) continue;
-                if (!IPAddress.TryParse(d.Ip, out _) && Uri.CheckHostName(d.Ip) == UriHostNameType.Unknown) continue;
+                if (!HostValidation.IsValidTarget(d.Ip)) continue;
                 db.Devices.Add(new Device
                 {
                     TenantId = tenantId, SiteId = site.Id, Name = d.Name.Trim(), Ip = d.Ip.Trim(), Category = d.Category,
@@ -311,11 +314,15 @@ public static class ManagementEndpoints
             return Results.NoContent();
         });
 
-        admin.MapPost("/settings/tv-token", async (AppDb db, ClaimsPrincipal u, HttpContext http, IConfiguration config) =>
+        admin.MapPost("/settings/tv-token", async (AppDb db, ClaimsPrincipal u, HttpContext http, IConfiguration config,
+            IMemoryCache cache) =>
         {
             var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
-            t.TvToken = Guid.NewGuid().ToString("N");
+            var old = t.TvToken;
+            t.TvToken = Keys.NewTvToken();
             await db.SaveChangesAsync();
+            // TVs com o link antigo perdem o acesso (cookie revalidado; tempo real deixa de receber atualizações).
+            SessionValidation.ForgetTv(cache, t.Id, old);
             return Results.Ok(new { tvUrl = TvUrl(http, config, t.TvToken) });
         });
     }
@@ -338,17 +345,18 @@ public static class ManagementEndpoints
         return null;
     }
 
-    private static IResult? Validate(ChannelInput i)
+    private static IResult? Validate(ChannelInput i, SecurityOptions sec)
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe um nome para o canal.");
-        if (i.Type == ChannelType.Teams &&
-            (!Uri.TryCreate(i.Target?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
-            return Problem("Cole a URL completa (https://...) do webhook do Teams.");
+        if (i.Target is null || i.Target.Length > 2000) return Problem("Destino do aviso inválido.");
+        if (i.Type == ChannelType.Teams && OutboundGuard.ValidateTeamsUrl(i.Target, sec.TeamsAllowedHosts) is { } teamsErr)
+            return Problem(teamsErr);
         if (i.Type == ChannelType.Email)
         {
             var emails = (i.Target ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (emails.Length == 0 || emails.Any(e => !MimeKit.MailboxAddress.TryParse(e, out _) || !e.Contains('@')))
                 return Problem("Informe e-mails válidos separados por vírgula.");
+            if (emails.Length > 20) return Problem("No máximo 20 e-mails por canal.");
         }
         return null;
     }
@@ -372,7 +380,7 @@ public static class ManagementEndpoints
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome do equipamento.");
         var ip = i.Ip?.Trim() ?? "";
-        if (!IPAddress.TryParse(ip, out _) && Uri.CheckHostName(ip) != UriHostNameType.Dns)
+        if (!HostValidation.IsValidTarget(ip))
             return Problem("IP ou nome de host inválido.");
         if (!await db.Sites.AnyAsync(s => s.Id == i.SiteId)) return Problem("Unidade não encontrada.");
         if (i.TcpPort is < 1 or > 65535) return Problem("Porta TCP inválida.");

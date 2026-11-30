@@ -83,10 +83,36 @@ Depois de corrigir: `Restart-Service NetMapAgent`.
 
 ## Equipamento aparece vermelho, mas está funcionando
 
-- O equipamento (ou o firewall da filial) **bloqueia ping**. Teste no servidor do agente: `ping IP`.
-  Se não responder, mude o **Método de checagem** para **Porta TCP** e informe uma porta aberta
-  (ex.: `80`, `443`, `9100` para impressoras, `22`).
-- Teste a porta: `Test-NetConnection IP -Port 80` no PowerShell (deve dar `TcpTestSucceeded : True`).
+Leia o **motivo** que aparece no equipamento:
+
+- *"Sem resposta ao ping"* / *"Sem resposta (ping e porta X)"*: o equipamento (ou o firewall da filial)
+  **bloqueia ping**. Teste no servidor do agente: `ping IP`.
+  Se não responder, deixe o método **Automático** e informe uma porta aberta
+  (ex.: `80`, `443`, `9100` para impressoras, `22`), ou mude para **Porta TCP**.
+  Teste a porta: `Test-NetConnection IP -Port 80` no PowerShell (deve dar `TcpTestSucceeded : True`).
+- *"Destino inalcançável"*: a VPN funciona, mas o roteador da filial não acha o equipamento na rede
+  (desligado, cabo, IP mudou).
+- *"Sem rota até a rede do equipamento"*: falta rota para aquela rede no servidor/firewall da matriz, ou a VPN caiu.
+- *"Nome ... não encontrado no DNS"*: cadastre o **IP** em vez do nome, ou corrija o DNS.
+- *"Agente sem permissão para enviar ping"*: agente em Linux/Docker sem root/`CAP_NET_RAW`
+  (veja [Agente em Linux / Docker](03-instalar-agente.md#agente-em-linux--docker-opcional)).
+
+## Equipamento fica vermelho e volta sozinho ("pisca")
+
+O agente já ignora um pacote perdido isolado (manda 2 pings) e só marca vermelho após ~15 s sem resposta.
+Se ainda pisca:
+
+- [ ] O link da filial está com **perda alta** (veja a porta de entrada/link: aparece amarelo com *"Perda de X%"*).
+- [ ] Link de **4G/satélite**: aumente `PingTimeoutMs` para `3000` no `appsettings.json` do agente.
+- [ ] Equipamentos que "dormem" (algumas impressoras e telefones) às vezes perdem as primeiras respostas
+  ao acordar — normal se acontece raramente.
+
+## Muitos equipamentos de várias filiais ficam vermelhos ao mesmo tempo
+
+Se o servidor do agente e o servidor NetMap estão bem, quase sempre é uma **proteção anti-DoS/IPS** no
+firewall da matriz ou das filiais bloqueando o IP do agente por "varredura de ping" (ex.: *DoS Policy* /
+*icmp_sweep* do FortiGate). Crie uma exceção para o **IP do servidor do agente**
+(veja [Rede e firewall](03-instalar-agente.md#rede-e-firewall-pré-requisitos--leia-antes-de-cadastrar)).
 
 ## Todos os equipamentos de uma filial aparecem cinza
 
@@ -94,14 +120,37 @@ Normal quando o **link** da filial está fora (a porta de entrada caiu): os dema
 Se o link está ok de verdade, confira se o equipamento marcado como **Porta de entrada** é o certo
 e se ele responde ao ping.
 
+## Link ou porta de entrada amarelo ("Perda de X%" ou "Latência alta")
+
+O link está respondendo, mas com qualidade ruim (perda ≥ 20 % ou latência ≥ 300 ms, valores ajustáveis no
+servidor). Confira com a operadora. Links de **satélite** (600–900 ms) ficam sempre amarelos com o limite
+padrão. *"variação X ms"* no motivo indica oscilação forte (prejudica telefonia e vídeo).
+
 ## SNMP sem dados (impressora sem detalhes, porta do switch sem diagnóstico)
 
-- [ ] **SNMP** está ligado no cadastro do equipamento e a **Community** é a mesma do equipamento.
-- [ ] Versão: o NetMap usa SNMP **v2c** (padrão). Confira se o equipamento aceita v2c.
-- [ ] A **ACL do SNMP** no equipamento permite o **IP do servidor do agente**.
+- [ ] **SNMP** está ligado no cadastro do equipamento e a **Community** é a mesma do equipamento
+  (maiúsculas/minúsculas e símbolos contam).
+- [ ] Versão: o NetMap usa SNMP **v2c** (padrão). Equipamentos muito antigos: use **v1**. SNMP **v3** ainda não é suportado.
+- [ ] A **ACL do SNMP** no equipamento permite o **IP do servidor do agente** — muitas vezes só o IP do
+  **Zabbix** está liberado. Este é o motivo mais comum.
 - [ ] O firewall da filial/VPN permite **UDP 161** do agente até o equipamento.
 - [ ] Switches: o **diagnóstico pela porta** precisa do SNMP ligado **no switch** e do campo
   **Ligação no switch** (switch + porta) preenchido no equipamento.
+
+Teste rápido a partir do servidor do agente (se o Zabbix estiver instalado ou o `snmpwalk` disponível):
+`snmpwalk -v2c -c SUACOMMUNITY IP_DO_EQUIPAMENTO 1.3.6.1.2.1.1` deve listar o nome do equipamento.
+
+## Diagnóstico diz "Porta X não encontrada no switch"
+
+- [ ] Escreva a porta como o switch mostra: Cisco `Gi1/0/12`, Huawei `GE0/0/1`, MikroTik `ether5`,
+  HP/Aruba `12` ou `1/1/12`. Só o número (`12`) funciona quando só existe uma porta 12.
+- [ ] Switches empilhados: inclua o número do membro (`Gi2/0/12`, `2/12`).
+- [ ] O switch reiniciou e renumerou as portas? O agente percebe e relê a lista sozinho.
+
+## Diagnóstico diz "porta ... desativada na configuração do switch (shutdown)"
+
+Alguém desligou a porta no switch (`shutdown`) ou ela foi desativada por segurança. Reative no switch
+(Cisco: `interface Gi1/0/12` → `no shutdown`; se estiver *err-disabled*, `shutdown` e `no shutdown`).
 
 ## E-mail não chega
 

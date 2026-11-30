@@ -41,6 +41,9 @@ public static class Keys
     public static string NewAgentKey() =>
         "nmk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
+    /// <summary>Token do link do modo TV (192 bits aleatórios).</summary>
+    public static string NewTvToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+
     public static string Hash(string key) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant();
 }

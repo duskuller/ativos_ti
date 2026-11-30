@@ -10,6 +10,7 @@ namespace NetMap.Agent;
 /// </summary>
 public sealed class MonitorWorker(
     MonitorEngine engine,
+    NetMap.Agent.Checkers.IIcmpChecker icmp,
     IServerClient server,
     IOptions<AgentOptions> options,
     TimeProvider time,
@@ -25,6 +26,7 @@ public sealed class MonitorWorker(
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         log.LogInformation("NetMap Agent {Version} iniciado. Servidor: {Url}", AgentVersion.Current, _o.ServerUrl);
+        await SelfTestPingAsync(ct);
         try
         {
             await Task.WhenAll(ConfigLoopAsync(ct), CheckLoopAsync(ct));
@@ -34,6 +36,20 @@ public sealed class MonitorWorker(
         {
             await engine.WaitForBackgroundAsync().WaitAsync(TimeSpan.FromSeconds(5)).ContinueWith(_ => { });
         }
+    }
+
+    /// <summary>Ping em 127.0.0.1: sem permissão de ICMP (Linux/Docker sem root/CAP_NET_RAW), TUDO ficaria vermelho.</summary>
+    private async Task SelfTestPingAsync(CancellationToken ct)
+    {
+        try
+        {
+            var r = await icmp.PingAsync("127.0.0.1", 1000, ct);
+            if (!r.Ok)
+                log.LogError("O agente não consegue enviar ping neste servidor ({Error}). Equipamentos testados por ping vão aparecer fora do ar",
+                    r.Failure ?? "sem resposta de 127.0.0.1");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { log.LogError("Teste de ping local falhou: {Error}", ex.Message); }
     }
 
     private async Task ConfigLoopAsync(CancellationToken ct)
@@ -76,6 +92,12 @@ public sealed class MonitorWorker(
             try
             {
                 await engine.RunCycleAsync(ct);
+                // Todas as vagas de paralelismo ocupadas ao fim do ciclo = capacidade insuficiente (equipamentos
+                // passam a ser testados a cada 10 s ou mais). Alguns poucos atrasados (fora do ar) são normais.
+                if (engine.ChecksStillRunning >= Math.Max(1, _o.MaxParallelChecks) && _throttle.ShouldLog("inflight"))
+                    log.LogWarning("{Count} teste(s) não terminaram dentro do intervalo de {Interval} s (muitos equipamentos fora do ar ou lentos). " +
+                                   "Se for frequente, aumente Agent:MaxParallelChecks (hoje {Max})",
+                        engine.ChecksStillRunning, interval.TotalSeconds, _o.MaxParallelChecks);
                 StartSendIfIdle(time.GetUtcNow() - _lastSnapshot >= snapshotEvery, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }

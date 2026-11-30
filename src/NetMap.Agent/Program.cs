@@ -17,6 +17,7 @@ if (OperatingSystem.IsWindows())
 
 builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection(AgentOptions.Section));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IHostResolver, HostResolver>();
 builder.Services.AddSingleton<IIcmpChecker, IcmpChecker>();
 builder.Services.AddSingleton<ITcpChecker, TcpChecker>();
 builder.Services.AddSingleton<IReachabilityChecker, ReachabilityChecker>();

@@ -74,27 +74,110 @@ Restart-Service NetMapAgent     # reiniciar
 
 ## Configurações do agente
 
-Arquivo `C:\NetMap\agent\appsettings.json`, seção `Agent`:
+Arquivo `C:\NetMap\agent\appsettings.json`, seção `Agent`. Normalmente só os quatro primeiros aparecem
+no arquivo; os outros já têm um padrão bom e só precisam ser escritos se você quiser mudar.
 
 | Item | Padrão | Para que serve |
 |---|---|---|
 | `ServerUrl` | — | Endereço do NetMap. |
 | `Key` | — | Chave criada no menu Agentes → Novo agente. |
-| `MaxParallelChecks` | `64` | Quantos testes ao mesmo tempo. Aumente só se tiver muitos equipamentos (centenas). |
+| `MaxParallelChecks` | `128` | Quantos testes ao mesmo tempo. Regra prática: nº de equipamentos ÷ 10, no mínimo 64 (ex.: 2000 equipamentos → `200`). Se o log avisar *"testes não terminaram dentro do intervalo"*, aumente. Instalações antigas podem estar com `64`. |
 | `IgnoreTlsErrors` | `false` | `true` só para certificado autoassinado. |
+| `PingTimeoutMs` | `2000` | Quanto esperar cada resposta de ping (ms). 2 s cobre links de satélite/4G. |
+| `PingAttempts` | `2` | Pings por teste. Com 2, **um pacote perdido sozinho não conta como falha** (evita "cai e volta" falso em VPN/4G). |
+| `PingRetryAfterMs` | `1000` | Se o 1º ping não voltou nesse tempo, manda o 2º. |
+| `TcpTimeoutMs` | `1500` | Quanto esperar a porta TCP responder (ms). |
+| `TcpRefusedMeansUp` | `true` | Porta "recusada" prova que o equipamento está ligado (veja abaixo). |
+| `SnmpTimeoutMs` | `2000` | Quanto esperar cada resposta SNMP (ms). |
+| `SnmpRetries` | `1` | Quantas vezes repetir um pedido SNMP sem resposta. |
 
 Depois de editar, reinicie o serviço (`Restart-Service NetMapAgent`).
 
 > A lista de equipamentos **não** fica no agente: ele baixa do site a cada 30 segundos.
 > Cadastrou um equipamento novo? Em até 30 segundos ele já está sendo testado.
 
-## Firewall e rede
+### Como o agente decide "fora do ar" (para entender o painel)
 
-- **Saída** do servidor do agente: ping (ICMP), SNMP (UDP 161) e as portas TCP cadastradas.
-  No Firewall do Windows as saídas normalmente já são permitidas.
-- **Firewalls/roteadores das filiais**: precisam permitir ping e SNMP vindos do IP do servidor do agente.
-- **Equipamentos com SNMP**: a *community* (ex.: `public`) cadastrada no NetMap precisa ser a mesma
-  do equipamento, e a ACL do SNMP precisa aceitar o IP do agente.
+- A cada 5 s cada equipamento recebe **até 2 pings** (o 2º só se o 1º não voltar em 1 s).
+  Só conta como **falha** se os dois se perderem.
+- **3 falhas seguidas** (≈ 15 s) → vermelho. **2 sucessos seguidos** → volta ao verde.
+- Equipamento já vermelho recebe só 1 ping por vez (economiza tempo).
+- **Método "Automático" com porta TCP**: se o ping falha, testa a porta. Se o equipamento só responde pela
+  porta (ping bloqueado), o agente passa a testar **a porta primeiro**.
+- **Porta "recusada"**: o equipamento respondeu "porta fechada" — então ele **está ligado**. No método
+  Automático conta como no ar. No método **Porta TCP** fica **amarelo** com o motivo *"Porta X fechada"*
+  (equipamento ligado, mas o serviço parou). Se algum firewall no caminho responde "recusado" no lugar dos
+  equipamentos (raro), coloque `TcpRefusedMeansUp: false`.
+- **Links / porta de entrada amarelos**: perda ≥ 20 % ou latência ≥ 300 ms nos últimos ~20 pings. A latência
+  usada é a **mediana** (alguns picos isolados de 4G não pintam de amarelo). Para voltar ao verde precisa
+  melhorar bem (perda abaixo de 10 % e latência abaixo de 240 ms) — assim não fica piscando.
+  Links de **satélite** têm latência normal de 600–900 ms: eles vão ficar amarelos com o limite padrão de 300 ms.
+
+## Rede e firewall (pré-requisitos) — leia antes de cadastrar
+
+O agente testa tudo **a partir do servidor onde está instalado**. Para o equipamento, quem pergunta é o
+**IP desse servidor**. Anote esse IP: ele vai ser liberado em vários lugares.
+
+### O que precisa estar liberado
+
+| De → Para | Protocolo / porta | Para quê |
+|---|---|---|
+| Servidor do agente → todos os equipamentos | **ICMP** (ping: *echo request* e a resposta *echo reply*) | Teste principal (está no ar?). |
+| Servidor do agente → impressoras e switches com SNMP | **UDP 161** (ou a porta SNMP cadastrada) | Estado de impressoras e diagnóstico de porta do switch. |
+| Servidor do agente → equipamentos com porta cadastrada | **TCP** nas portas cadastradas (ex.: `9100` impressora, `5060` telefone IP, `22` switch, `443` firewall/AP, `554` câmera) | Alternativa quando o ping é bloqueado. |
+| Servidor do agente → servidor NetMap | **TCP 443** (HTTPS) ou 80 | Enviar os resultados. Se for o mesmo servidor, nada a fazer. |
+
+No **Firewall do Windows** do servidor do agente, saídas e respostas normalmente já são permitidas.
+
+### Onde liberar (o que mais esquecem)
+
+- [ ] **Firewall/roteador de cada filial** (FortiGate, MikroTik, pfSense...): regra permitindo **ping**, **UDP 161**
+  e as portas TCP **vindo do IP do servidor do agente** pela VPN/MPLS.
+- [ ] **ACL do SNMP nos switches e impressoras**: muitas vezes o SNMP só aceita o **IP do Zabbix**. Acrescente o
+  **IP do servidor do agente** (senão a impressora fica sem detalhes e o diagnóstico de porta diz
+  *"Não foi possível consultar o switch"*). Exemplos:
+  - Cisco: `snmp-server community SUACOMMUNITY RO 99` + `access-list 99 permit IP_DO_AGENTE`
+  - Huawei: `acl 2000` → `rule permit source IP_DO_AGENTE 0` e `snmp-agent community read SUACOMMUNITY acl 2000`
+  - MikroTik: **IP → SNMP → Communities** → campo *Addresses*: inclua `IP_DO_AGENTE/32`
+  - HP/Aruba: `snmp-server community SUACOMMUNITY operator` (e a lista de *authorized managers*, se usada)
+  - Impressoras: página web da impressora → Rede/Segurança → SNMP → lista de IPs permitidos (quando existir).
+- [ ] **Proteção anti-DoS / IPS** (ex.: *DoS Policy* do FortiGate, *ICMP sweep/flood*): o agente manda muitos pings
+  por segundo para muitos IPs diferentes, o que parece uma "varredura". Crie uma **exceção para o IP do
+  servidor do agente**. Sintoma quando falta: **muitos equipamentos de várias filiais ficam vermelhos ao mesmo
+  tempo** e voltam sozinhos minutos depois.
+- [ ] **SNMP**: use a mesma *community* do Zabbix (pode reaproveitar). Versão **v2c** é o padrão; equipamentos
+  muito antigos podem precisar **v1**. SNMP **v3 ainda não é suportado** pelo NetMap.
+
+### Ping a cada 5 segundos sobrecarrega alguma coisa?
+
+Não. São pacotes pequenos (~60 bytes): 500 equipamentos = cerca de 100 pings por segundo no total, menos de
+0,1 Mbit/s. Os limites de ICMP de roteadores (Cisco, MikroTik, Linux) valem para as **mensagens de erro**
+ICMP, não para responder ping. O único cuidado é a proteção anti-DoS citada acima.
+
+### Dicas de cadastro
+
+- Prefira cadastrar o **IP**. Nome (DNS) funciona, mas se o DNS falhar o agente usa a última resposta boa
+  por até 10 minutos; depois disso o equipamento aparece com *"Nome ... não encontrado no DNS"*.
+- **Impressoras**: deixe o método **Automático** com a porta `9100`. O agente só abre e fecha a conexão
+  (não imprime nada). Se o ping da impressora funciona, a porta quase nunca é usada.
+- **Porta do switch** (campo *Ligação no switch*): pode escrever como aparece no switch (`Gi1/0/12`,
+  `GigabitEthernet1/0/12`, `GE0/0/1`, `ether5`, `1/1/12`, `A1`) ou só o número da porta (`12`). Se o número
+  existir em mais de uma porta (switches empilhados: `1/0/12` e `2/0/12`), escreva o nome completo.
+
+## Agente em Linux / Docker (opcional)
+
+No Linux, enviar ping exige permissão especial. O agente precisa rodar **como root** ou com a permissão
+**`CAP_NET_RAW`**. O `deploy/docker/agent.Dockerfile` já roda como root e o `docker-compose.yml` já tem
+`cap_add: [NET_RAW]` — não remova.
+
+- Se o container rodar com outro usuário (não root) e sem `CAP_NET_RAW`, o .NET tenta usar o programa `ping`
+  (um processo por teste — pesado com muitos equipamentos) e, se ele não existir, **todo equipamento testado
+  por ping fica vermelho** com o motivo *"Agente sem permissão para enviar ping"*. O agente também escreve
+  esse erro no log ao iniciar.
+- Teste rápido: `docker compose logs agent` logo após iniciar — não deve haver a mensagem
+  *"O agente não consegue enviar ping"*.
+- O container precisa **alcançar as filiais** (rota para a VPN/MPLS). Numa VPS na internet isso normalmente
+  não acontece: o agente continua no Windows do cliente.
 
 ## Atualizar o agente
 

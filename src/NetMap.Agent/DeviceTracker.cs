@@ -14,8 +14,13 @@ public sealed class DeviceTracker
     public const int QualityWindowSize = 20;
     public const int MinSamplesForDegraded = 10;
 
+    /// <summary>Para sair do amarelo a perda precisa cair abaixo de (limite × este fator) — evita pisca-pisca.</summary>
+    public const double LossRecoverFactor = 0.5;
+    /// <summary>Para sair do amarelo a latência mediana precisa cair abaixo de (limite × este fator).</summary>
+    public const double LatencyRecoverFactor = 0.8;
+
     private readonly object _gate = new();
-    private readonly QualityWindow _quality = new(QualityWindowSize);
+    private readonly LinkQuality _quality = new(QualityWindowSize);
     private Hysteresis _hysteresis;
     private AgentConfig _config;
     private string? _lastFailureReason;
@@ -25,6 +30,10 @@ public sealed class DeviceTracker
     private string? _reportedKey;
     private int _snmpBusy;
     private int _portBusy;
+    private int _checkBusy;
+    private bool _qualityBad;
+    private string? _warning;
+    private bool _preferTcp;
 
     public DeviceTracker(AgentDevice device, AgentConfig config, DateTimeOffset now)
     {
@@ -44,6 +53,13 @@ public sealed class DeviceTracker
     /// <summary>Respondeu (pela histerese) — só então vale consultar SNMP da impressora.</summary>
     public bool IsReachable { get { lock (_gate) return _hysteresis.IsUp == true; } }
     public bool IsDown { get { lock (_gate) return _hysteresis.IsUp == false; } }
+
+    /// <summary>Dica para o próximo teste: já está fora (1 tentativa basta) / no Auto, a porta TCP respondeu da última vez.</summary>
+    public Checkers.CheckHint Hint { get { lock (_gate) return new(_hysteresis.IsUp == false, _preferTcp); } }
+
+    /// <summary>Marca o teste de alcance como em andamento (um teste lento não se sobrepõe ao próximo ciclo).</summary>
+    public bool TryBeginCheck() => Interlocked.CompareExchange(ref _checkBusy, 1, 0) == 0;
+    public void EndCheck() => Volatile.Write(ref _checkBusy, 0);
 
     // Agendamento das consultas SNMP (controlado pelo MonitorEngine).
     public DateTimeOffset? LastPrinterPoll { get; set; }
@@ -90,8 +106,15 @@ public sealed class DeviceTracker
     {
         lock (_gate)
         {
-            _quality.Add(r.Success ? r.LatencyMs ?? 0 : null);
-            if (!r.Success) _lastFailureReason = r.FailureReason;
+            for (var i = 0; i < r.LostProbes; i++) _quality.AddLoss();
+            if (r.Success) _quality.AddSuccess(r.LatencyMs);
+            else _quality.AddLoss();
+            // Motivo congelado enquanto está fora: roteadores limitam mensagens ICMP de erro (ex.: Cisco
+            // "ip icmp rate-limit unreachable"), então o motivo alternaria entre "inalcançável" e "sem resposta"
+            // a cada ciclo, gerando envios e mudanças de texto sem nada ter mudado de verdade.
+            if (!r.Success && _hysteresis.IsUp != false) _lastFailureReason = r.FailureReason;
+            _warning = r.Success ? r.Warning : null;
+            if (r.Success) _preferTcp = r.ViaTcp;
 
             var changed = _hysteresis.Record(r.Success);
             if (changed && _hysteresis.IsUp == false)
@@ -138,7 +161,7 @@ public sealed class DeviceTracker
         lock (_gate)
         {
             if (Status == DeviceStatus.Unknown) return null;
-            var reading = new DeviceReading(Device.Id, Status, Reason, _quality.AvgLatencyMs,
+            var reading = new DeviceReading(Device.Id, Status, Reason, _quality.MedianLatencyMs,
                 _quality.Count == 0 ? null : Math.Round(_quality.LossPercent, 1), Since, Details);
             return (reading, _changeKey);
         }
@@ -174,6 +197,12 @@ public sealed class DeviceTracker
                     reason = qReason;
                     reasonKey = qKey; // sem números: variação de latência sozinha não gera envio
                 }
+                else if (_warning is not null)
+                {
+                    status = DeviceStatus.Degraded;
+                    reason = _warning;
+                    reasonKey = _warning;
+                }
                 else if (_printer is not null && PrinterClassifier.Classify(_printer) is (true, var pReason))
                 {
                     status = DeviceStatus.Degraded;
@@ -190,31 +219,42 @@ public sealed class DeviceTracker
         _changeKey = $"{status}|{reasonKey}|{DetailsKey(Details)}";
     }
 
+    /// <summary>
+    /// Link/porta de entrada amarelo por perda ou latência mediana alta, com histerese: entra no limite
+    /// configurado e só sai quando melhora bem (perda &lt; 50 % do limite e latência &lt; 80 % do limite).
+    /// </summary>
     private bool QualityDegraded(out string? reason, out string key)
     {
         reason = null;
         key = "";
         var d = Device;
-        if (!(d.IsGateway || d.Category is DeviceCategory.Link or DeviceCategory.Firewall)) return false;
-        if (_quality.Count < MinSamplesForDegraded) return false;
+        if (!(d.IsGateway || d.Category is DeviceCategory.Link or DeviceCategory.Firewall)) { _qualityBad = false; return false; }
+        if (_quality.Count < MinSamplesForDegraded) { _qualityBad = false; return false; }
 
         var loss = _quality.LossPercent;
-        var avg = _quality.AvgLatencyMs;
-        var lossBad = _config.DegradedLossPercent > 0 && loss >= _config.DegradedLossPercent;
-        var latBad = _config.DegradedLatencyMs > 0 && avg >= _config.DegradedLatencyMs;
+        var median = _quality.MedianLatencyMs;
+        var lossLimit = _config.DegradedLossPercent;
+        var latLimit = _config.DegradedLatencyMs;
+        var lossFactor = _qualityBad ? LossRecoverFactor : 1.0;
+        var latFactor = _qualityBad ? LatencyRecoverFactor : 1.0;
+        var lossBad = lossLimit > 0 && loss >= lossLimit * lossFactor;
+        var latBad = latLimit > 0 && median >= latLimit * latFactor;
+        _qualityBad = lossBad || latBad;
         var ci = CultureInfo.InvariantCulture;
 
         if (lossBad)
         {
-            reason = avg is { } a
-                ? string.Format(ci, "Perda de {0:0}% · latência média {1:0} ms", loss, a)
+            reason = median is { } m
+                ? string.Format(ci, "Perda de {0:0}% · latência {1:0} ms", loss, m)
                 : string.Format(ci, "Perda de {0:0}%", loss);
             key = "loss";
             return true;
         }
         if (latBad)
         {
-            reason = string.Format(ci, "Latência alta ({0:0} ms)", avg);
+            reason = _quality.JitterMs is { } j && j >= 30
+                ? string.Format(ci, "Latência alta ({0:0} ms, variação {1:0} ms)", median, j)
+                : string.Format(ci, "Latência alta ({0:0} ms)", median);
             key = "latency";
             return true;
         }

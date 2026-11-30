@@ -141,4 +141,40 @@ public class MonitorEngineTests
         Assert.Equal(DeviceStatus.Down, e.Get(d.Id)!.Status);
         Assert.Equal(2, printer.Calls); // fora do ar: não consulta SNMP
     }
+
+    [Fact]
+    public async Task Slow_device_does_not_hold_the_cycle_and_is_skipped_while_busy()
+    {
+        var slow = A.Device("lento", "10.9.9.9");
+        var fast = A.Device("rapido", "10.0.0.1");
+        var checker = new BlockingChecker("10.9.9.9");
+        var e = new MonitorEngine(checker, new FakePrinterProbe(), new FakePortDiagnoser(), A.Options(), _time,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MonitorEngine>.Instance);
+        e.ApplyConfig(A.Config(slow, fast) with { CheckIntervalSeconds = 1 });
+
+        await e.RunCycleAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); // volta em ~0,9 s
+        Assert.Equal(DeviceStatus.Up, e.Get(fast.Id)!.Status);
+        Assert.Equal(1, e.ChecksStillRunning);
+
+        await e.RunCycleAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, checker.CallsFor("10.9.9.9")); // não empilha um segundo teste no lento
+        Assert.Equal(2, checker.CallsFor("10.0.0.1"));
+
+        checker.Release.SetResult(CheckResult.Ok(5));
+        await e.WaitForBackgroundAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(DeviceStatus.Up, e.Get(slow.Id)!.Status);
+        Assert.Equal(0, e.ChecksStillRunning);
+    }
+
+    private sealed class BlockingChecker(string slowIp) : IReachabilityChecker
+    {
+        private readonly Dictionary<string, int> _calls = new();
+        public TaskCompletionSource<CheckResult> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int CallsFor(string ip) { lock (_calls) return _calls.GetValueOrDefault(ip); }
+        public Task<CheckResult> CheckAsync(AgentDevice d, CheckHint hint, CancellationToken ct)
+        {
+            lock (_calls) _calls[d.Ip] = _calls.GetValueOrDefault(d.Ip) + 1;
+            return d.Ip == slowIp ? Release.Task : Task.FromResult(CheckResult.Ok(1));
+        }
+    }
 }

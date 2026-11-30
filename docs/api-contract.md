@@ -4,6 +4,11 @@ JSON em camelCase; enums como texto (ex.: `"Down"`, `"Printer"`). Datas ISO-8601
 Autenticação por cookie (`POST /api/auth/login`). Respostas 401 quando não logado.
 Rotas `/api/agent/*` usam o cabeçalho `X-Agent-Key` em vez de cookie.
 
+Segurança: chamadas POST/PUT/PATCH/DELETE em `/api` e conexões em `/hubs` vindas de outra origem recebem `403 {error}`.
+Login pode responder `429` (muitas tentativas por IP ou por e-mail); geocode, prévia do Zabbix e teste de canal podem
+responder `429` (limite por empresa); `/api/agent/report` responde `413` acima de 50 000 leituras.
+Erros de validação: `400 {error: "mensagem em pt-BR"}`.
+
 ## Enums
 - `DeviceStatus`: `Unknown | Up | Degraded | Down | Unreachable`
 - `SiteStatus`: `Unknown | Ok | Warning | LinkDown`

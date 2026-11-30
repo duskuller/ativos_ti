@@ -69,3 +69,20 @@ public class StatusRulesTests
         Assert.Contains("Bandeja de entrada vazia", PrinterErrors.Decode([0x00, 0x04]));
     }
 }
+
+public class HostValidationTests
+{
+    [Theory]
+    [InlineData("10.0.0.1", true)]
+    [InlineData("192.168.255.254", true)]
+    [InlineData("10.0.0.999", false)]
+    [InlineData("10.1", false)]
+    [InlineData("impressora01.empresa.local", true)]
+    [InlineData("SW-RECIFE-01", true)]
+    [InlineData("fe80::1", true)]
+    [InlineData("", false)]
+    [InlineData("tem espaço", false)]
+    [InlineData("1.2.3.4.5", false)]
+    public void Validates_device_addresses(string value, bool ok) =>
+        Assert.Equal(ok, NetMap.Shared.HostValidation.IsValidTarget(value));
+}

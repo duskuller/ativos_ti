@@ -14,7 +14,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   const next = params.get('next') || '/';
-  const safeNext = next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  // Só caminhos internos (bloqueia //site.com e /\site.com, que o navegador trata como outro site).
+  const safeNext = /^\/(?![\/\\])/.test(next) ? next : '/';
   if (me) return <Navigate to={safeNext} replace />;
 
   async function submit(e: FormEvent) {

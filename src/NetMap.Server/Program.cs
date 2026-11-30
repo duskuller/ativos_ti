@@ -1,6 +1,8 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using NetMap.Server.Data;
@@ -20,6 +22,9 @@ services.ConfigureHttpJsonOptions(o =>
     foreach (var c in d.Converters) o.SerializerOptions.Converters.Add(c);
 });
 
+var security = config.GetSection("Security").Get<SecurityOptions>() ?? new SecurityOptions();
+services.Configure<SecurityOptions>(config.GetSection("Security"));
+services.AddMemoryCache();
 services.AddHttpContextAccessor();
 services.AddScoped<TenantContext>();
 services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
@@ -34,6 +39,8 @@ services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         o.SlidingExpiration = true;
+        // Revalida a sessão (usuário removido/rebaixado, link da TV trocado).
+        o.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
         // API responde 401/403 em vez de redirecionar para uma página de login.
         o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = 401; return Task.CompletedTask; };
         o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = 403; return Task.CompletedTask; };
@@ -47,6 +54,11 @@ services.AddRateLimiter(o =>
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // Chamadas que saem do servidor a pedido do admin (geocodificação, Zabbix, teste de canal):
+    // limite por empresa, para o servidor não virar ferramenta de varredura/spam nem ser banido pelo Nominatim.
+    o.AddPolicy("outbound", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(Claims.Tenant)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 services.AddSignalR().AddJsonProtocol(o =>
@@ -55,8 +67,11 @@ services.AddSignalR().AddJsonProtocol(o =>
     foreach (var c in JsonDefaults.Options.Converters) o.PayloadSerializerOptions.Converters.Add(c);
 });
 
-services.AddHttpClient("teams", c => c.Timeout = TimeSpan.FromSeconds(15));
-services.AddHttpClient("zabbix", c => c.Timeout = TimeSpan.FromSeconds(30));
+// Zabbix e Teams chamam URLs informadas pelo admin: protegidos contra SSRF (ver Security:AllowPrivateOutbound).
+services.AddHttpClient("teams", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 1 << 20; })
+    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
+services.AddHttpClient("zabbix", c => { c.Timeout = TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize = 64 << 20; })
+    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
 services.AddHttpClient("geo", c =>
 {
     c.Timeout = TimeSpan.FromSeconds(10);
@@ -77,10 +92,24 @@ services.AddHostedService<DemoSimulator>();
 
 services.Configure<ForwardedHeadersOptions>(o =>
 {
-    // Atrás de IIS/Caddy/Nginx: respeita o esquema (https) e o IP real do cliente.
+    // Atrás de Caddy/Nginx: respeita o esquema (https) e o IP real do cliente — mas só se o pedido
+    // vier de um proxy confiável (Security:TrustedProxies). Senão qualquer um forjaria X-Forwarded-For
+    // e escaparia do limite de tentativas de login. Padrão: só loopback (IIS fora de processo).
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownIPNetworks.Clear();
-    o.KnownProxies.Clear();
+    var trusted = security.TrustedProxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    if (trusted.Contains("*"))
+    {
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    }
+    else
+    {
+        foreach (var t in trusted)
+        {
+            if (t.Contains('/')) o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(t));
+            else o.KnownProxies.Add(IPAddress.Parse(t));
+        }
+    }
 });
 
 var app = builder.Build();
@@ -94,19 +123,29 @@ if (!app.Environment.IsDevelopment()) app.UseExceptionHandler(e => e.Run(ctx =>
     return ctx.Response.WriteAsJsonAsync(new { error = "Erro interno. Consulte o log do servidor." });
 }));
 
+var isDev = app.Environment.IsDevelopment();
 app.Use(async (ctx, next) =>
 {
-    var h = ctx.Response.Headers;
-    h.XContentTypeOptions = "nosniff";
-    h.XFrameOptions = "DENY";
-    h["Referrer-Policy"] = "no-referrer";
+    SecurityHeaders.Apply(ctx, security, isDev);
+
+    // Limite do corpo da requisição: relatório do agente pode ser grande (snapshot completo); o resto é pequeno.
+    if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        size.MaxRequestBodySize = ctx.Request.Path.StartsWithSegments("/api/agent") ? 16 << 20 : 4 << 20;
+
+    // CSRF: alterações via cookie só da mesma origem (o navegador envia Sec-Fetch-Site/Origin sozinho).
+    if (!SameOriginGuard.IsAllowed(ctx.Request))
+    {
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Requisição de outra origem bloqueada." });
+        return;
+    }
     await next();
 });
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter(); // depois da autenticação: a política "outbound" separa por empresa
 app.UseAuthorization();
 
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));

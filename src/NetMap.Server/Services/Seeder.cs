@@ -20,7 +20,9 @@ public static class Seeder
             var password = config["Admin:Password"];
             if (string.IsNullOrWhiteSpace(password))
             {
-                password = "netmap-" + Guid.NewGuid().ToString("N")[..8];
+                // 96 bits aleatórios (antes: 8 caracteres hex = 32 bits).
+                password = "netmap-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
+                    .Replace('+', 'x').Replace('/', 'y');
                 log.LogWarning("Admin:Password não configurado. Senha inicial gerada para {Email}: {Senha} — troque após o primeiro acesso.",
                     email, password);
             }

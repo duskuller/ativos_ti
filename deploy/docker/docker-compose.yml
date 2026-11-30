@@ -46,6 +46,11 @@ services:
       Smtp__From: ${SMTP_FROM:-}
       Smtp__UseStartTls: ${SMTP_USE_STARTTLS:-true}
       Demo__Enabled: ${DEMO_ENABLED:-false}
+      # Seguranca: o servidor so e alcancado pelo Caddy (porta 8080 nao publicada), entao os
+      # cabecalhos X-Forwarded-* vindos da rede interna do Docker sao confiaveis.
+      Security__TrustedProxies: "*"
+      # Na VPS/SaaS: impede que o servidor chame a rede interna/metadados da nuvem (Zabbix/Teams).
+      Security__AllowPrivateOutbound: ${ALLOW_PRIVATE_OUTBOUND:-false}
     expose:
       - "8080"
 

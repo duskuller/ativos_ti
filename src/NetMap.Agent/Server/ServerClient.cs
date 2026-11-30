@@ -34,7 +34,8 @@ public sealed class ServerClient : IServerClient, IDisposable
             return;
         }
 
-        var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
+        // Sem redirecionamento automático: o .NET reenviaria o cabeçalho X-Agent-Key para outro endereço.
+        var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false };
         if (o.IgnoreTlsErrors)
             handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
 

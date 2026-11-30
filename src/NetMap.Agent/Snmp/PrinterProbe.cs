@@ -13,13 +13,27 @@ public interface IPrinterProbe
     Task<PrinterState> ProbeAsync(AgentDevice device, CancellationToken ct);
 }
 
+/// <summary>
+/// Lê a impressora por SNMP (HOST-RESOURCES-MIB + Printer-MIB, RFC 2790/3805).
+/// <para>
+/// O índice da impressora (hrDeviceIndex) costuma ser 1, mas não sempre (Ricoh, Kyocera, Xerox e
+/// servidores de impressão usam outros): se ".1" não existe, o agente procura a primeira linha da tabela.
+/// </para>
+/// <para>
+/// hrPrinterDetectedErrorState é um OCTET STRING de bits (1 ou 2 bytes; bit 0 = 0x80 do 1º byte).
+/// Alguns firmwares devolvem INTEGER; também é aceito.
+/// </para>
+/// </summary>
 public sealed class PrinterProbe(ISnmpClient snmp) : IPrinterProbe
 {
-    public const string OidErrorState = "1.3.6.1.2.1.25.3.5.1.2.1";   // hrPrinterDetectedErrorState
-    public const string OidDeviceStatus = "1.3.6.1.2.1.25.3.2.1.5.1"; // hrDeviceStatus
-    public const string OidSupplyDescr = "1.3.6.1.2.1.43.11.1.1.6.1"; // prtMarkerSuppliesDescription
-    public const string OidSupplyMax = "1.3.6.1.2.1.43.11.1.1.8.1";   // prtMarkerSuppliesMaxCapacity
-    public const string OidSupplyLevel = "1.3.6.1.2.1.43.11.1.1.9.1"; // prtMarkerSuppliesLevel
+    public const string OidErrorStateColumn = "1.3.6.1.2.1.25.3.5.1.2"; // hrPrinterDetectedErrorState
+    public const string OidErrorState = OidErrorStateColumn + ".1";      // ... da impressora hrDeviceIndex 1
+    public const string OidDeviceStatusColumn = "1.3.6.1.2.1.25.3.2.1.5"; // hrDeviceStatus
+    public const string OidDeviceStatus = OidDeviceStatusColumn + ".1";
+    // Colunas da tabela de suprimentos; linhas = coluna.hrDeviceIndex.prtMarkerSuppliesIndex
+    public const string OidSupplyDescr = "1.3.6.1.2.1.43.11.1.1.6";   // prtMarkerSuppliesDescription
+    public const string OidSupplyMax = "1.3.6.1.2.1.43.11.1.1.8";     // prtMarkerSuppliesMaxCapacity
+    public const string OidSupplyLevel = "1.3.6.1.2.1.43.11.1.1.9";   // prtMarkerSuppliesLevel
 
     public const string DeviceFailureAlert = "Impressora em falha";
 
@@ -30,12 +44,23 @@ public sealed class PrinterProbe(ISnmpClient snmp) : IPrinterProbe
         var alerts = new List<string>();
         var anyAnswer = false;
         Exception? lastError = null;
+        var hrIndex = 1;
 
         try
         {
-            if (await snmp.GetAsync(target, OidErrorState, ct) is OctetString s)
-                alerts.AddRange(PrinterErrors.Decode(s.GetRaw()));
+            var state = await snmp.GetAsync(target, OidErrorState, ct);
             anyAnswer = true;
+            if (state is null)
+            {
+                // Impressora com outro hrDeviceIndex: pega a primeira linha da coluna.
+                var rows = await snmp.WalkAsync(target, OidErrorStateColumn, ct);
+                if (rows.Count > 0)
+                {
+                    hrIndex = SnmpData.LastIndex(rows[0]);
+                    state = rows[0].Data;
+                }
+            }
+            alerts.AddRange(PrinterErrors.Decode(ErrorStateBytes(state)));
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { lastError = ex; }
 
@@ -44,7 +69,7 @@ public sealed class PrinterProbe(ISnmpClient snmp) : IPrinterProbe
             try
             {
                 // hrDeviceStatus: 5 = down. Opcional, nem toda impressora informa.
-                if (SnmpData.ToInt(await snmp.GetAsync(target, OidDeviceStatus, ct)) == 5 && !alerts.Contains("Offline"))
+                if (SnmpData.ToInt(await snmp.GetAsync(target, $"{OidDeviceStatusColumn}.{hrIndex}", ct)) == 5 && !alerts.Contains("Offline"))
                     alerts.Add(DeviceFailureAlert);
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { lastError = ex; }
@@ -68,20 +93,36 @@ public sealed class PrinterProbe(ISnmpClient snmp) : IPrinterProbe
         return new PrinterState(alerts, supplies);
     }
 
+    /// <summary>Bytes de hrPrinterDetectedErrorState: OCTET STRING (normal) ou INTEGER (alguns firmwares).</summary>
+    public static byte[] ErrorStateBytes(Lextm.SharpSnmpLib.ISnmpData? d) => d switch
+    {
+        OctetString s => s.GetRaw(),
+        Integer32 i when i.ToInt32() is >= 0 and <= 0xFF => [(byte)i.ToInt32()],
+        Integer32 i when i.ToInt32() is > 0xFF and <= 0xFFFF => [(byte)(i.ToInt32() >> 8), (byte)(i.ToInt32() & 0xFF)],
+        _ => [],
+    };
+
+    /// <summary>Chave da linha: os dois últimos números do OID (hrDeviceIndex.prtMarkerSuppliesIndex).</summary>
+    private static (uint, uint) RowKey(Variable v)
+    {
+        var n = v.Id.ToNumerical();
+        return n.Length >= 2 ? (n[^2], n[^1]) : (0, n[^1]);
+    }
+
     /// <summary>Junta as três colunas da tabela de suprimentos pelo índice da linha.</summary>
     public static IReadOnlyList<SupplyLevel> BuildSupplies(
         IReadOnlyList<Variable> descr, IReadOnlyList<Variable> max, IReadOnlyList<Variable> level)
     {
-        var maxBy = max.ToDictionary(SnmpData.LastIndex, v => SnmpData.ToInt(v.Data));
-        var levelBy = level.ToDictionary(SnmpData.LastIndex, v => SnmpData.ToInt(v.Data));
+        var maxBy = max.GroupBy(RowKey).ToDictionary(g => g.Key, g => SnmpData.ToInt(g.First().Data));
+        var levelBy = level.GroupBy(RowKey).ToDictionary(g => g.Key, g => SnmpData.ToInt(g.First().Data));
         return descr
-            .OrderBy(SnmpData.LastIndex)
+            .OrderBy(RowKey)
             .Select(d =>
             {
-                var i = SnmpData.LastIndex(d);
+                var k = RowKey(d);
                 var name = SnmpData.ToText(d.Data);
-                if (string.IsNullOrWhiteSpace(name)) name = $"Suprimento {i}";
-                int? pct = maxBy.TryGetValue(i, out var m) && levelBy.TryGetValue(i, out var l) && m is { } mv && l is { } lv
+                if (string.IsNullOrWhiteSpace(name)) name = $"Suprimento {k.Item2}";
+                int? pct = maxBy.TryGetValue(k, out var m) && levelBy.TryGetValue(k, out var l) && m is { } mv && l is { } lv
                     ? ComputePercent(lv, mv) : null;
                 return new SupplyLevel(name, pct);
             })
@@ -90,7 +131,8 @@ public sealed class PrinterProbe(ISnmpClient snmp) : IPrinterProbe
 
     /// <summary>
     /// Nível em %. Valores negativos do Printer-MIB (-1 outro, -2 desconhecido, -3 "ainda há algum")
-    /// e capacidade máxima não informada resultam em null.
+    /// e capacidade máxima não informada (-1/-2/0) resultam em null (= "sem dado", nunca "0 %").
+    /// Nível acima do máximo (firmware com bug) fica 100 %.
     /// </summary>
     public static int? ComputePercent(int level, int maxCapacity)
     {

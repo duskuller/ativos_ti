@@ -29,6 +29,9 @@ public sealed class MonitorEngine
     private readonly ConcurrentDictionary<Task, byte> _background = new();
     private readonly object _configGate = new();
     private volatile AgentConfig? _config;
+    private SemaphoreSlim? _checkGate;
+    private int _checkGateSize;
+    private int _inFlight;
 
     public MonitorEngine(IReachabilityChecker checker, IPrinterProbe printerProbe, IPortDiagnoser portDiagnoser,
         IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log)
@@ -70,29 +73,84 @@ public sealed class MonitorEngine
         }
     }
 
-    /// <summary>Checa todos os equipamentos em paralelo (limitado) e agenda SNMP.</summary>
+    /// <summary>Testes ainda em andamento quando o último ciclo terminou (equipamentos lentos/fora do ar).</summary>
+    public int ChecksStillRunning => Volatile.Read(ref _inFlight);
+
+    /// <summary>
+    /// Checa todos os equipamentos em paralelo (limitado por <see cref="AgentOptions.MaxParallelChecks"/>) e agenda SNMP.
+    /// <para>
+    /// Espera no máximo ~90 % do intervalo: um equipamento fora do ar (que leva segundos para dar timeout)
+    /// não atrasa o ciclo de todos os outros — o teste dele continua em segundo plano e é registrado quando
+    /// terminar; enquanto isso, o ciclo seguinte pula só esse equipamento.
+    /// </para>
+    /// <para>
+    /// Com muitos equipamentos (mais que o paralelismo), os inícios são espalhados pela primeira metade do
+    /// intervalo, em vez de uma rajada de centenas de pings no mesmo instante — rajadas assim disparam
+    /// proteções anti-DoS/IPS de firewalls (ex.: "icmp_sweep" do FortiGate) e limitadores de ICMP.
+    /// </para>
+    /// </summary>
     public async Task RunCycleAsync(CancellationToken ct)
     {
         var config = _config;
         if (config is null) return;
         var trackers = _trackers.Values.ToList();
+        var interval = TimeSpan.FromSeconds(config.CheckIntervalSeconds);
+        var parallel = Math.Max(1, _options.MaxParallelChecks);
+        if (_checkGate is null || _checkGateSize != parallel)
+        {
+            _checkGate = new SemaphoreSlim(parallel);
+            _checkGateSize = parallel;
+        }
+        var gate = _checkGate;
 
-        await Parallel.ForEachAsync(trackers,
-            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.MaxParallelChecks), CancellationToken = ct },
-            async (t, token) =>
-            {
-                CheckResult r;
-                try { r = await _checker.CheckAsync(t.Device, token); }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception ex) { r = CheckResult.Fail("Erro na checagem: " + ex.Message); }
+        var spread = trackers.Count > parallel ? interval * 0.5 : TimeSpan.Zero;
+        var tasks = new List<Task>(trackers.Count);
+        for (var i = 0; i < trackers.Count; i++)
+        {
+            var t = trackers[i];
+            if (!t.TryBeginCheck()) continue; // teste anterior ainda em andamento
+            var offset = spread == TimeSpan.Zero ? TimeSpan.Zero : spread * i / trackers.Count;
+            Interlocked.Increment(ref _inFlight);
+            tasks.Add(CheckOneAsync(t, gate, offset, ct));
+        }
 
-                var before = t.Status;
-                t.Record(r, _time.GetUtcNow());
-                if (t.Status != before && before != DeviceStatus.Unknown)
-                    _log.LogInformation("{Name} ({Ip}): {Old} → {New} {Reason}", t.Device.Name, t.Device.Ip, before, t.Status, t.Reason);
-            });
+        var all = Task.WhenAll(tasks);
+        try
+        {
+            await all.WaitAsync(interval * 0.9, ct);
+        }
+        catch (TimeoutException)
+        {
+            // Os lentos seguem em segundo plano (Track) e registram o resultado quando terminarem.
+            Track(all);
+        }
 
         ScheduleSnmp(trackers, config, ct);
+    }
+
+    private async Task CheckOneAsync(DeviceTracker t, SemaphoreSlim gate, TimeSpan offset, CancellationToken ct)
+    {
+        try
+        {
+            if (offset > TimeSpan.Zero) await Task.Delay(offset, _time, ct);
+            await gate.WaitAsync(ct);
+            CheckResult r;
+            try { r = await _checker.CheckAsync(t.Device, t.Hint, ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex) { r = CheckResult.Fail("Erro na checagem: " + ex.Message); }
+            finally { gate.Release(); }
+
+            var before = t.Status;
+            t.Record(r, _time.GetUtcNow());
+            if (t.Status != before && before != DeviceStatus.Unknown)
+                _log.LogInformation("{Name} ({Ip}): {Old} → {New} {Reason}", t.Device.Name, t.Device.Ip, before, t.Status, t.Reason);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally
+        {
+            t.EndCheck();
+            Interlocked.Decrement(ref _inFlight);
+        }
     }
 
     private void ScheduleSnmp(List<DeviceTracker> trackers, AgentConfig config, CancellationToken ct)

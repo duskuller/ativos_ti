@@ -68,7 +68,7 @@ o agente fica ligado sempre e, se travar, o Windows reinicia sozinho.
 | Agente → servidor NetMap | TCP 80/443 | Enviar os resultados (se estiverem na mesma máquina, nada a liberar) |
 | Agente → equipamentos das filiais | ICMP (ping) | Teste principal |
 | Agente → equipamentos | TCP (porta cadastrada, ex.: 80, 443, 9100) | Teste alternativo quando o ping é bloqueado |
-| Agente → equipamentos | UDP 161 (SNMP) | Impressoras, qualidade dos links, portas de switch |
+| Agente → impressoras e switches | UDP 161 (SNMP) | Estado das impressoras e diagnóstico pela porta do switch |
 | Servidor NetMap → internet | TCP 587 (SMTP) | Avisos por e-mail |
 | Servidor NetMap → internet | TCP 443 | Teams, ViaCEP e OpenStreetMap (geolocalização) |
 | Servidor NetMap → Zabbix | TCP 80/443 | Só durante a importação |
@@ -77,7 +77,8 @@ o agente fica ligado sempre e, se travar, o Windows reinicia sozinho.
 
 > **Firewall do Windows**: as **saídas** (ping, SNMP) normalmente já são permitidas. O script do IIS
 > cria a regra de **entrada** para a porta do site. Do lado dos equipamentos, confira se o
-> SNMP aceita consultas vindas do IP do servidor do agente (ACL/community).
+> SNMP aceita consultas vindas do IP do servidor do agente (ACL/community) — muitas vezes só o IP do Zabbix
+> está liberado. Lista completa e exemplos: [Rede e firewall](03-instalar-agente.md#rede-e-firewall-pré-requisitos--leia-antes-de-cadastrar).
 
 ## Ordem da instalação
 

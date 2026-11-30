@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using MimeKit;
 using NetMap.Server.Data;
 
@@ -160,14 +161,15 @@ public sealed class EmailSender(IConfiguration config) : INotificationSender
 }
 
 /// <summary>Teams via Workflows ("Postar em um canal quando uma solicitação de webhook for recebida").</summary>
-public sealed class TeamsSender(IHttpClientFactory http) : INotificationSender
+public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOptions> security) : INotificationSender
 {
     public ChannelType Type => ChannelType.Teams;
 
     public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
     {
-        if (!Uri.TryCreate(channel.Target, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new InvalidOperationException("URL do webhook do Teams inválida.");
+        if (OutboundGuard.ValidateTeamsUrl(channel.Target, security.Value.TeamsAllowedHosts) is { } err)
+            throw new InvalidOperationException(err);
+        var uri = new Uri(channel.Target.Trim());
 
         var body = new List<object>
         {
@@ -210,6 +212,11 @@ public sealed class TeamsSender(IHttpClientFactory http) : INotificationSender
         using var client = http.CreateClient("teams");
         using var res = await client.PostAsJsonAsync(uri, payload, ct);
         if (!res.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Teams respondeu {(int)res.StatusCode}: {await res.Content.ReadAsStringAsync(ct)}");
+        {
+            // Só um trecho da resposta (não transforma o envio num leitor de páginas arbitrárias).
+            var text = await res.Content.ReadAsStringAsync(ct);
+            if (text.Length > 200) text = text[..200] + "…";
+            throw new InvalidOperationException($"Teams respondeu {(int)res.StatusCode}: {text}");
+        }
     }
 }

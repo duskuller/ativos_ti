@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using NetMap.Server.Data;
 
 namespace NetMap.Server.Services;
 
@@ -11,10 +13,16 @@ public sealed class StatusHub : Hub
 {
     public static string Group(Guid tenantId) => $"t:{tenantId}";
 
+    /// <summary>TVs ficam num grupo ligado ao token atual: trocar o link corta o tempo real das TVs antigas na hora.</summary>
+    public static string TvGroup(Guid tenantId, string tvFingerprint) => $"t:{tenantId}:tv:{tvFingerprint}";
+
     public override async Task OnConnectedAsync()
     {
         if (Guid.TryParse(Context.User?.FindFirstValue(Claims.Tenant), out var tenant))
-            await Groups.AddToGroupAsync(Context.ConnectionId, Group(tenant));
+        {
+            var tvk = Context.User?.FindFirstValue(SessionValidation.TvKeyClaim);
+            await Groups.AddToGroupAsync(Context.ConnectionId, string.IsNullOrEmpty(tvk) ? Group(tenant) : TvGroup(tenant, tvk));
+        }
         await base.OnConnectedAsync();
     }
 }
@@ -42,7 +50,10 @@ public sealed class StatusBroadcaster(
                 using var scope = scopes.CreateScope();
                 scope.ServiceProvider.GetRequiredService<TenantContext>().Use(tenantId);
                 var snapshot = await scope.ServiceProvider.GetRequiredService<DashboardBuilder>().BuildAsync(tenantId);
-                await hub.Clients.Group(StatusHub.Group(tenantId)).SendAsync("snapshot", snapshot);
+                var tvToken = await scope.ServiceProvider.GetRequiredService<AppDb>().Tenants
+                    .Where(t => t.Id == tenantId).Select(t => t.TvToken).FirstAsync();
+                await hub.Clients.Groups(StatusHub.Group(tenantId),
+                    StatusHub.TvGroup(tenantId, SessionValidation.TvFingerprint(tvToken))).SendAsync("snapshot", snapshot);
             }
             catch (Exception ex)
             {

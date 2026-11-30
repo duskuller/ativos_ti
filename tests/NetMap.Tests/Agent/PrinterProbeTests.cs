@@ -70,12 +70,12 @@ public class PrinterProbeTests
         var snmp = new FakeSnmp();
         snmp.Values[PrinterProbe.OidErrorState] = new OctetString([0x40 | 0x20]); // sem papel + toner baixo
         snmp.Values[PrinterProbe.OidDeviceStatus] = new Integer32(3);
-        snmp.Values[$"{PrinterProbe.OidSupplyDescr}.1"] = new OctetString("Black Toner");
-        snmp.Values[$"{PrinterProbe.OidSupplyDescr}.2"] = new OctetString("Waste Toner");
-        snmp.Values[$"{PrinterProbe.OidSupplyMax}.1"] = new Integer32(10000);
-        snmp.Values[$"{PrinterProbe.OidSupplyMax}.2"] = new Integer32(100);
-        snmp.Values[$"{PrinterProbe.OidSupplyLevel}.1"] = new Integer32(750);
-        snmp.Values[$"{PrinterProbe.OidSupplyLevel}.2"] = new Integer32(-3);
+        snmp.Values[$"{PrinterProbe.OidSupplyDescr}.1.1"] = new OctetString("Black Toner");
+        snmp.Values[$"{PrinterProbe.OidSupplyDescr}.1.2"] = new OctetString("Waste Toner");
+        snmp.Values[$"{PrinterProbe.OidSupplyMax}.1.1"] = new Integer32(10000);
+        snmp.Values[$"{PrinterProbe.OidSupplyMax}.1.2"] = new Integer32(100);
+        snmp.Values[$"{PrinterProbe.OidSupplyLevel}.1.1"] = new Integer32(750);
+        snmp.Values[$"{PrinterProbe.OidSupplyLevel}.1.2"] = new Integer32(-3);
 
         var probe = new PrinterProbe(snmp);
         var s = await probe.ProbeAsync(A.Device(cat: DeviceCategory.Printer, snmp: new SnmpSettings("public")), CancellationToken.None);
@@ -101,5 +101,35 @@ public class PrinterProbeTests
         var snmp = new FakeSnmp { Unreachable = true };
         await Assert.ThrowsAnyAsync<Exception>(() =>
             new PrinterProbe(snmp).ProbeAsync(A.Device(snmp: new SnmpSettings("public")), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Printer_with_other_hr_device_index_is_found()
+    {
+        // Ex.: Ricoh/Kyocera — a impressora não é o hrDeviceIndex 1.
+        var snmp = new FakeSnmp();
+        snmp.Values[$"{PrinterProbe.OidErrorStateColumn}.2"] = new OctetString([0x08]); // tampa aberta
+        snmp.Values[$"{PrinterProbe.OidDeviceStatusColumn}.2"] = new Integer32(5);
+        snmp.Values[$"{PrinterProbe.OidSupplyDescr}.2.1"] = new OctetString("Toner Preto");
+        snmp.Values[$"{PrinterProbe.OidSupplyMax}.2.1"] = new Integer32(-2); // capacidade desconhecida
+        snmp.Values[$"{PrinterProbe.OidSupplyLevel}.2.1"] = new Integer32(40);
+        var s = await new PrinterProbe(snmp).ProbeAsync(A.Device(snmp: new SnmpSettings("public")), CancellationToken.None);
+        Assert.Equal(["Tampa aberta", PrinterProbe.DeviceFailureAlert], s.Alerts);
+        Assert.Equal([new SupplyLevel("Toner Preto", null)], s.Supplies);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x40 }, "Sem papel")]            // 1 byte
+    [InlineData(new byte[] { 0x00, 0x04 }, "Bandeja de entrada vazia")] // 2 bytes
+    [InlineData(new byte[] { 0x04, 0x00, 0x00 }, "Papel atolado")] // bytes extras são ignorados
+    public void Error_state_octet_string_lengths(byte[] raw, string expected) =>
+        Assert.Equal([expected], PrinterErrors.Decode(PrinterProbe.ErrorStateBytes(new OctetString(raw))));
+
+    [Fact]
+    public void Error_state_as_integer_is_accepted()
+    {
+        Assert.Equal(["Sem papel"], PrinterErrors.Decode(PrinterProbe.ErrorStateBytes(new Integer32(0x40))));
+        Assert.Equal(["Sem toner", "Bandeja de saída cheia"], PrinterErrors.Decode(PrinterProbe.ErrorStateBytes(new Integer32(0x1008))));
+        Assert.Empty(PrinterProbe.ErrorStateBytes(null));
     }
 }

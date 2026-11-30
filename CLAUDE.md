@@ -54,9 +54,13 @@ cd web && npm run dev                          # http://localhost:5173, proxies 
 
 Server (`appsettings*.json` or env vars with `__`):
 `ConnectionStrings:Default`, `Admin:Email|Password|TenantName` (seed only when no users exist),
-`App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|UseStartTls`, `Demo:Enabled`.
-Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChecks` (64), `IgnoreTlsErrors`
-(+ timeouts/intervals in `AgentOptions`).
+`App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|UseStartTls`, `Demo:Enabled`,
+`Monitoring:*` (intervals/thresholds sent to agents), `Notifications:GroupingSeconds`,
+`Security:AllowPrivateOutbound` (true on-prem; false for VPS/SaaS — blocks SSRF to private IPs), `Security:TeamsAllowedHosts`,
+`Security:TrustedProxies` (reverse proxy IPs/CIDRs; IIS in-process needs nothing), `Security:Hsts`, `Security:ContentSecurityPolicy`.
+Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChecks` (128), `IgnoreTlsErrors`,
+`PingTimeoutMs` (2000), `PingAttempts` (2), `PingRetryAfterMs` (1000), `TcpTimeoutMs` (1500), `TcpRefusedMeansUp` (true),
+`SnmpTimeoutMs`, `SnmpRetries`, `SnmpMaxRepetitions` (see `AgentOptions.cs`).
 
 If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsettings.Production.json`),
 `deploy/agent/install-agent.ps1`, `deploy/docker/docker-compose.yml` + `.env.example`, and the pt-BR docs.
@@ -73,7 +77,11 @@ If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsetting
 - Status model: `Up | Degraded | Down | Unreachable | Unknown`; site `Ok | Warning | LinkDown`. Pure rules live in
   `StatusRules` (Shared) and are unit-tested — put new rules there, with tests.
 - Keep it simple: one backend language (C#), no new infrastructure (queues, Redis) without a real need.
-- Secrets: agent keys are stored hashed; TV access via `Tenant.TvToken` (`/tv?k=`).
+- Secrets: agent keys are stored hashed; TV access via `Tenant.TvToken` (`/api/tv/enter?k=`); TV cookies carry a token
+  fingerprint, so rotating the link logs out old TVs (`Services/Security.cs` → `SessionValidation`).
+- Security middleware in `Services/Security.cs`: `SameOriginGuard` (CSRF: mutating /api and /hubs must be same-origin),
+  `OutboundGuard` (SSRF), security headers/CSP. Isolation tests: `tests/NetMap.Tests/Server/TenantIsolationTests.cs`.
+- Device addresses are validated with `NetMap.Shared.HostValidation` (server and import).
 
 ## Deploy flow
 
@@ -101,4 +109,4 @@ If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsetting
 - **Do not commit secrets** (`appsettings.Production.json`, `.env`, real SMTP passwords, Zabbix tokens, agent keys).
 - Do not enable `Demo:Enabled` outside Development/demos.
 - Do not use the retired Teams "Incoming Webhook" connectors — Teams goes through Workflows webhooks.
-- Do not git commit/push unless the user asks.
+- Git: the user asked for the project on GitHub, branch `ativos-ti` of `duskuller/ativos_ti`; commit/push there.
