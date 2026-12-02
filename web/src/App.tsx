@@ -7,6 +7,7 @@ import { ChannelsPage } from './pages/ChannelsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DevicesPage } from './pages/DevicesPage';
 import { DirectoryPage } from './pages/DirectoryPage';
+import { EmailSettingsPage } from './pages/EmailSettingsPage';
 import { NetworkScanPage } from './pages/NetworkScanPage';
 import { UsersPage } from './pages/UsersPage';
 import { HistoryPage } from './pages/HistoryPage';
@@ -35,6 +36,7 @@ export function App() {
         <Route path="/configuracoes" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
         <Route path="/cadastro/equipamentos/procurar" element={<RequireAdmin><NetworkScanPage /></RequireAdmin>} />
         <Route path="/configuracoes/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
+        <Route path="/configuracoes/email" element={<RequireAdmin><EmailSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/active-directory" element={<RequireAdmin><DirectoryPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>

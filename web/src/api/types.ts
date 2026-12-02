@@ -7,7 +7,8 @@ export type DeviceCategory =
   | 'AccessPoint' | 'Camera' | 'Server' | 'Other'
   | 'Desktop' | 'Scale' | 'BarcodeReader' | 'Tv';
 export type CheckMethod = 'Auto' | 'Icmp' | 'Tcp';
-export type ChannelType = 'Email' | 'Teams';
+export type ChannelType = 'Email' | 'Teams' | 'Telegram';
+export type AlertLevel = 'Critical' | 'High' | 'Warning';
 export type UserRole = 'Admin' | 'Viewer';
 
 // ---- Autenticação ----
@@ -113,8 +114,19 @@ export interface GroupsResponse { categories: CategoryToggle[]; custom: CustomGr
 export interface GroupInput { name: string; icon: string; monitored: boolean }
 
 // ---- Avisos ----
-export interface ChannelDto { id: string; type: ChannelType; name: string; target: string; enabled: boolean }
-export type ChannelInput = Omit<ChannelDto, 'id'>;
+export interface ChannelDto {
+  id: string; type: ChannelType; name: string; target: string; enabled: boolean;
+  levels: AlertLevel[]; notifyRecovery: boolean; hasSecret: boolean;
+}
+export interface ChannelInput {
+  type: ChannelType; name: string; target: string; enabled: boolean; levels: AlertLevel[]; notifyRecovery: boolean;
+  /** Telegram: token do bot (só escrita; vazio mantém o atual). */
+  secret?: string | null;
+}
+
+// ---- Servidor de e-mail ----
+export interface EmailSettings { host: string | null; port: number; user: string | null; from: string | null; useStartTls: boolean; hasPassword: boolean; usingServerDefault: boolean }
+export interface EmailSettingsInput { host: string; port: number; user: string; password?: string | null; from: string; useStartTls: boolean }
 export interface ChannelTestResult { ok: boolean; error: string | null }
 
 // ---- Agentes ----

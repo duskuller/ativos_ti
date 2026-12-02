@@ -67,6 +67,7 @@ export function SettingsPage() {
 
           <section className="panel settings-links">
             <Link to="/configuracoes/usuarios" className="list-link"><Icon name="users" size={18} /><span><b>Usuários</b><small>Quem entra no Ativos TI e com qual perfil</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/email" className="list-link"><Icon name="mail" size={18} /><span><b>E-mail</b><small>Servidor que envia os avisos por e-mail</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/active-directory" className="list-link"><Icon name="network" size={18} /><span><b>Active Directory</b><small>Entrar com o usuário e a senha da rede</small></span><Icon name="chevronRight" size={16} /></Link>
           </section>
 

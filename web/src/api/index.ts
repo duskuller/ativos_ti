@@ -1,6 +1,7 @@
 // Endpoints da API (ver docs/api-contract.md).
 import { request } from './client';
 import type {
+  EmailSettings, EmailSettingsInput,
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
@@ -115,6 +116,9 @@ export const api = {
   settings: {
     get: () => request<Settings>('/api/settings'),
     update: (tenantName: string) => request<void>('/api/settings', { method: 'PUT', body: { tenantName } }),
+    email: () => request<EmailSettings>('/api/settings/email'),
+    saveEmail: (input: EmailSettingsInput) => request<void>('/api/settings/email', { method: 'PUT', body: input }),
+    testEmail: (to: string) => request<ChannelTestResult>('/api/settings/email/test', { method: 'POST', body: { to } }),
     newTvToken: () => request<{ tvUrl: string }>('/api/settings/tv-token', { method: 'POST' }),
   },
 };

@@ -14,6 +14,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/cadastro/agentes', label: 'Agentes', icon: 'cpu' },
   { to: '/configuracoes', label: 'Configurações', icon: 'settings', end: true },
   { to: '/configuracoes/usuarios', label: 'Usuários', icon: 'users', sub: true },
+  { to: '/configuracoes/email', label: 'E-mail', icon: 'mail', sub: true },
   { to: '/configuracoes/active-directory', label: 'Active Directory', icon: 'network', sub: true },
 ];
 
