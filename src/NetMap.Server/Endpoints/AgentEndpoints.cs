@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NetMap.Server.Data;
 using NetMap.Server.Services;
@@ -25,6 +26,8 @@ public static class AgentEndpoints
                 Cut(d.PortDiagnosis, 500));
         return r with { Reason = Cut(r.Reason, 500), Details = d };
     }
+
+    private static string? Cut(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
 
     public static void MapAgentApi(this WebApplication app)
     {
@@ -66,6 +69,21 @@ public static class AgentEndpoints
                 return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink);
             }).ToList();
 
+            // Varreduras pedidas na tela: entrega as pendentes/em andamento; as esquecidas há 30 min viram falha.
+            var now = DateTimeOffset.UtcNow;
+            var jobs = await db.ScanJobs.Where(j => j.TenantId == agent.TenantId &&
+                (j.Status == ScanStatus.Pending || j.Status == ScanStatus.Running)).ToListAsync();
+            foreach (var j in jobs.Where(j => now - j.CreatedAt > TimeSpan.FromMinutes(30)))
+            {
+                j.Status = ScanStatus.Failed;
+                j.Error = "O agente não terminou a varredura a tempo (versão antiga do agente ou sem comunicação).";
+                j.FinishedAt = now;
+            }
+            foreach (var j in jobs.Where(j => j.Status == ScanStatus.Pending)) { j.Status = ScanStatus.Running; j.StartedAt = now; }
+            await db.SaveChangesAsync();
+            var scans = jobs.Where(j => j.Status == ScanStatus.Running)
+                .Select(j => new ScanRequest(j.Id, j.Target, Discovery.DefaultPorts, new SnmpSettings("public"))).ToList();
+
             var m = config.GetSection("Monitoring");
             return Results.Ok(new AgentConfig(
                 m.GetValue("CheckIntervalSeconds", 5),
@@ -74,7 +92,34 @@ public static class AgentEndpoints
                 m.GetValue("PrinterSnmpIntervalSeconds", 60),
                 m.GetValue("DegradedLossPercent", 20.0),
                 m.GetValue("DegradedLatencyMs", 300),
-                list));
+                list,
+                scans.Count > 0 ? scans : null));
+        });
+
+        g.MapPost("/scans/{id:guid}", async (Guid id, ScanReport report, AppDb db, HttpContext http) =>
+        {
+            var agent = (Agent)http.Items[AgentItem]!;
+            var job = await db.ScanJobs.FirstOrDefaultAsync(j => j.Id == id && j.TenantId == agent.TenantId);
+            if (job is null) return Results.NotFound();
+            if (job.Status is ScanStatus.Done or ScanStatus.Failed) return Results.Ok(new { ok = true });
+            var hosts = (report.Hosts ?? []).Take(Discovery.MaxHosts)
+                .Where(h => HostValidation.IsValidTarget(h.Ip))
+                .Select(h => h with
+                {
+                    Hostname = Cut(h.Hostname, 120), SnmpSysName = Cut(h.SnmpSysName, 120), SnmpSysDescr = Cut(h.SnmpSysDescr, 300),
+                    OpenPorts = (h.OpenPorts ?? []).Where(p => p is > 0 and < 65536).Distinct().Take(32).ToList(),
+                }).ToList();
+            job.ResultsJson = JsonSerializer.Serialize(hosts, JsonDefaults.Options);
+            job.Scanned = Math.Clamp(report.Scanned, 0, Discovery.MaxHosts + 2);
+            if (report.Total > 0) job.Total = Math.Min(report.Total, Discovery.MaxHosts + 2);
+            if (report.Completed)
+            {
+                job.Status = string.IsNullOrWhiteSpace(report.Error) ? ScanStatus.Done : ScanStatus.Failed;
+                job.Error = Cut(report.Error, 300);
+                job.FinishedAt = DateTimeOffset.UtcNow;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { ok = true });
         });
 
         g.MapPost("/report", async (AgentReport report, AppDb db, HttpContext http, IngestionService ingestion,

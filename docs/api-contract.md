@@ -88,6 +88,43 @@ DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical;
 ```
 `isGateway: true` marca o equipamento como "porta de entrada" (link/roteador) da unidade.
 
+## Usuários (Configurações → Usuários) — Admin
+- `GET /api/users` → `{ id; name; email; role; source: "Local"|"Directory"; username: string|null; active; lastLoginAt; mustChangePassword; isMe }[]`
+- `POST /api/users` `{name, email, role, password}` → usuário local (troca a senha no 1º acesso) | `400 {error}`
+- `PUT /api/users/{id}` `{name, role, active}` → usuário | `400 {error}` (não pode tirar o próprio admin; manter ≥ 1 admin ativo)
+- `POST /api/users/{id}/password` `{password}` → `204` (redefine; troca obrigatória no próximo acesso; só usuários locais)
+- `DELETE /api/users/{id}` → `204` | `400 {error}`
+Usuários do AD aparecem com `source: "Directory"` depois do primeiro login; o perfil deles vem dos grupos do AD.
+
+## Login pelo Active Directory (Configurações → Active Directory) — Admin
+- `GET /api/settings/directory` → `{ enabled; host; port; useSsl; domain; netbiosName; baseDn; adminGroup; viewerGroup; effectiveBaseDn }`
+- `PUT /api/settings/directory` `{enabled, host, port, useSsl, domain, netbiosName?, baseDn?, adminGroup?, viewerGroup?}` → `204` | `400 {error}`
+- `POST /api/settings/directory/test` `{ settings: <mesmo corpo do PUT>, username, password }` → `{ ok: boolean; message: string; groups?: string[] }`
+Login (`POST /api/auth/login`, campo `email` = "e-mail ou usuário"): usuário local pelo e-mail; senão AD com `EMPRESA\joao`,
+`joao@empresa.local` ou `joao`. Grupo de administradores → Admin; grupo de visualização (ou qualquer usuário, se vazio) → Viewer;
+fora dos grupos → `403 {error}`. AD fora do ar → `503 {error}`. Usuário desativado → `403 {error}`.
+`POST /api/auth/password` responde `400` para usuários do AD (a senha é a da rede).
+
+## Logotipo e nome da empresa
+- `POST /api/settings/logo` (multipart, campo `file`: PNG, JPG ou WebP, até 512 KB) → `{ logoVersion }` | `400 {error}`; `DELETE /api/settings/logo` → `204`
+- `GET /api/branding` (público) → `{ name: string|null; logoVersion: number|null }` (sem login: só quando há uma única empresa)
+- `GET /api/branding/logo` → a imagem (404 se não houver). Use `?v=<logoVersion>` na URL para atualizar o cache.
+- Nome: `PUT /api/settings` `{tenantName}` (já existente).
+
+## Varredura de rede (scan) e atalhos de equipamentos — Admin
+- `POST /api/scans` `{siteId, target}` (target: `10.2.1.0/24` até /22, um IP, ou `10.2.1.10-10.2.1.50`) → `ScanView` | `400 {error}`
+  ("Nenhum agente online…", faixa inválida/grande demais, "Já há varreduras em andamento")
+- `GET /api/scans/{id}` → `ScanView` (consulte a cada 2–3 s até `status` = `Done` ou `Failed`); `GET /api/scans` → últimas 20
+```ts
+ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scanned: number; total: number; error: string|null;
+  createdAt; startedAt; finishedAt;
+  hosts: { ip; hostname: string|null; latencyMs: number|null; openPorts: number[]; snmpSysName: string|null; snmpSysDescr: string|null;
+           suggestedCategory: DeviceCategory; suggestedName: string; existingName: string|null /* já cadastrado na loja */ }[] }
+```
+  Um único IP serve para **Detectar** o tipo de um equipamento antes de cadastrar.
+- `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na loja é pulado)
+- `PATCH /api/devices/{id}/enabled` `{enabled}` → `{id, enabled}` (liga/desliga o monitoramento de um equipamento)
+
 ## O que monitorar (Configurações)
 - `GET /api/groups` →
 ```ts

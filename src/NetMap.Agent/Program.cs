@@ -1,5 +1,6 @@
 using NetMap.Agent;
 using NetMap.Agent.Checkers;
+using NetMap.Agent.Scan;
 using NetMap.Agent.Server;
 using NetMap.Agent.Snmp;
 
@@ -26,6 +27,8 @@ builder.Services.AddSingleton<IPrinterProbe, PrinterProbe>();
 builder.Services.AddSingleton<IPortDiagnoser, PortDiagnoser>();
 builder.Services.AddSingleton<IServerClient, ServerClient>();
 builder.Services.AddSingleton<MonitorEngine>();
+builder.Services.AddSingleton<IHostProber>(HostProber.Create);
+builder.Services.AddSingleton<ScanManager>();
 builder.Services.AddHostedService<MonitorWorker>();
 
 builder.Build().Run();

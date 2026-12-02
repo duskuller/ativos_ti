@@ -26,6 +26,8 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<NotificationChannel> Channels => Set<NotificationChannel>();
     public DbSet<DeviceGroup> DeviceGroups => Set<DeviceGroup>();
+    public DbSet<DirectorySettings> DirectorySettings => Set<DirectorySettings>();
+    public DbSet<ScanJob> ScanJobs => Set<ScanJob>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -51,6 +53,10 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<NotificationChannel>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DeviceGroup>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DeviceGroup>().HasIndex(g => g.TenantId);
+        b.Entity<DirectorySettings>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<DirectorySettings>().HasIndex(d => d.TenantId).IsUnique();
+        b.Entity<ScanJob>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<ScanJob>().HasIndex(j => new { j.TenantId, j.Status });
         b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
     }
 }

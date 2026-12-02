@@ -12,6 +12,55 @@ public class Tenant
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     /// <summary>Tipos de equipamento que a empresa escolheu NÃO monitorar (nomes do enum DeviceCategory).</summary>
     public string[] DisabledCategories { get; set; } = [];
+    /// <summary>Logotipo da empresa (PNG, JPEG ou WebP, até 512 KB).</summary>
+    public byte[]? LogoBytes { get; set; }
+    public string? LogoContentType { get; set; }
+    public DateTimeOffset? LogoUpdatedAt { get; set; }
+}
+
+/// <summary>Login pelo Active Directory (LDAP). Uma configuração por empresa.</summary>
+public class DirectorySettings : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public bool Enabled { get; set; }
+    /// <summary>Servidor do AD (controlador de domínio), ex.: dc01.empresa.local.</summary>
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 389;
+    /// <summary>LDAPS (porta 636).</summary>
+    public bool UseSsl { get; set; }
+    /// <summary>Domínio DNS, ex.: empresa.local (usado em joao@empresa.local).</summary>
+    public string Domain { get; set; } = "";
+    /// <summary>Nome NetBIOS do domínio, ex.: EMPRESA (usado em EMPRESA\joao).</summary>
+    public string? NetbiosName { get; set; }
+    /// <summary>Onde procurar os usuários, ex.: DC=empresa,DC=local. Vazio = calculado a partir do domínio.</summary>
+    public string? BaseDn { get; set; }
+    /// <summary>Grupo do AD cujos membros entram como Administrador (nome ou DN).</summary>
+    public string? AdminGroup { get; set; }
+    /// <summary>Grupo do AD que pode entrar só para visualizar. Vazio = qualquer usuário do domínio entra como visualização.</summary>
+    public string? ViewerGroup { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public enum ScanStatus { Pending = 0, Running = 1, Done = 2, Failed = 3 }
+
+/// <summary>Varredura de rede pedida na tela e executada pelo agente.</summary>
+public class ScanJob : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid SiteId { get; set; }
+    public string Target { get; set; } = "";
+    public ScanStatus Status { get; set; }
+    public int Scanned { get; set; }
+    public int Total { get; set; }
+    public string? Error { get; set; }
+    /// <summary>JSON com a lista de DiscoveredHost.</summary>
+    public string? ResultsJson { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+    public Guid? RequestedBy { get; set; }
 }
 
 /// <summary>Grupo de equipamentos criado pela empresa (ex.: "Catracas", "Relógios de ponto").</summary>
@@ -45,7 +94,17 @@ public class User : ITenantOwned
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
     /// <summary>Obriga a trocar a senha no próximo acesso (ex.: senha inicial definida na instalação).</summary>
     public bool MustChangePassword { get; set; }
+    /// <summary>Local (senha no Ativos TI) ou Directory (entra com o usuário do AD).</summary>
+    public UserSource Source { get; set; }
+    /// <summary>Login do AD (sAMAccountName), quando Source = Directory.</summary>
+    public string? Username { get; set; }
+    /// <summary>Desativado = não entra e as sessões abertas caem.</summary>
+    public bool Active { get; set; } = true;
+    public DateTimeOffset? LastLoginAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+public enum UserSource { Local = 0, Directory = 1 }
 
 /// <summary>Unidade (matriz ou filial).</summary>
 public class Site : ITenantOwned

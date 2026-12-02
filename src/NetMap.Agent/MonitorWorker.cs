@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using NetMap.Agent.Scan;
 using NetMap.Agent.Server;
 
 namespace NetMap.Agent;
@@ -10,6 +11,7 @@ namespace NetMap.Agent;
 /// </summary>
 public sealed class MonitorWorker(
     MonitorEngine engine,
+    ScanManager scans,
     NetMap.Agent.Checkers.IIcmpChecker icmp,
     IServerClient server,
     IOptions<AgentOptions> options,
@@ -34,7 +36,8 @@ public sealed class MonitorWorker(
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         finally
         {
-            await engine.WaitForBackgroundAsync().WaitAsync(TimeSpan.FromSeconds(5)).ContinueWith(_ => { });
+            await Task.WhenAll(engine.WaitForBackgroundAsync(), scans.WaitForAllAsync())
+                .WaitAsync(TimeSpan.FromSeconds(5)).ContinueWith(_ => { });
         }
     }
 
@@ -63,6 +66,7 @@ public sealed class MonitorWorker(
             {
                 var cfg = await server.GetConfigAsync(ct);
                 engine.ApplyConfig(cfg);
+                scans.Apply(cfg.Scans, ct); // varreduras de rede: rodam em segundo plano
                 _firstConfig.TrySetResult();
                 ServerOk();
                 backoff = TimeSpan.FromSeconds(2);

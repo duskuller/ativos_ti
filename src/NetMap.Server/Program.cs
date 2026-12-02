@@ -86,6 +86,7 @@ services.AddSingleton<INotificationSender, EmailSender>();
 services.AddSingleton<INotificationSender, TeamsSender>();
 services.AddSingleton<ZabbixClient>();
 services.AddSingleton<Geocoder>();
+services.AddSingleton<IDirectoryAuthenticator, LdapDirectoryAuthenticator>();
 services.AddHostedService<NotificationDispatcher>();
 services.AddHostedService<AgentWatchdog>();
 services.AddHostedService<DemoSimulator>();
@@ -152,6 +153,7 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapAgentApi();
 app.MapManagement();
+app.MapAdmin();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

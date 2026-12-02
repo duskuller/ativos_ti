@@ -11,6 +11,9 @@ public interface IServerClient
 {
     Task<AgentConfig> GetConfigAsync(CancellationToken ct);
     Task SendReportAsync(AgentReport report, CancellationToken ct);
+
+    /// <summary>POST /api/agent/scans/{id} — resultado parcial ou final de uma varredura de rede.</summary>
+    Task SendScanReportAsync(Guid scanId, ScanReport report, CancellationToken ct);
 }
 
 /// <summary>HTTP com o servidor NetMap (cabeçalho X-Agent-Key).</summary>
@@ -53,13 +56,18 @@ public sealed class ServerClient : IServerClient, IDisposable
                ?? throw new InvalidOperationException("Servidor devolveu configuração vazia");
     }
 
-    public async Task SendReportAsync(AgentReport report, CancellationToken ct)
+    public Task SendReportAsync(AgentReport report, CancellationToken ct) => PostJsonAsync("api/agent/report", report, ct);
+
+    public Task SendScanReportAsync(Guid scanId, ScanReport report, CancellationToken ct) =>
+        PostJsonAsync($"api/agent/scans/{scanId:D}", report, ct);
+
+    private async Task PostJsonAsync<T>(string path, T body, CancellationToken ct)
     {
         var http = Http();
         // Serializa antes para enviar com Content-Length (alguns proxies/IIS antigos não gostam de chunked).
-        using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(report, JsonDefaults.Options));
+        using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, JsonDefaults.Options));
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
-        using var resp = await http.PostAsync("api/agent/report", content, ct);
+        using var resp = await http.PostAsync(path, content, ct);
         Ensure(resp);
     }
 

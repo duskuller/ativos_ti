@@ -26,40 +26,74 @@ public static class AuthEndpoints
     {
         var g = app.MapGroup("/api/auth");
 
-        g.MapPost("/login", async (LoginInput input, AppDb db, HttpContext http, IMemoryCache cache) =>
+        g.MapPost("/login", async (LoginInput input, AppDb db, HttpContext http, IMemoryCache cache,
+            IDirectoryAuthenticator directory) =>
         {
-            var email = (input.Email ?? "").Trim().ToLowerInvariant();
-            if (email.Length > 254 || (input.Password?.Length ?? 0) > 512) return Results.Unauthorized();
-            // Além do limite por IP: no máximo 20 senhas erradas por e-mail a cada 15 min (ataque distribuído).
-            var failKey = "loginfail|" + email;
+            // "E-mail ou usuário": e-mail de usuário local, ou EMPRESA\joao / joao@empresa.local / joao para o AD.
+            var login = (input.Email ?? "").Trim();
+            var key = login.ToLowerInvariant();
+            if (key.Length is 0 or > 254 || (input.Password?.Length ?? 0) > 512) return Results.Unauthorized();
+            // Além do limite por IP: no máximo 20 senhas erradas por login a cada 15 min (ataque distribuído).
+            var failKey = "loginfail|" + key;
             if (cache.TryGetValue(failKey, out int fails) && fails >= MaxFailuresPerEmail)
                 return Results.Json(new { error = "Muitas tentativas. Aguarde alguns minutos." }, statusCode: 429);
             void Fail() => cache.Set(failKey, fails + 1, TimeSpan.FromMinutes(15));
-            // Login acontece antes de sabermos a empresa: busca sem filtro de empresa.
-            var user = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == email);
             var hasher = new PasswordHasher<User>();
-            if (user is null)
+
+            // 1) Usuário local (cadastrado no Ativos TI). Login acontece antes de sabermos a empresa: busca sem filtro.
+            var user = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email == key && u.Source == UserSource.Local);
+            if (user is not null)
+            {
+                var check = hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password ?? "");
+                if (check == PasswordVerificationResult.Failed || !user.Active)
+                {
+                    Fail();
+                    return check == PasswordVerificationResult.Failed ? Results.Unauthorized()
+                        : Results.Json(new { error = "Usuário desativado. Fale com o administrador." }, statusCode: 403);
+                }
+                cache.Remove(failKey);
+                if (check == PasswordVerificationResult.SuccessRehashNeeded) user.PasswordHash = hasher.HashPassword(user, input.Password!);
+                return await CompleteLoginAsync(db, http, user);
+            }
+
+            // 2) Active Directory: acha a configuração pelo domínio digitado.
+            var (domain, _) = DirectoryRules.Split(login);
+            var dirs = (await db.DirectorySettings.IgnoreQueryFilters().Where(d => d.Enabled).ToListAsync())
+                .Where(d => DirectoryRules.Matches(d, domain)).ToList();
+            if (dirs.Count != 1)
             {
                 hasher.VerifyHashedPassword(DummyUser, DummyHash, input.Password ?? "");
                 Fail();
                 return Results.Unauthorized();
             }
-            var check = hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password ?? "");
-            if (check == PasswordVerificationResult.Failed)
+            var dir = dirs[0];
+            var result = await directory.AuthenticateAsync(dir, login, input.Password ?? "", http.RequestAborted);
+            if (result.Result == DirectoryResult.InvalidCredentials) { Fail(); return Results.Unauthorized(); }
+            if (result.Result != DirectoryResult.Ok || result.User is null)
+                return Results.Json(new { error = result.Message ?? "Não foi possível validar no AD." }, statusCode: 503);
+
+            var role = DirectoryRules.RoleFor(dir, result.User.Groups);
+            if (role is null)
             {
                 Fail();
-                return Results.Unauthorized();
+                return Results.Json(new { error = "Seu usuário do AD não está nos grupos liberados para o Ativos TI." }, statusCode: 403);
             }
             cache.Remove(failKey);
-            if (check == PasswordVerificationResult.SuccessRehashNeeded)
+            var sam = result.User.Username.ToLowerInvariant();
+            var adUser = await db.Users.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(u => u.TenantId == dir.TenantId && u.Source == UserSource.Directory && u.Username == sam);
+            if (adUser is null)
             {
-                user.PasswordHash = hasher.HashPassword(user, input.Password!);
-                await db.SaveChangesAsync();
+                var email = (result.User.Email ?? $"{sam}@{dir.Domain}").Trim().ToLowerInvariant();
+                if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == email)) email = $"{sam}@{dir.Domain}".ToLowerInvariant() + ".ad";
+                adUser = new User { TenantId = dir.TenantId, Source = UserSource.Directory, Username = sam, Email = email };
+                db.Users.Add(adUser);
             }
-            var tenant = await db.Tenants.FirstAsync(t => t.Id == user.TenantId);
-            await SignInAsync(http, user.Id.ToString(), user.Name, user.Email, user.Role, tenant.Id,
-                stamp: SessionValidation.StampOf(user.SecurityStamp));
-            return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword));
+            if (!adUser.Active) return Results.Json(new { error = "Usuário desativado. Fale com o administrador." }, statusCode: 403);
+            adUser.Name = result.User.DisplayName;
+            if (adUser.Role != role.Value) adUser.SecurityStamp = Guid.NewGuid().ToString("N");
+            adUser.Role = role.Value; // o perfil acompanha os grupos do AD a cada login
+            return await CompleteLoginAsync(db, http, adUser);
         }).RequireRateLimiting("login");
 
         g.MapPost("/logout", async (HttpContext http) =>
@@ -76,6 +110,8 @@ public static class AuthEndpoints
                 return Results.Json(new { error = "A sessão da TV não tem senha para trocar." }, statusCode: 403);
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
             if (user is null) return Results.Unauthorized();
+            if (user.Source == UserSource.Directory)
+                return Results.BadRequest(new { error = "Sua senha é a do AD (rede da empresa). Troque-a no Windows." });
 
             var failKey = "pwfail|" + user.Id;
             if (cache.TryGetValue(failKey, out int fails) && fails >= 10)
@@ -133,6 +169,16 @@ public static class AuthEndpoints
     /// <summary>Visão inicial da TV (?visao=destaques|completa|mapa); qualquer outro valor é ignorado.</summary>
     private static string TvTarget(string? visao) =>
         visao is "destaques" or "completa" or "mapa" ? "/tv?visao=" + visao : "/tv";
+
+    private static async Task<IResult> CompleteLoginAsync(AppDb db, HttpContext http, User user)
+    {
+        user.LastLoginAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        var tenant = await db.Tenants.FirstAsync(t => t.Id == user.TenantId);
+        await SignInAsync(http, user.Id.ToString(), user.Name, user.Email, user.Role, tenant.Id,
+            stamp: SessionValidation.StampOf(user.SecurityStamp));
+        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword));
+    }
 
     private static Task SignInAsync(HttpContext http, string id, string name, string email, UserRole role, Guid tenantId,
         int persistentDays = 14, string? tvKey = null, string? stamp = null)

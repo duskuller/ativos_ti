@@ -293,9 +293,9 @@ public static class SessionValidation
         if (!Guid.TryParse(id, out var userId)) return false;
         // Antes da autenticação terminar não há empresa no contexto: busca sem filtro e confere a empresa do cookie.
         var user = await db.Users.IgnoreQueryFilters().Where(u => u.Id == userId)
-            .Select(u => new { u.TenantId, u.Role, u.SecurityStamp }).FirstOrDefaultAsync(ct);
+            .Select(u => new { u.TenantId, u.Role, u.SecurityStamp, u.Active }).FirstOrDefaultAsync(ct);
         // Sessão aberta antes de uma troca de senha (carimbo diferente) é encerrada.
-        return user is not null && user.TenantId == tenantId && user.Role.ToString() == role &&
+        return user is not null && user.Active && user.TenantId == tenantId && user.Role.ToString() == role &&
                stamp is not null && StampOf(user.SecurityStamp) == stamp;
     }
 }

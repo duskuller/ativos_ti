@@ -1,0 +1,51 @@
+using NetMap.Shared;
+
+namespace NetMap.Tests;
+
+public class DiscoveryTests
+{
+    [Fact]
+    public void Expands_cidr_without_network_and_broadcast()
+    {
+        Assert.True(Discovery.TryExpand("10.2.1.0/24", out var ips, out _));
+        Assert.Equal(254, ips.Count);
+        Assert.Equal("10.2.1.1", ips[0].ToString());
+        Assert.Equal("10.2.1.254", ips[^1].ToString());
+    }
+
+    [Fact]
+    public void Expands_single_ip_and_range()
+    {
+        Assert.True(Discovery.TryExpand("10.2.1.50", out var one, out _));
+        Assert.Single(one);
+        Assert.True(Discovery.TryExpand("10.2.1.10-10.2.1.20", out var range, out _));
+        Assert.Equal(11, range.Count);
+    }
+
+    [Theory]
+    [InlineData("10.0.0.0/16")]
+    [InlineData("10.2.1.0/33")]
+    [InlineData("10.2.1.999")]
+    [InlineData("")]
+    [InlineData("10.2.1.50-10.2.1.10")]
+    public void Rejects_bad_or_huge_targets(string target)
+    {
+        Assert.False(Discovery.TryExpand(target, out _, out var error));
+        Assert.False(string.IsNullOrEmpty(error));
+    }
+
+    [Fact]
+    public void Accepts_up_to_slash_22() => Assert.True(Discovery.TryExpand("10.2.0.0/22", out var ips, out _) && ips.Count == 1022);
+
+    [Theory]
+    [InlineData(new[] { 80, 9100 }, null, null, DeviceCategory.Printer)]
+    [InlineData(new[] { 5060, 80 }, null, null, DeviceCategory.IpPhone)]
+    [InlineData(new[] { 554, 80 }, null, null, DeviceCategory.Camera)]
+    [InlineData(new[] { 3389, 445 }, null, null, DeviceCategory.Desktop)]
+    [InlineData(new[] { 22, 80 }, "Cisco IOS Software, C2960 Catalyst switch", null, DeviceCategory.Switch)]
+    [InlineData(new[] { 443 }, "FortiGate-60F", null, DeviceCategory.Firewall)]
+    [InlineData(new int[0], null, "balanca-acougue", DeviceCategory.Scale)]
+    [InlineData(new[] { 80 }, null, null, DeviceCategory.Other)]
+    public void Suggests_category(int[] ports, string? descr, string? host, DeviceCategory expected) =>
+        Assert.Equal(expected, Discovery.Suggest(ports, descr, host));
+}
