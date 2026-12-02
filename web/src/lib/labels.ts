@@ -1,23 +1,37 @@
 // Rótulos amigáveis e cores por status/categoria.
 import type { CheckMethod, DeviceCategory, DeviceStatus, SiteStatus } from '../api/types';
 
+/** Rótulos dos tipos — iguais aos do servidor (NetMap.Shared CategoryInfo.Label). */
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   Link: 'Links',
   Firewall: 'Firewalls / Roteadores',
   Switch: 'Switches',
   Printer: 'Impressoras',
   IpPhone: 'Telefones IP',
-  AccessPoint: 'Access Points',
-  Camera: 'Câmeras',
+  AccessPoint: 'Antenas / Wi-Fi',
+  Camera: 'Câmeras IP',
   Server: 'Servidores',
+  Desktop: 'Desktops',
+  Tv: 'TVs',
+  Scale: 'Balanças',
+  BarcodeReader: 'Leitores de código de barras',
   Other: 'Outros',
 };
 
+/** Ordem de exibição (igual a CategoryInfo.DisplayOrder no servidor). */
 export const CATEGORY_ORDER: DeviceCategory[] = [
-  'Link', 'Firewall', 'Switch', 'Printer', 'IpPhone', 'AccessPoint', 'Camera', 'Server', 'Other',
+  'Link', 'Firewall', 'Switch', 'AccessPoint', 'Printer', 'IpPhone', 'Camera', 'Desktop',
+  'Server', 'Tv', 'Scale', 'BarcodeReader', 'Other',
 ];
 
-/** Porta TCP sugerida por categoria (usada quando o ping falha ou método = Porta TCP). */
+/** Ícone de cada tipo (igual a CategoryInfo.Icon no servidor). */
+export const CATEGORY_ICONS: Record<DeviceCategory, string> = {
+  Link: 'link', Firewall: 'shield', Switch: 'switch', Printer: 'printer', IpPhone: 'phone',
+  AccessPoint: 'wifi', Camera: 'camera', Server: 'server', Desktop: 'desktop', Scale: 'scale',
+  BarcodeReader: 'barcode', Tv: 'tv', Other: 'box',
+};
+
+/** Porta TCP sugerida por categoria (usada quando o ping falha ou método = Porta TCP). Tipos novos: nenhuma. */
 export const DEFAULT_TCP_PORT: Partial<Record<DeviceCategory, number>> = {
   Printer: 9100,
   IpPhone: 5060,
@@ -69,9 +83,10 @@ export function siteTone(s: SiteStatus): Tone {
   }
 }
 
+/** Cores (preenchimento) do tema claro — mapa e marcadores. */
 export const TONE_COLORS: Record<Tone, string> = {
-  ok: '#22c55e',
-  warn: '#f59e0b',
-  down: '#ef4444',
-  unknown: '#64748b',
+  ok: '#34c759',
+  warn: '#ff9500',
+  down: '#ff3b30',
+  unknown: '#8e8e93',
 };

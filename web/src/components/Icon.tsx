@@ -1,5 +1,5 @@
 // Ícones SVG inline (traço, 24x24) — sem dependência externa.
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 const PATHS = {
   check: 'M20 6 9 17l-5-5',
@@ -38,6 +38,9 @@ const PATHS = {
   lock: 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+  pencil: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  octagonX: 'M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9zM15 9l-6 6M9 9l6 6',
+  triangle: 'M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -60,6 +63,51 @@ export function Icon({ name, size = 18, className, style, strokeWidth = 2, title
     >
       {title && <title>{title}</title>}
       <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/**
+ * Ícones dos grupos/tipos de equipamento (GroupDef.icon, CategoryInfo.Icon, GroupIcons do servidor).
+ * Chave desconhecida ⇒ "box".
+ */
+const GROUP_GLYPHS: Record<string, ReactNode> = {
+  link: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" /></>,
+  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+  switch: <><rect x="2" y="7" width="20" height="10" rx="2" /><path d="M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01" /></>,
+  printer: <><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v7H6z" /></>,
+  phone: <><rect x="5" y="2" width="14" height="20" rx="3" /><path d="M9 6h6M9 18h6M9 10h1M12 10h1M15 10h0M9 14h1M12 14h1" /></>,
+  wifi: <path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.5h.01" />,
+  camera: <><path d="M23 7l-7 5 7 5V7z" /><rect x="1" y="5" width="15" height="14" rx="2" /></>,
+  server: <><rect x="2" y="2" width="20" height="8" rx="2" /><rect x="2" y="14" width="20" height="8" rx="2" /><path d="M6 6h.01M6 18h.01" /></>,
+  desktop: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
+  scale: <><path d="M4 20h16l-2-9H6z" /><path d="M12 11V6M8 6h8" /><circle cx="12" cy="15.5" r="1.5" /></>,
+  barcode: <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14M3 5h2M19 5h2M3 19h2M19 19h2" />,
+  tv: <><rect x="2" y="7" width="20" height="13" rx="2" /><path d="m17 2-5 5-5-5" /></>,
+  box: <><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><path d="M3.3 7 12 12l8.7-5M12 22V12" /></>,
+  tag: <><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z" /><path d="M7 7h.01" /></>,
+  cpu: <><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" /></>,
+  plug: <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" />,
+  monitor: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M7 20h10M9 16l-1 4M15 16l1 4" /></>,
+  card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  speaker: <><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></>,
+};
+
+export const GROUP_ICON_KEYS = Object.keys(GROUP_GLYPHS);
+
+export function GroupIcon({ icon, size = 18, className, strokeWidth = 2, title }: {
+  icon: string | null | undefined; size?: number; className?: string; strokeWidth?: number; title?: string;
+}) {
+  const glyph = (icon && GROUP_GLYPHS[icon]) || GROUP_GLYPHS.box;
+  return (
+    <svg
+      width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      className={className} aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}
+    >
+      {title && <title>{title}</title>}
+      {glyph}
     </svg>
   );
 }

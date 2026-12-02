@@ -4,7 +4,8 @@ export type DeviceStatus = 'Unknown' | 'Up' | 'Degraded' | 'Down' | 'Unreachable
 export type SiteStatus = 'Unknown' | 'Ok' | 'Warning' | 'LinkDown';
 export type DeviceCategory =
   | 'Link' | 'Firewall' | 'Switch' | 'Printer' | 'IpPhone'
-  | 'AccessPoint' | 'Camera' | 'Server' | 'Other';
+  | 'AccessPoint' | 'Camera' | 'Server' | 'Other'
+  | 'Desktop' | 'Scale' | 'BarcodeReader' | 'Tv';
 export type CheckMethod = 'Auto' | 'Icmp' | 'Tcp';
 export type ChannelType = 'Email' | 'Teams';
 export type UserRole = 'Admin' | 'Viewer';
@@ -21,6 +22,24 @@ export interface DashboardSnapshot {
   sites: SiteView[];
   categories: CategoryView[];
   recentEvents: EventView[];
+  /** Grupos MONITORADOS, na ordem de exibição (tipos padrão, depois os da empresa). */
+  groups: GroupDef[];
+}
+
+/** Um grupo do painel: tipo padrão (key = "Printer") ou grupo da empresa (key = "g:<guid>"). */
+export interface GroupDef { key: string; label: string; icon: string; custom: boolean }
+
+/** Subcategoria da loja (só as que ela tem), na ordem de GroupDef. */
+export interface SiteGroupView {
+  key: string; total: number; up: number; problems: number; unreachable: number;
+  /** Pior estado do grupo. */
+  status: DeviceStatus;
+}
+
+/** Equipamento da loja com problema (Down/Degraded); porta de entrada primeiro. */
+export interface SiteItemView {
+  deviceId: string; name: string; sector: string | null; ip: string; groupKey: string;
+  status: DeviceStatus; reason: string | null; since: string; isCritical: boolean; isGateway: boolean;
 }
 
 export interface SiteView {
@@ -29,10 +48,12 @@ export interface SiteView {
   status: SiteStatus; linkStatus: DeviceStatus | null;
   linkLatencyMs: number | null; linkLossPercent: number | null; linkDownSince: string | null;
   total: number; up: number; problems: number; unreachable: number;
+  groups: SiteGroupView[];
+  items: SiteItemView[];
 }
 
 export interface CategoryView {
-  category: DeviceCategory; label: string;
+  category: DeviceCategory; key: string; label: string; icon: string;
   total: number; up: number; problems: number; unreachable: number;
   items: ProblemView[];
 }
@@ -48,7 +69,7 @@ export interface EventView {
   reason: string | null; ended: boolean; endedAt: string | null;
 }
 
-// ---- Unidades ----
+// ---- Lojas (unidades) ----
 export interface SiteDto {
   id: string; name: string; city: string | null; state: string | null; address: string | null;
   latitude: number | null; longitude: number | null; isHeadquarters: boolean;
@@ -73,13 +94,23 @@ export interface DeviceDto {
   uplinkSwitchId: string | null; uplinkPort: string | null; isGateway: boolean;
   status: DeviceStatus; reason: string | null; since: string | null;
   latencyMs: number | null; lossPercent: number | null; details: DeviceDetails | null;
+  groupId: string | null;
+  /** false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo. */
+  monitored: boolean;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
   method: CheckMethod; tcpPort?: number | null; isCritical: boolean; enabled: boolean;
   snmpEnabled: boolean; snmpCommunity?: string | null; snmpVersion: number;
   uplinkSwitchId?: string | null; uplinkPort?: string | null; isGateway: boolean;
+  groupId?: string | null;
 }
+
+// ---- O que monitorar ----
+export interface CategoryToggle { category: DeviceCategory; label: string; icon: string; monitored: boolean; deviceCount: number }
+export interface CustomGroup { id: string; name: string; icon: string; monitored: boolean; deviceCount: number }
+export interface GroupsResponse { categories: CategoryToggle[]; custom: CustomGroup[]; icons: string[] }
+export interface GroupInput { name: string; icon: string; monitored: boolean }
 
 // ---- Avisos ----
 export interface ChannelDto { id: string; type: ChannelType; name: string; target: string; enabled: boolean }

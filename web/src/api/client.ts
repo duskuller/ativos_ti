@@ -15,7 +15,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** Se true, um 401 não dispara o redirecionamento global para o login. */
   silent401?: boolean;

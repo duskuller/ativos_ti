@@ -2,7 +2,7 @@
 import { request } from './client';
 import type {
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
-  DeviceInput, GeocodeResult, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
+  DeviceInput, GeocodeResult, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   ZabbixImportResult, ZabbixPreview,
 } from './types';
 
@@ -26,6 +26,17 @@ export const api = {
     create: (input: SiteInput) => request<SiteDto>('/api/sites', { method: 'POST', body: input }),
     update: (id: string, input: SiteInput) => request<SiteDto>(`/api/sites/${id}`, { method: 'PUT', body: input }),
     remove: (id: string) => request<void>(`/api/sites/${id}`, { method: 'DELETE' }),
+    rename: (id: string, name: string) =>
+      request<{ id: string; name: string }>(`/api/sites/${id}/name`, { method: 'PATCH', body: { name } }),
+  },
+
+  groups: {
+    get: () => request<GroupsResponse>('/api/groups'),
+    setCategory: (category: DeviceCategory, monitored: boolean) =>
+      request<void>(`/api/groups/categories/${category}`, { method: 'PUT', body: { monitored } }),
+    create: (input: GroupInput) => request<CustomGroup>('/api/groups', { method: 'POST', body: input }),
+    update: (id: string, input: GroupInput) => request<CustomGroup>(`/api/groups/${id}`, { method: 'PUT', body: input }),
+    remove: (id: string) => request<void>(`/api/groups/${id}`, { method: 'DELETE' }),
   },
 
   devices: {
