@@ -114,7 +114,7 @@ public static class AuthEndpoints
         }).RequireAuthorization();
 
         // Modo TV: o link com a chave cria uma sessão somente leitura e abre o painel.
-        app.MapGet("/api/tv/enter", async (string? k, AppDb db, HttpContext http) =>
+        app.MapGet("/api/tv/enter", async (string? k, string? visao, AppDb db, HttpContext http) =>
         {
             if (string.IsNullOrWhiteSpace(k)) return Results.Redirect("/login");
             var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.TvToken == k);
@@ -122,13 +122,17 @@ public static class AuthEndpoints
             // Já logado como usuário: não troca a sessão (um link de TV de outra empresa não "desloga" o admin).
             if (http.User.Identity?.IsAuthenticated == true &&
                 http.User.FindFirstValue(ClaimTypes.NameIdentifier) != SessionValidation.TvUserId)
-                return Results.Redirect("/tv");
+                return Results.Redirect(TvTarget(visao));
             // A sessão guarda a impressão digital do token: ao gerar um link novo, as TVs antigas perdem acesso.
             await SignInAsync(http, SessionValidation.TvUserId, "TV", "", UserRole.Viewer, tenant.Id, persistentDays: 365,
                 tvKey: SessionValidation.TvFingerprint(tenant.TvToken));
-            return Results.Redirect("/tv");
+            return Results.Redirect(TvTarget(visao));
         }).RequireRateLimiting("login");
     }
+
+    /// <summary>Visão inicial da TV (?visao=destaques|completa|mapa); qualquer outro valor é ignorado.</summary>
+    private static string TvTarget(string? visao) =>
+        visao is "destaques" or "completa" or "mapa" ? "/tv?visao=" + visao : "/tv";
 
     private static Task SignInAsync(HttpContext http, string id, string name, string email, UserRole role, Guid tenantId,
         int persistentDays = 14, string? tvKey = null, string? stamp = null)

@@ -93,10 +93,10 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         {
             if (wentDown)
                 notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkDown, siteName,
-                    $"LINK FORA – {siteName}", $"{d.Name} ({d.Ip}) sem resposta. {c.Reason}".Trim(), now));
+                    $"LINK FORA – {siteName}", $"{d.Name} ({d.Ip}) sem resposta. {c.Reason}".Trim(), now, SiteId: d.SiteId));
             else if (cameBack)
                 notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkUp, siteName,
-                    $"Link normalizado – {siteName}", $"Fora por {Format.Duration(duration)}.", now));
+                    $"Link normalizado – {siteName}", $"Fora por {Format.Duration(duration)}.", now, SiteId: d.SiteId));
             return;
         }
 
@@ -111,10 +111,10 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         var label = $"{siteName}{(string.IsNullOrWhiteSpace(d.Sector) ? "" : " – " + d.Sector)} · {d.Name} ({d.Ip})";
         if (wentDown)
             notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDown, siteName,
-                $"Equipamento crítico fora", $"{label}. {c.Reason}".Trim(), now, d.Id.ToString()));
+                $"Equipamento crítico fora", $"{label}. {c.Reason}".Trim(), now, d.Id.ToString(), d.SiteId));
         else if (cameBack)
             notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
-                $"Equipamento normalizado", $"{label} – fora por {Format.Duration(duration)}.", now, d.Id.ToString()));
+                $"Equipamento normalizado", $"{label} – fora por {Format.Duration(duration)}.", now, d.Id.ToString(), d.SiteId));
     }
 }
 

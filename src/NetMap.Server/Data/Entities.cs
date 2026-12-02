@@ -10,6 +10,20 @@ public class Tenant
     /// <summary>Chave do link do modo TV (/tv?k=...).</summary>
     public string TvToken { get; set; } = Guid.NewGuid().ToString("N");
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>Tipos de equipamento que a empresa escolheu NÃO monitorar (nomes do enum DeviceCategory).</summary>
+    public string[] DisabledCategories { get; set; } = [];
+}
+
+/// <summary>Grupo de equipamentos criado pela empresa (ex.: "Catracas", "Relógios de ponto").</summary>
+public class DeviceGroup : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = "";
+    public string Icon { get; set; } = "box";
+    /// <summary>Desmarcado = os equipamentos do grupo não são verificados nem aparecem no painel.</summary>
+    public bool Monitored { get; set; } = true;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public interface ITenantOwned
@@ -74,6 +88,9 @@ public class Device : ITenantOwned
     /// <summary>Porta do switch: número (ifIndex) ou nome (ex.: Gi1/0/12).</summary>
     public string? UplinkPort { get; set; }
     public string? ZabbixHostId { get; set; }
+    /// <summary>Grupo personalizado (opcional). Quando definido, o painel mostra o equipamento nesse grupo.</summary>
+    public Guid? GroupId { get; set; }
+    public DeviceGroup? Group { get; set; }
     public DeviceState? State { get; set; }
 }
 

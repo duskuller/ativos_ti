@@ -45,9 +45,13 @@ public static class AgentEndpoints
         g.MapGet("/config", async (AppDb db, HttpContext http, IConfiguration config) =>
         {
             var agent = (Agent)http.Items[AgentItem]!;
-            var devices = await db.Devices.AsNoTracking().Include(d => d.Site)
+            var scope = await MonitoringScope.LoadAsync(db, agent.TenantId);
+            var all = await db.Devices.AsNoTracking().Include(d => d.Site)
                 .Where(d => d.TenantId == agent.TenantId && d.Enabled).ToListAsync();
-            var byId = devices.ToDictionary(d => d.Id);
+            // Switches de uplink continuam disponíveis para o diagnóstico de porta, mesmo se o tipo não for monitorado.
+            var allById = all.ToDictionary(d => d.Id);
+            var devices = all.Where(scope.IsMonitored).ToList();
+            var byId = allById;
             var gateways = devices.Where(d => d.Site?.GatewayDeviceId == d.Id).Select(d => d.Id).ToHashSet();
 
             static SnmpSettings? Snmp(Device d) =>
@@ -59,7 +63,7 @@ public static class AgentEndpoints
                 if (d.UplinkSwitchId is { } sid && !string.IsNullOrWhiteSpace(d.UplinkPort) &&
                     byId.TryGetValue(sid, out var sw) && Snmp(sw) is { } swSnmp)
                     uplink = new UplinkPort(sw.Ip, swSnmp, d.UplinkPort!, sw.Name);
-                return new AgentDevice(d.Id, d.Name, d.Ip, d.Category, d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink);
+                return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink);
             }).ToList();
 
             var m = config.GetSection("Monitoring");

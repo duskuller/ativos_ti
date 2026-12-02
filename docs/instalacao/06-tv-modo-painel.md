@@ -12,9 +12,21 @@ O painel da TV mostra o mapa, os quadros por categoria e os eventos recentes, em
 ## 1. Pegar o link da TV
 
 No Ativos TI: **Configurações** → **Link da TV** → **Copiar**.
-O link é parecido com `http://ativosti.empresa.local/tv?k=XXXXXXXX`.
+O link é parecido com `http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX`.
 
 > Quem tiver o link vê o painel (somente leitura). Se ele vazar, use **Gerar novo link** e atualize a TV.
+
+### Escolher a visão da TV
+
+A TV tem três visões (botões no topo da tela):
+
+- **Destaques** (padrão): o problema mais grave em destaque, as lojas com problema em cartões e as lojas OK em verde no rodapé.
+- **Completa**: todas as lojas na tela; as com problema em cartões com as subcategorias (Links, Impressoras, Telefones…)
+  e as OK em blocos verdes.
+- **Mapa**: o mapa com as lojas ligadas à matriz.
+
+Para a TV já abrir numa visão, acrescente ao final do link: `&visao=destaques`, `&visao=completa` ou `&visao=mapa`
+(ex.: `http://ativosti.empresa.local/api/tv/enter?k=XXXX&visao=completa`). A escolha também fica guardada no navegador da TV.
 
 ## 2. Jeito simples: tela cheia
 

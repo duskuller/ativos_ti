@@ -100,14 +100,33 @@ e pode mandar vários avisos em vez de um.
 
 ---
 
+## O que monitorar
+
+Menu **Configurações** → **O que monitorar**. Marque os tipos de equipamento que a empresa quer acompanhar:
+Links, Firewalls / Roteadores, Switches, Antenas / Wi-Fi, Impressoras, Telefones IP, Câmeras IP, Desktops,
+Servidores, TVs, Balanças, Leitores de código de barras e Outros.
+
+- **Desmarcado**: os equipamentos desse tipo **não são verificados** pelo agente e **não aparecem** na TV.
+  Eles continuam cadastrados; é só marcar de novo para voltar.
+- **Grupos da empresa**: em **Novo grupo**, crie um grupo próprio (ex.: "Catracas", "Relógios de ponto"),
+  escolha um ícone e depois, no cadastro do equipamento, selecione o grupo em **Grupo da empresa**.
+  O grupo aparece como uma subcategoria na TV e também pode ser ligado/desligado.
+
+## Renomear uma loja
+
+No **Painel**, passe o mouse no nome da loja e clique no **lápis**. Digite o novo nome (até 40 caracteres)
+e aperte **Enter** (ou **Esc** para cancelar). Aparece **Desfazer** por alguns segundos, caso tenha sido engano.
+O novo nome vale na hora para a TV, os avisos por e-mail/Teams e o histórico. Não é permitido repetir o nome
+de outra loja. Também dá para renomear em **Lojas** → editar.
+
 ## Entendendo as cores
 
-| Cor | Equipamento | Unidade no mapa |
+| Cor | Equipamento / subcategoria | Loja na TV |
 |---|---|---|
-| Verde | Respondendo | Tudo ok |
-| Amarelo | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Algum equipamento com problema |
-| Vermelho | Fora (3 falhas seguidas) | **LINK FORA** |
-| Cinza | Sem acesso (o link da unidade caiu) | — |
+| Verde | Respondendo | Bloco verde "operando normalmente" |
+| Laranja | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Cartão em "Precisam de atenção" |
+| Vermelho | Fora (3 falhas seguidas) | **LINK FORA** em destaque (faixa vermelha) |
+| Tracejado / cinza | Sem acesso (o link da loja caiu) ou sem dados | Bloco branco tracejado |
 
 Faixa vermelha **"Monitoramento parado"** no topo = o agente parou de mandar sinal.
 Veja [Solução de problemas](07-solucao-de-problemas.md#agente-parado--monitoramento-parado).

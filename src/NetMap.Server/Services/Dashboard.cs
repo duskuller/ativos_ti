@@ -12,7 +12,8 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<SiteView> Sites,
     IReadOnlyList<CategoryView> Categories,
     IReadOnlyList<EventView> RecentEvents,
-    Totals Totals);
+    Totals Totals,
+    IReadOnlyList<GroupDef> Groups);
 
 public sealed record AgentHealth(bool AnyAgent, bool Online, DateTimeOffset? LastSeen);
 
@@ -21,10 +22,18 @@ public sealed record Totals(int Devices, int Up, int Problems, int Unreachable, 
 public sealed record SiteView(
     Guid Id, string Name, string? City, string? State, double? Lat, double? Lon, bool IsHq,
     SiteStatus Status, DeviceStatus? LinkStatus, double? LinkLatencyMs, double? LinkLossPercent,
-    DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable);
+    DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable,
+    IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items);
+
+/// <summary>Uma subcategoria dentro da loja (ex.: Impressoras 1/2).</summary>
+public sealed record SiteGroupView(string Key, int Total, int Up, int Problems, int Unreachable, DeviceStatus Status);
+
+/// <summary>Equipamento da loja com problema.</summary>
+public sealed record SiteItemView(Guid DeviceId, string Name, string? Sector, string Ip, string GroupKey,
+    DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical, bool IsGateway);
 
 public sealed record CategoryView(
-    DeviceCategory Category, string Label, int Total, int Up, int Problems, int Unreachable,
+    DeviceCategory Category, string Key, string Label, string Icon, int Total, int Up, int Problems, int Unreachable,
     IReadOnlyList<ProblemView> Items);
 
 public sealed record ProblemView(
@@ -43,8 +52,11 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
     {
         var tenant = await db.Tenants.FirstAsync(t => t.Id == tenantId, ct);
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
-        var devices = await db.Devices.AsNoTracking().Include(d => d.State)
-            .Where(d => d.TenantId == tenantId && d.Enabled).ToListAsync(ct);
+        var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
+        var devices = (await db.Devices.AsNoTracking().Include(d => d.State)
+            .Where(d => d.TenantId == tenantId && d.Enabled).ToListAsync(ct)).Where(scope.IsMonitored).ToList();
+        var defs = scope.Definitions();
+        var defByKey = defs.ToDictionary(d => d.Key);
         var agents = await db.Agents.AsNoTracking().Where(a => a.TenantId == tenantId).ToListAsync(ct);
 
         var now = DateTimeOffset.UtcNow;
@@ -82,14 +94,32 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             var gwDev = s.GatewayDeviceId is { } g ? deviceById.GetValueOrDefault(g) : null;
             var gwStatus = agent.Online ? GatewayStatus(s) : null;
             var status = agent.Online ? SiteRules.Site(gwStatus, eff) : SiteStatus.Unknown;
+            var groups = ds.GroupBy(d => scope.KeyOf(d))
+                .OrderBy(g => defs.ToList().FindIndex(x => x.Key == g.Key))
+                .Select(g =>
+                {
+                    var st = g.Select(d => effective[d.Id]).ToList();
+                    var worst = st.Contains(DeviceStatus.Down) ? DeviceStatus.Down
+                        : st.Contains(DeviceStatus.Degraded) ? DeviceStatus.Degraded
+                        : st.Count > 0 && st.All(x => x == DeviceStatus.Unreachable) ? DeviceStatus.Unreachable
+                        : st.Contains(DeviceStatus.Up) ? DeviceStatus.Up : DeviceStatus.Unknown;
+                    return new SiteGroupView(g.Key, st.Count, st.Count(x => x == DeviceStatus.Up), st.Count(IsProblem),
+                        st.Count(x => x == DeviceStatus.Unreachable), worst);
+                }).ToList();
+            var items = ds.Where(d => IsProblem(effective[d.Id]))
+                .Select(d => new SiteItemView(d.Id, d.Name, d.Sector, d.Ip, scope.KeyOf(d), effective[d.Id], DescribeReason(d),
+                    d.State?.Since ?? now, d.IsCritical, s.GatewayDeviceId == d.Id))
+                .OrderByDescending(i => i.IsGateway).ThenByDescending(i => i.Status == DeviceStatus.Down)
+                .ThenByDescending(i => i.IsCritical).ThenBy(i => i.Since).ToList();
             return new SiteView(s.Id, s.Name, s.City, s.State, s.Latitude, s.Longitude, s.IsHeadquarters,
                 status, gwStatus, gwDev?.State?.LatencyMs, gwDev?.State?.LossPercent,
                 gwStatus == DeviceStatus.Down ? gwDev?.State?.Since : null,
                 ds.Count, eff.Count(e => e == DeviceStatus.Up), eff.Count(IsProblem),
-                eff.Count(e => e == DeviceStatus.Unreachable));
+                eff.Count(e => e == DeviceStatus.Unreachable), groups, items);
         }).ToList();
 
-        var categories = devices.GroupBy(d => d.Category).OrderBy(g => g.Key).Select(g =>
+        var categories = devices.GroupBy(d => scope.KeyOf(d)).Where(g => defByKey.ContainsKey(g.Key))
+            .OrderBy(g => defs.ToList().FindIndex(x => x.Key == g.Key)).Select(g =>
         {
             var items = g.Where(d => IsProblem(effective[d.Id]))
                 .Select(d =>
@@ -102,7 +132,9 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 .ThenByDescending(p => p.IsCritical)
                 .ThenBy(p => p.Since)
                 .ToList();
-            return new CategoryView(g.Key, CategoryInfo.Label(g.Key), g.Count(),
+            var def = defByKey[g.Key];
+            var cat = def.Custom ? DeviceCategory.Other : Enum.Parse<DeviceCategory>(g.Key);
+            return new CategoryView(cat, def.Key, def.Label, def.Icon, g.Count(),
                 g.Count(d => effective[d.Id] == DeviceStatus.Up), items.Count,
                 g.Count(d => effective[d.Id] == DeviceStatus.Unreachable), items);
         }).ToList();
@@ -122,7 +154,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             effective.Values.Count(e => e == DeviceStatus.Unreachable),
             siteViews.Count(s => s.Status == SiteStatus.LinkDown));
 
-        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals);
+        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs);
     }
 
     private static string? DescribeReason(Device d)

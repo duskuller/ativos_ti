@@ -91,6 +91,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Ip")
                         .IsRequired()
                         .HasColumnType("text");
@@ -137,11 +140,43 @@ namespace NetMap.Server.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId");
+
                     b.HasIndex("SiteId");
 
                     b.HasIndex("TenantId", "SiteId");
 
                     b.ToTable("Devices");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.DeviceGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Monitored")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("DeviceGroups");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.DeviceState", b =>
@@ -297,6 +332,10 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.PrimitiveCollection<string[]>("DisabledCategories")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -351,11 +390,18 @@ namespace NetMap.Server.Data.Migrations
 
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>
                 {
+                    b.HasOne("NetMap.Server.Data.DeviceGroup", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NetMap.Server.Data.Site", "Site")
                         .WithMany("Devices")
                         .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Group");
 
                     b.Navigation("Site");
                 });

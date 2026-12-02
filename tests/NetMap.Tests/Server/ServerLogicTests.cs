@@ -67,3 +67,74 @@ public class ServerLogicTests
         Assert.Equal("30 s", Format.Duration(TimeSpan.FromSeconds(30)));
     }
 }
+
+public class MonitoringAndNamesTests
+{
+    [Fact]
+    public void Disabled_categories_and_unmonitored_groups_are_skipped()
+    {
+        var g1 = new NetMap.Server.Data.DeviceGroup { Name = "Catracas", Monitored = false };
+        var g2 = new NetMap.Server.Data.DeviceGroup { Name = "Relógios de ponto", Monitored = true };
+        var scope = new MonitoringScope(["Printer", "lixo"], [g1, g2]);
+        var printer = new NetMap.Server.Data.Device { Category = DeviceCategory.Printer };
+        var phone = new NetMap.Server.Data.Device { Category = DeviceCategory.IpPhone };
+        var inG1 = new NetMap.Server.Data.Device { Category = DeviceCategory.Other, GroupId = g1.Id };
+        var inG2Printer = new NetMap.Server.Data.Device { Category = DeviceCategory.Printer, GroupId = g2.Id };
+        var disabled = new NetMap.Server.Data.Device { Category = DeviceCategory.IpPhone, Enabled = false };
+
+        Assert.False(scope.IsMonitored(printer));
+        Assert.True(scope.IsMonitored(phone));
+        Assert.False(scope.IsMonitored(inG1));
+        Assert.True(scope.IsMonitored(inG2Printer)); // o grupo manda, não o tipo
+        Assert.False(scope.IsMonitored(disabled));
+        Assert.Equal("g:" + g2.Id, scope.KeyOf(inG2Printer));
+
+        var defs = scope.Definitions();
+        Assert.DoesNotContain(defs, d => d.Key == "Printer");
+        Assert.Contains(defs, d => d.Key == "g:" + g2.Id && d.Custom);
+        Assert.DoesNotContain(defs, d => d.Key == "g:" + g1.Id);
+        Assert.Equal("Link", defs[0].Key);
+    }
+
+    [Fact]
+    public void New_categories_reach_old_agents_as_other()
+    {
+        Assert.Equal(DeviceCategory.Other, CategoryInfo.ForAgent(DeviceCategory.Scale));
+        Assert.Equal(DeviceCategory.Printer, CategoryInfo.ForAgent(DeviceCategory.Printer));
+        Assert.Equal(CategoryInfo.DisplayOrder.Length, Enum.GetValues<DeviceCategory>().Length);
+    }
+
+    [Theory]
+    [InlineData("", "Informe um nome")]
+    [InlineData("   ", "Informe um nome")]
+    [InlineData("loja sao luis", "Já existe uma loja com esse nome")]
+    [InlineData("Uma loja com um nome comprido demais para caber", "Use no máximo 40 caracteres")]
+    [InlineData("Recife – Boa Viagem", null)]
+    public void Store_rename_rules(string name, string? error) =>
+        Assert.Equal(error, SiteNames.Validate(name, ["Loja São Luís", "Loja Natal"]));
+
+    [Fact]
+    public void Rename_cleans_spaces() => Assert.Equal("Loja Recife Centro", SiteNames.Clean("  Loja   Recife Centro "));
+
+    [Fact]
+    public void Alerts_group_by_site_id_even_after_rename()
+    {
+        var t = Guid.NewGuid(); var site = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
+        var events = new List<NotifyEvent>
+        {
+            new(t, NotifyKind.LinkDown, "Loja Recife", "LINK FORA – Loja Recife", "", now, SiteId: site),
+            new(t, NotifyKind.LinkUp, "Recife Boa Viagem", "Link normalizado – Recife Boa Viagem", "", now.AddSeconds(5), SiteId: site),
+        };
+        var result = NotificationDispatcher.Collapse(events);
+        Assert.Single(result);
+        Assert.Equal(NotifyKind.LinkUp, result[0].Kind);
+    }
+
+    [Theory]
+    [InlineData("BALANCA-ACOUGUE-01", DeviceCategory.Scale)]
+    [InlineData("Leitor Caixa 3", DeviceCategory.BarcodeReader)]
+    [InlineData("PDV-CAIXA-02", DeviceCategory.Desktop)]
+    [InlineData("TV-OFERTAS", DeviceCategory.Tv)]
+    public void Zabbix_guesses_new_categories(string name, DeviceCategory expected) =>
+        Assert.Equal(expected, ZabbixClient.GuessCategory(name, [], null));
+}

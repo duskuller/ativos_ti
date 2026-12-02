@@ -159,3 +159,20 @@ Teams: Workflow "Ao receber uma solicitação de webhook, postar em um canal/cha
 ## Deixado para quem constrói
 
 Layout fino das telas, mensagens exatas, estrutura de pastas, testes.
+
+## Atualização (02/12/2026) — Painel por lojas e "O que monitorar" (aprovado pelo dono)
+
+- **TV por lojas** (protótipo aprovado: `docs/design/painel-lojas-prototipo.html`, telas `docs/design/aprovado-*.png`),
+  tema claro no estilo Apple (fonte do sistema, cores de sistema), três visões no topo:
+  **Destaques** (manchete do LINK FORA mais antigo com cronômetro, cartões "Precisam de atenção", lojas OK em chips verdes),
+  **Completa** (lojas com problema em cartões com as subcategorias + itens; lojas OK em blocos verdes pequenos; cabe 54 lojas
+  em 1920×1080) e **Mapa** (visão anterior). TV aceita `?visao=` (via `/api/tv/enter?k=…&visao=…`).
+- **Ordem estável**: gravidade (link fora → atenção → ok → sem dados), empate alfabético; uma loja que melhora só desce
+  depois de 120 s.
+- **Renomear loja** inline (admin): 1–40 caracteres, sem repetir (ignora maiúsculas/acentos), Desfazer; avisos agrupam por
+  `SiteId` para não duplicar quando a loja é renomeada durante uma queda.
+- **O que monitorar** (Configurações): tipos padrão (agora 13: + Desktops, Balanças, Leitores de código de barras, TVs;
+  Access Points viraram "Antenas / Wi-Fi") podem ser desligados (`Tenant.DisabledCategories`); grupos da empresa
+  (`DeviceGroup`: nome, ícone, monitorado) e `Device.GroupId`. Desligado = o agente não verifica e o painel não mostra.
+  Os tipos novos chegam aos agentes antigos como `Other` (compatibilidade do protocolo).
+- "Unidades" passa a se chamar **Lojas** na interface.

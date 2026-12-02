@@ -34,6 +34,11 @@ public enum DeviceCategory
     Camera = 6,
     Server = 7,
     Other = 8,
+    // Acrescentadas depois (valores novos sempre no fim; agentes antigos recebem "Other").
+    Desktop = 9,
+    Scale = 10,
+    BarcodeReader = 11,
+    Tv = 12,
 }
 
 public enum CheckMethod
@@ -46,6 +51,15 @@ public enum CheckMethod
 
 public static class CategoryInfo
 {
+    /// <summary>Ordem de exibição dos tipos no painel e nas configurações.</summary>
+    public static readonly DeviceCategory[] DisplayOrder =
+    [
+        DeviceCategory.Link, DeviceCategory.Firewall, DeviceCategory.Switch, DeviceCategory.AccessPoint,
+        DeviceCategory.Printer, DeviceCategory.IpPhone, DeviceCategory.Camera, DeviceCategory.Desktop,
+        DeviceCategory.Server, DeviceCategory.Tv, DeviceCategory.Scale, DeviceCategory.BarcodeReader,
+        DeviceCategory.Other,
+    ];
+
     public static string Label(DeviceCategory c) => c switch
     {
         DeviceCategory.Link => "Links",
@@ -53,11 +67,36 @@ public static class CategoryInfo
         DeviceCategory.Switch => "Switches",
         DeviceCategory.Printer => "Impressoras",
         DeviceCategory.IpPhone => "Telefones IP",
-        DeviceCategory.AccessPoint => "Access Points",
-        DeviceCategory.Camera => "Câmeras",
+        DeviceCategory.AccessPoint => "Antenas / Wi-Fi",
+        DeviceCategory.Camera => "Câmeras IP",
         DeviceCategory.Server => "Servidores",
+        DeviceCategory.Desktop => "Desktops",
+        DeviceCategory.Scale => "Balanças",
+        DeviceCategory.BarcodeReader => "Leitores de código de barras",
+        DeviceCategory.Tv => "TVs",
         _ => "Outros",
     };
+
+    /// <summary>Nome do ícone usado pelo frontend.</summary>
+    public static string Icon(DeviceCategory c) => c switch
+    {
+        DeviceCategory.Link => "link",
+        DeviceCategory.Firewall => "shield",
+        DeviceCategory.Switch => "switch",
+        DeviceCategory.Printer => "printer",
+        DeviceCategory.IpPhone => "phone",
+        DeviceCategory.AccessPoint => "wifi",
+        DeviceCategory.Camera => "camera",
+        DeviceCategory.Server => "server",
+        DeviceCategory.Desktop => "desktop",
+        DeviceCategory.Scale => "scale",
+        DeviceCategory.BarcodeReader => "barcode",
+        DeviceCategory.Tv => "tv",
+        _ => "box",
+    };
+
+    /// <summary>Tipos que a primeira versão do agente conhece; os demais vão como "Other" para não quebrar agentes antigos.</summary>
+    public static DeviceCategory ForAgent(DeviceCategory c) => c <= DeviceCategory.Other ? c : DeviceCategory.Other;
 
     /// <summary>Porta TCP sugerida para equipamentos que bloqueiam ping.</summary>
     public static int? DefaultTcpPort(DeviceCategory c) => c switch
@@ -70,4 +109,8 @@ public static class CategoryInfo
         DeviceCategory.Camera => 554,
         _ => null,
     };
+
+    /// <summary>Ícones que um grupo personalizado pode usar.</summary>
+    public static readonly string[] GroupIcons =
+        ["box", "tag", "cpu", "plug", "monitor", "desktop", "tv", "scale", "barcode", "camera", "phone", "printer", "wifi", "server", "shield", "switch", "link", "card", "lock", "speaker"];
 }

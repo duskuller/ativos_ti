@@ -171,6 +171,14 @@ public sealed class ZabbixClient(IHttpClientFactory http)
             return DeviceCategory.AccessPoint;
         if (Has("camera", "câmera", "cftv", "dvr", "nvr", "hikvision", "dahua"))
             return DeviceCategory.Camera;
+        if (Has("balança", "balanca", "toledo", "filizola", "urano", "scale"))
+            return DeviceCategory.Scale;
+        if (Has("leitor", "barcode", "scanner", "coletor", "honeywell", "datalogic"))
+            return DeviceCategory.BarcodeReader;
+        if (Has("smart tv", "tv-", "tv ", "televis", "display", "painel led", "digital signage"))
+            return DeviceCategory.Tv;
+        if (Has("desktop", "estação", "estacao", "workstation", "pc-", "pdv", "caixa", "notebook"))
+            return DeviceCategory.Desktop;
         if (Has("windows", "linux", "server", "servidor", "srv", "vmware", "esxi", "hyper-v"))
             return DeviceCategory.Server;
         return DeviceCategory.Other;

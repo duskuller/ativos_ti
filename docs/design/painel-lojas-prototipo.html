@@ -1,0 +1,562 @@
+<title>Ativos TI · Lojas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: manchete do problema mais grave → lojas que precisam de atenção → faixa das lojas ok. Escala pela largura (TV 1080p ≈ 19px/rem). */
+:root {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --card: #ffffff;
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #8e8e93;
+  --line: rgba(60, 60, 67, .12);
+  --track: rgba(118, 118, 128, .12);
+  --red: #ff3b30;
+  --red-deep: #d70015;
+  --red-soft: rgba(255, 59, 48, .10);
+  --orange: #ff9500;
+  --orange-ink: #c93400;
+  --orange-soft: rgba(255, 149, 0, .12);
+  --green: #34c759;
+  --green-ink: #248a3d;
+  --green-soft: rgba(52, 199, 89, .12);
+  --green-tile: #e9f8ed;
+  --green-line: #b9e8c6;
+  --green-deep: #1b6b33;
+  --gray: #8e8e93;
+  --blue: #007aff;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05);
+  --r: 1.25rem;
+}
+html { font-size: clamp(14px, min(1vw, 1.78vh), 44px); height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; min-height: 100%; }
+.screen { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 1.25rem;
+  padding-block: 1.1rem 3.6rem; padding-left: max(1.6rem, env(safe-area-inset-left, 0px)); padding-right: max(1.6rem, env(safe-area-inset-right, 0px)); }
+
+/* Topo */
+.top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; }
+.brand { display: flex; align-items: center; gap: .7rem; }
+.brand-mark { width: 2.2rem; height: 2.2rem; border-radius: .6rem; background: var(--ink); display: grid; place-items: center; }
+.brand-name { font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; }
+.brand-sub { font-size: .8rem; color: var(--ink-2); }
+.headline { font-size: 2rem; font-weight: 700; letter-spacing: -.025em; text-align: center; text-wrap: balance; }
+.headline em { font-style: normal; color: var(--red-deep); }
+.headline.calm em { color: var(--green-ink); }
+.top-right { display: flex; justify-content: flex-end; align-items: center; gap: 1.2rem; }
+.seg { display: inline-flex; background: var(--track); border-radius: .7rem; padding: .18rem; }
+.seg button { font: inherit; font-size: .8rem; font-weight: 600; border: 0; background: transparent; color: var(--ink); padding: .4rem 1rem; border-radius: .55rem; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.clock { text-align: right; line-height: 1; }
+.clock-time { font-size: 2.2rem; font-weight: 300; letter-spacing: -.02em; }
+.clock-date { font-size: .75rem; color: var(--ink-2); margin-top: .25rem; }
+
+/* Manchete: problema mais grave */
+.spotlight { position: relative; border-radius: 1.6rem; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, #ff5a4e 0%, #ff3b30 38%, #d70015 100%);
+  box-shadow: 0 10px 30px rgba(215, 0, 21, .25);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.6rem; padding: 1.1rem 2rem; }
+.spot-icon { width: 4.6rem; height: 4.6rem; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+.spot-icon svg { width: 2.6rem; height: 2.6rem; }
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,.35); } 50% { box-shadow: 0 0 0 .9rem rgba(255,255,255,0); } }
+.spot-kicker { font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.spot-store { font-size: 2.7rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-top: .2rem; }
+.spot-what { font-size: 1.35rem; font-weight: 500; margin-top: .35rem; opacity: .95; }
+.spot-what b { font-weight: 700; }
+.spot-timer { text-align: right; }
+.spot-timer-n { font-size: 3.6rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; }
+.spot-timer-l { font-size: .85rem; opacity: .85; margin-top: .3rem; }
+
+/* Seções */
+.section-h { display: flex; align-items: baseline; gap: .6rem; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: .2rem .25rem -.4rem; }
+.section-h .count { color: var(--ink-3); font-weight: 600; }
+
+/* Lojas com atenção */
+.attention { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.1rem; align-items: start; }
+.store { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 1.5rem 1.6rem 1.3rem; display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.store-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .9rem; align-items: center; }
+.badge { width: 3.4rem; height: 3.4rem; border-radius: .85rem; display: grid; place-items: center; color: #fff; }
+.badge svg { width: 1.6rem; height: 1.6rem; }
+.badge.warn { background: var(--orange); }
+.badge.down { background: var(--red); }
+.store-name { font-size: 1.8rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.store-name span { overflow-wrap: anywhere; }
+.store-sub { font-size: 1.05rem; font-weight: 600; margin-top: .15rem; }
+.store-sub.warn { color: var(--orange-ink); }
+.store-sub.down { color: var(--red-deep); }
+.items { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .85rem; align-items: start; padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; padding-bottom: .1rem; }
+.dev { width: 2.5rem; height: 2.5rem; border-radius: .6rem; display: grid; place-items: center; }
+.dev svg { width: 1.4rem; height: 1.4rem; }
+.dev.warn { background: var(--orange-soft); color: var(--orange-ink); }
+.dev.down { background: var(--red-soft); color: var(--red-deep); }
+.item-name { font-size: 1.2rem; font-weight: 600; line-height: 1.25; }
+.item-meta { font-size: .9rem; color: var(--ink-3); margin-top: .25rem; }
+.item-ip { font-family: var(--mono); color: var(--ink-2); }
+.item-why { font-size: 1.1rem; line-height: 1.3; margin-top: .15rem; }
+.item-why.warn { color: var(--orange-ink); }
+.item-why.down { color: var(--red-deep); }
+.item-time { font-size: .9rem; color: var(--ink-3); white-space: nowrap; padding-top: .2rem; }
+.more { font-size: .85rem; color: var(--ink-2); font-weight: 500; }
+
+/* Lojas ok */
+.ok-wrap { margin-top: auto; display: flex; flex-direction: column; gap: 1.25rem; }
+.ok-band { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: .8rem 1rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { display: inline-flex; align-items: center; gap: .45rem; padding: .38rem .75rem; border-radius: 999px; background: var(--green-tile); border: 1px solid var(--green-line); color: var(--green-deep); font-size: .85rem; font-weight: 600; letter-spacing: -.01em; }
+.chip .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--green); flex: none; }
+.chip.nodata { color: var(--ink-2); background: var(--card); border: 1px dashed rgba(60,60,67,.35); }
+.chip.nodata .dot { background: transparent; border: 2px dashed var(--gray); width: .45rem; height: .45rem; }
+
+/* Tudo ok */
+.allgood { flex: 1; display: grid; place-items: center; text-align: center; background: var(--card); border-radius: 1.6rem; box-shadow: var(--shadow); padding: 3rem 1rem; }
+.allgood-icon { width: 6rem; height: 6rem; border-radius: 50%; background: var(--green-soft); color: var(--green-ink); display: grid; place-items: center; margin: 0 auto 1.2rem; }
+.allgood-icon svg { width: 3.2rem; height: 3.2rem; }
+.allgood h2 { margin: 0; font-size: 2.6rem; font-weight: 800; letter-spacing: -.03em; }
+.allgood p { margin: .5rem 0 0; color: var(--ink-2); font-size: 1.1rem; }
+
+/* Renomear (modo administrador) */
+.rename { border: 0; background: transparent; color: var(--ink-3); width: 2rem; height: 2rem; border-radius: .5rem; display: none; place-items: center; cursor: pointer; flex: none; }
+.admin .rename { display: inline-grid; }
+.rename:hover, .rename:focus-visible { background: var(--track); color: var(--blue); }
+.rename svg { width: 1.05rem; height: 1.05rem; }
+.edit { display: flex; flex-direction: column; gap: .4rem; }
+.edit-row { display: flex; gap: .4rem; }
+.edit input { flex: 1; min-width: 0; font: inherit; font-size: 1.2rem; font-weight: 700; padding: .45rem .65rem; border: 1px solid #d2d2d7; border-radius: .6rem; outline: none; }
+.edit input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,122,255,.25); }
+.edit input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,59,48,.18); }
+.btn { font: inherit; font-size: .85rem; font-weight: 600; border-radius: .6rem; padding: .45rem .9rem; border: 0; cursor: pointer; }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-plain { background: var(--track); color: var(--ink); }
+.edit-hint { font-size: .75rem; color: var(--ink-2); display: flex; justify-content: space-between; gap: .5rem; }
+.edit-err { color: var(--red-deep); font-weight: 600; }
+.toast { position: fixed; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: rgba(29,29,31,.92); color: #fff; padding: .7rem 1rem .7rem 1.2rem; border-radius: 999px; display: flex; align-items: center; gap: 1rem; font-size: .9rem; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 20; }
+.toast[hidden] { display: none; }
+.toast button { font: inherit; font-weight: 600; color: #64d2ff; background: transparent; border: 0; cursor: pointer; padding: .2rem .4rem; }
+
+/* Controle da demonstração */
+.demo { position: fixed; right: max(1rem, env(safe-area-inset-right, 0px)); bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); display: flex; gap: .4rem; align-items: center; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .35rem .3rem .9rem; box-shadow: var(--shadow); font-size: .72rem; z-index: 15; }
+.demo-label { color: var(--ink-2); font-weight: 600; margin-right: .2rem; }
+.demo .seg button { font-size: .72rem; padding: .3rem .7rem; }
+.demo-admin { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; color: var(--ink); padding: 0 .5rem; cursor: pointer; }
+
+
+/* Visão completa: todas as lojas com subcategorias */
+.full { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 1rem; align-items: start; }
+.fcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 1rem 1rem .9rem; display: flex; flex-direction: column; gap: .7rem; min-width: 0; border: 1px solid transparent; }
+.fcard.down { background: #fff2f1; border-color: #ffccc7; }
+.fcard.warn { border-color: #ffe2b8; }
+.fhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; align-items: center; }
+.fbadge { width: 2.5rem; height: 2.5rem; border-radius: .75rem; display: grid; place-items: center; color: #fff; }
+.fbadge svg { width: 1.35rem; height: 1.35rem; }
+.fbadge.ok { background: var(--green-soft); color: var(--green-ink); }
+.fbadge.warn { background: var(--orange); }
+.fbadge.down { background: var(--red); }
+.fbadge.nodata { background: var(--track); color: var(--ink-2); }
+.fname { font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; display: flex; align-items: center; gap: .3rem; min-width: 0; }
+.fname span { overflow-wrap: anywhere; }
+.fsub { font-size: .85rem; font-weight: 600; margin-top: .1rem; }
+.fsub.ok { color: var(--green-ink); } .fsub.warn { color: var(--orange-ink); } .fsub.down { color: var(--red-deep); } .fsub.nodata { color: var(--ink-2); }
+.flat { font-size: .8rem; color: var(--ink-3); text-align: right; white-space: nowrap; }
+.cats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem; }
+.cat { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .4rem .1rem .35rem; border-radius: .7rem; background: var(--bg); min-width: 0; }
+.cat svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--ink-2); }
+.cat-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cat-n { font-size: .85rem; font-weight: 700; color: var(--ink); }
+.cat-n small { font-weight: 500; color: var(--ink-3); font-size: .75rem; }
+.cat.warn { background: var(--orange-soft); } .cat.warn svg, .cat.warn .cat-l, .cat.warn .cat-n { color: var(--orange-ink); }
+.cat.down { background: var(--red-soft); } .cat.down svg, .cat.down .cat-l, .cat.down .cat-n { color: var(--red-deep); }
+.cat.off { background: transparent; border: 1px dashed rgba(60,60,67,.25); } .cat.off .cat-n { color: var(--ink-3); }
+.fcard.down .cat:not(.down) { background: rgba(255,255,255,.7); }
+.fitems { display: flex; flex-direction: column; gap: .55rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.fitem { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; align-items: baseline; font-size: .85rem; line-height: 1.3; }
+.fitem .sev { width: .55rem; height: .55rem; border-radius: 50%; transform: translateY(-.05rem); }
+.fitem .sev.warn { background: var(--orange); } .fitem .sev.down { background: var(--red); }
+.fitem b { font-weight: 600; }
+.fitem .why.warn { color: var(--orange-ink); } .fitem .why.down { color: var(--red-deep); }
+.fitem .t { font-size: .78rem; color: var(--ink-3); white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 1.2rem; font-size: .8rem; color: var(--ink-2); margin: 0 .25rem; }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.legend i { width: .9rem; height: .9rem; border-radius: .25rem; display: inline-block; }
+.legend svg { width: 1rem; height: 1rem; color: var(--ink-2); }
+.legend .sep { width: 1px; height: 1rem; background: var(--line); }
+
+
+.full-problems { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .9rem; align-items: start; }
+@media (min-width: 1400px) { .full-problems { grid-template-columns: repeat(5, minmax(0, 1fr)); } .mini-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .45rem; }
+.mini { background: var(--green-tile); border: 1px solid var(--green-line); border-radius: .8rem; padding: .48rem .65rem; display: flex; align-items: center; min-width: 0; }
+.mini-top { display: flex; align-items: center; gap: .5rem; min-width: 0; width: 100%; }
+.mini-top .ok-ic { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; flex: none; }
+.mini-top .ok-ic svg { width: .8rem; height: .8rem; }
+.mini.nodata { background: var(--card); border: 1px dashed rgba(60,60,67,.35); }
+.mini.nodata .ok-ic { background: transparent; border: 2px dashed var(--gray); width: .9rem; height: .9rem; }
+.mini-name { font-size: 1rem; font-weight: 600; color: var(--green-deep); letter-spacing: -.01em; line-height: 1.2; min-width: 0; display: flex; align-items: center; gap: .2rem; }
+.mini.nodata .mini-name { color: var(--ink-2); }
+.mini-cats { display: flex; gap: .5rem; color: rgba(60,60,67,.38); }
+.mini-cats svg { width: .78rem; height: .78rem; }
+.mini.nodata .mini-cats { opacity: .5; }
+
+:focus-visible { outline: 3px solid rgba(0,122,255,.5); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+@media (max-width: 900px) {
+  .top { grid-template-columns: 1fr; text-align: left; }
+  .headline { text-align: left; font-size: 1.6rem; }
+  .top-right { justify-content: space-between; }
+  .spotlight { grid-template-columns: auto minmax(0, 1fr); }
+  .spot-timer { grid-column: 1 / -1; text-align: left; }
+  .demo { left: max(1rem, env(safe-area-inset-left, 0px)); right: auto; flex-wrap: wrap; border-radius: 1rem; }
+}
+</style>
+
+<div class="screen" id="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M11 7 6 16M13 7l5 9M7.5 18h9"/></svg>
+      </div>
+      <div><div class="brand-name">Ativos TI</div><div class="brand-sub">Minha Empresa · 54 lojas</div></div>
+    </div>
+    <div class="headline" id="headline">3 lojas precisam de atenção</div>
+    <div class="top-right">
+      <div class="seg" role="group" aria-label="Visão"><button type="button" aria-pressed="true">Lojas</button><button type="button" aria-pressed="false">Mapa</button></div>
+      <div class="clock"><div class="clock-time" id="clock">14:51</div><div class="clock-date" id="date">quarta, 2 de dezembro</div></div>
+    </div>
+  </header>
+  <main id="content" style="display:flex;flex-direction:column;gap:1.25rem;flex:1"></main>
+</div>
+
+<div class="demo" role="group" aria-label="Demonstração">
+  <span class="demo-label">Demonstração</span>
+  <div class="seg" role="group" aria-label="Cenário">
+    <button type="button" data-scn="problemas" aria-pressed="true">Com problemas</button>
+    <button type="button" data-scn="ok" aria-pressed="false">Tudo ok</button>
+  </div>
+  <div class="seg" role="group" aria-label="Visão da TV">
+    <button type="button" data-view="destaques" aria-pressed="true">Destaques</button>
+    <button type="button" data-view="completa" aria-pressed="false">Completa</button>
+  </div>
+  <label class="demo-admin"><input type="checkbox" id="adminToggle"> Administrador</label>
+</div>
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg">Nome da loja atualizado</span><button type="button" id="undo">Desfazer</button></div>
+
+<script>
+const ICON = {
+  link: '<path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/><circle cx="12" cy="12" r="10"/>',
+  printer: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
+  phone: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M9 6h6M9 18h6M9 10h1M12 10h1M15 10h0M9 14h1M12 14h1"/>',
+  switch: '<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 12h.01M9 12h.01M12 12h.01M15 12h.01M18 12h.01"/>',
+  wifi: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><path d="M12 19.5h.01"/>',
+  warn: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  down: '<path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z"/><path d="m15 9-6 6M9 9l6 6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+};
+const svg = (name, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Dados de exemplo (filiais do Nordeste).
+const now = Date.now();
+const min = (m) => now - m * 60000;
+const stores = [
+  { id: 'the', name: 'Loja Teresina', city: 'Teresina · PI', state: 'down', since: min(7), unreachable: 9,
+    items: [{ dev: 'link', name: 'Link Teresina', ip: '10.8.1.1', why: 'Sem resposta do link da operadora', since: min(7), sev: 'down' }] },
+  { id: 'ssa', name: 'Loja Salvador', city: 'Salvador · BA', state: 'warn',
+    items: [{ dev: 'link', name: 'Link Salvador', ip: '10.5.1.1', why: 'Link lento · perda 25% · 340 ms', since: min(4), sev: 'warn' }] },
+  { id: 'mcz', name: 'Loja Maceió', city: 'Maceió · AL', state: 'warn',
+    items: [
+      { dev: 'phone', name: 'Ramal 2060 · Financeiro', ip: '10.6.1.100', why: 'Travado ou IP alterado', since: min(41), sev: 'down' },
+      { dev: 'printer', name: 'Impressora RH', ip: '10.6.1.52', why: 'Papel atolado', since: min(3), sev: 'warn' },
+    ] },
+  { id: 'nat', name: 'Loja Natal', city: 'Natal · RN', state: 'warn',
+    items: [{ dev: 'printer', name: 'Impressora Recepção', ip: '10.3.1.51', why: 'Desligada ou cabo solto', since: min(23), sev: 'down' }] },
+  { id: 'rec', name: 'Loja Recife', city: 'Recife · PE', state: 'warn',
+    items: [{ dev: 'printer', name: 'Impressora Financeiro', ip: '10.2.1.50', why: 'Sem papel', since: min(14), sev: 'warn' }] },
+  { id: 'for', name: 'Matriz Fortaleza', state: 'ok' }, { id: 'jpa', name: 'Loja João Pessoa', state: 'ok' },
+  { id: 'aju', name: 'Loja Aracaju', state: 'ok' }, { id: 'slz', name: 'Loja São Luís', state: 'ok' },
+  { id: 'cgr', name: 'Loja Campina Grande', state: 'ok' }, { id: 'jdn', name: 'Loja Juazeiro do Norte', state: 'ok' },
+  { id: 'pnz', name: 'Loja Petrolina', state: 'nodata' },
+  { id: 'x0', name: 'Loja Fortaleza Aldeota', state: 'ok' },
+  { id: 'x1', name: 'Loja Fortaleza Messejana', state: 'ok' },
+  { id: 'x2', name: 'Loja Caucaia', state: 'ok' },
+  { id: 'x3', name: 'Loja Maracanaú', state: 'ok' },
+  { id: 'x4', name: 'Loja Sobral', state: 'ok' },
+  { id: 'x5', name: 'Loja Crato', state: 'ok' },
+  { id: 'x6', name: 'Loja Iguatu', state: 'ok' },
+  { id: 'x7', name: 'Loja Mossoró', state: 'ok' },
+  { id: 'x8', name: 'Loja Parnamirim', state: 'ok' },
+  { id: 'x9', name: 'Loja Caicó', state: 'ok' },
+  { id: 'x10', name: 'Loja Patos', state: 'ok' },
+  { id: 'x11', name: 'Loja Sousa', state: 'ok' },
+  { id: 'x12', name: 'Loja Bayeux', state: 'ok' },
+  { id: 'x13', name: 'Loja Olinda', state: 'ok' },
+  { id: 'x14', name: 'Loja Jaboatão', state: 'ok' },
+  { id: 'x15', name: 'Loja Caruaru', state: 'ok' },
+  { id: 'x16', name: 'Loja Garanhuns', state: 'ok' },
+  { id: 'x17', name: 'Loja Paulista', state: 'ok' },
+  { id: 'x18', name: 'Loja Arapiraca', state: 'ok' },
+  { id: 'x19', name: 'Loja Palmeira dos Índios', state: 'ok' },
+  { id: 'x20', name: 'Loja Lagarto', state: 'ok' },
+  { id: 'x21', name: 'Loja Itabaiana', state: 'ok' },
+  { id: 'x22', name: 'Loja Feira de Santana', state: 'ok' },
+  { id: 'x23', name: 'Loja Vitória da Conquista', state: 'ok' },
+  { id: 'x24', name: 'Loja Camaçari', state: 'ok' },
+  { id: 'x25', name: 'Loja Ilhéus', state: 'ok' },
+  { id: 'x26', name: 'Loja Itabuna', state: 'ok' },
+  { id: 'x27', name: 'Loja Barreiras', state: 'ok' },
+  { id: 'x28', name: 'Loja Juazeiro', state: 'ok' },
+  { id: 'x29', name: 'Loja Lauro de Freitas', state: 'ok' },
+  { id: 'x30', name: 'Loja Parnaíba', state: 'ok' },
+  { id: 'x31', name: 'Loja Picos', state: 'ok' },
+  { id: 'x32', name: 'Loja Floriano', state: 'ok' },
+  { id: 'x33', name: 'Loja Imperatriz', state: 'ok' },
+  { id: 'x34', name: 'Loja Caxias', state: 'ok' },
+  { id: 'x35', name: 'Loja Timon', state: 'ok' },
+  { id: 'x36', name: 'Loja Bacabal', state: 'ok' },
+  { id: 'x37', name: 'Loja Codó', state: 'ok' },
+  { id: 'x38', name: 'Loja Santa Inês', state: 'ok' },
+  { id: 'x39', name: 'Loja Balsas', state: 'ok' },
+  { id: 'x43', name: 'Loja Fortaleza Benfica', state: 'ok' },
+  { id: 'x46', name: 'Loja Aracaju Jardins', state: 'ok' },
+];
+
+const CATS = [
+  { key: 'links', label: 'Links', icon: 'link' },
+  { key: 'firewall', label: 'Firewall', icon: 'shield' },
+  { key: 'switches', label: 'Switches', icon: 'switch' },
+  { key: 'impressoras', label: 'Impressoras', icon: 'printer' },
+  { key: 'telefones', label: 'Telefones', icon: 'phone' },
+  { key: 'wifi', label: 'Wi-Fi', icon: 'wifi' },
+];
+const DEV_CAT = { link: 'links', printer: 'impressoras', phone: 'telefones', switch: 'switches', wifi: 'wifi' };
+const BASE = { links: 1, firewall: 1, switches: 1, impressoras: 2, telefones: 4, wifi: 1 };
+const LAT = { for: 8, jpa: 21, aju: 26, slz: 34, cgr: 19, jdn: 29, ssa: 340, mcz: 24, nat: 18, rec: 15 };
+stores.forEach((s) => { s.counts = s.id === 'for' ? { links: 2, firewall: 1, switches: 2, impressoras: 4, telefones: 8, wifi: 2 } : { ...BASE }; });
+const cityOf = { for: 'Fortaleza · CE', jpa: 'João Pessoa · PB', aju: 'Aracaju · SE', slz: 'São Luís · MA', cgr: 'Campina Grande · PB', jdn: 'Juazeiro do Norte · CE', pnz: 'Petrolina · PE' };
+stores.forEach((s) => { if (!s.city) s.city = cityOf[s.id]; });
+
+let view = 'destaques';
+let scenario = 'problemas';
+let admin = false;
+let editing = null;   // id da loja em edição
+let editError = '';
+let lastRename = null;
+
+function ago(t) {
+  const m = Math.max(1, Math.round((Date.now() - t) / 60000));
+  return m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h ${m % 60} min`;
+}
+function timer(t) {
+  const s = Math.floor((Date.now() - t) / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0'), ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+function nameBlock(s, cls, label) {
+  if (admin && editing === s.id) {
+    const id = `edit-${s.id}`;
+    return `<form class="edit" data-edit="${s.id}" novalidate>
+      <label class="sr" for="${id}" style="position:absolute;left:-9999px">Nome da loja</label>
+      <div class="edit-row">
+        <input id="${id}" maxlength="40" value="${esc(s.name)}" ${editError ? 'aria-invalid="true" aria-describedby="err-' + s.id + '"' : ''}>
+        <button class="btn btn-primary" type="submit">Salvar</button>
+        <button class="btn btn-plain" type="button" data-cancel>Cancelar</button>
+      </div>
+      <div class="edit-hint"><span>${editError ? `<span class="edit-err" id="err-${s.id}">${esc(editError)}</span>` : 'Enter salva · Esc cancela'}</span><span data-count>${s.name.length}/40</span></div>
+    </form>`;
+  }
+  return `<div class="${cls}"><span>${esc(label ?? s.name)}</span><button class="rename" type="button" data-rename="${s.id}" aria-label="Renomear ${esc(s.name)}">${svg('pencil')}</button></div>`;
+}
+
+function itemRow(it) {
+  return `<div class="item">
+    <div class="dev ${it.sev}">${svg(it.dev)}</div>
+    <div style="min-width:0"><div class="item-name">${esc(it.name)}</div>
+      <div class="item-why ${it.sev}">${esc(it.why)}</div>
+      <div class="item-meta"><span class="item-ip">${esc(it.ip)}</span> · <span data-ago="${it.since}">${ago(it.since)}</span></div></div>
+  </div>`;
+}
+
+function catState(s, key) {
+  if (s.state === 'nodata') return 'off';
+  if (s.state === 'down' && key !== 'links') return 'off';
+  const its = (s.items || []).filter((i) => DEV_CAT[i.dev] === key);
+  if (!its.length) return 'ok';
+  return its.some((i) => i.sev === 'down') ? 'down' : 'warn';
+}
+
+function renderFull(content, headline) {
+  const rank = { down: 0, warn: 1, ok: 2, nodata: 3 };
+  const list = [...stores].sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name, 'pt-BR'));
+  const problems = stores.filter((s) => s.state === 'down' || s.state === 'warn').length;
+  headline.className = 'headline';
+  headline.innerHTML = `<em>${problems} de ${stores.length} lojas</em> com problema`;
+  const cardOf = (s) => {
+    const its = s.items || [];
+    const worst = s.state === 'down' ? 'down' : its.some((i) => i.sev === 'down') ? 'down' : s.state;
+    const sub = s.state === 'down' ? `Link fora · ${ago(s.since).replace('há ', 'há ')}` : s.state === 'nodata' ? 'Sem dados do agente'
+      : its.length ? `${its.length} ${its.length === 1 ? 'item' : 'itens'} com problema` : 'Tudo ok';
+    const icon = { ok: 'check', warn: 'warn', down: 'down', nodata: 'warn' }[worst];
+    const cats = CATS.map((c) => {
+      const st = catState(s, c.key);
+      const total = s.counts[c.key];
+      const bad = its.filter((i) => DEV_CAT[i.dev] === c.key).length;
+      const n = st === 'off' ? '—' : `${total - bad}<small>/${total}</small>`;
+      return `<div class="cat ${st === 'ok' ? '' : st}" title="${c.label}">${svg(c.icon)}<span class="cat-l">${c.label}</span><span class="cat-n">${n}</span></div>`;
+    }).join('');
+    const items = s.state === 'down'
+      ? `<div class="fitems"><div class="fitem"><span class="sev down"></span><span><b>${esc(its[0].name)}</b> · <span class="why down">sem resposta</span> · ${s.unreachable} equipamentos sem acesso</span></div></div>`
+      : its.length ? `<div class="fitems">${its.map((i) => `<div class="fitem"><span class="sev ${i.sev}"></span><span><b>${esc(i.name)}</b> · <span class="why ${i.sev}">${esc(i.why)}</span> <span class="t">· <span data-ago="${i.since}">${ago(i.since)}</span></span></span></div>`).join('')}</div>` : '';
+    const lat = s.state === 'nodata' ? '' : s.state === 'down' ? 'link fora' : `link ${LAT[s.id] ?? 20} ms`;
+    return `<article class="fcard ${s.state === 'ok' ? '' : s.state}">
+      <div class="fhead">
+        <div class="fbadge ${worst}">${svg(icon, 2.2)}</div>
+        <div style="min-width:0">${nameBlock(s, 'fname')}<div class="fsub ${worst}">${sub}</div></div>
+      </div>
+      <div class="cats">${cats}</div>
+      ${items}
+    </article>`;
+  };
+  const probs = list.filter((s) => s.state === 'down' || s.state === 'warn');
+  const rest = list.filter((s) => s.state === 'ok' || s.state === 'nodata');
+  const cards = probs.map(cardOf).join('');
+  const minis = rest.map((s) => admin && editing === s.id
+    ? `<div class="mini">${nameBlock(s, 'mini-name')}</div>`
+    : `<div class="mini ${s.state}"><div class="mini-top"><span class="ok-ic" aria-hidden="true">${s.state === 'ok' ? svg('check', 3) : ''}</span>${nameBlock(s, 'mini-name', s.name.replace(/^Loja /, ''))}</div></div>`).join('');
+
+  content.innerHTML = `<div class="section-h">Com problema <span class="count">${probs.length}</span></div>
+    <section class="full-problems">${cards}</section>
+    <div class="section-h">Operando normalmente <span class="count">${rest.filter((s) => s.state === 'ok').length}</span></div>
+    <section class="mini-grid" aria-label="Lojas sem problema">${minis}</section>
+    <div class="legend" aria-label="Legenda">${CATS.map((c) => `<span>${svg(c.icon)}${c.label}</span>`).join('')}<span class="sep" aria-hidden="true"></span><span><i style="background:var(--bg)"></i>Tudo respondendo</span><span><i style="background:var(--orange-soft)"></i>Atenção</span><span><i style="background:var(--red-soft)"></i>Fora</span><span><i style="border:1px dashed rgba(60,60,67,.35)"></i>Sem acesso / sem dados</span></div>`;
+  const input = editing && document.getElementById(`edit-${editing}`);
+  if (input) { input.focus(); input.select(); }
+}
+
+function render() {
+  const content = document.getElementById('content');
+  const headline = document.getElementById('headline');
+  document.getElementById('app').classList.toggle('admin', admin);
+
+  if (view === 'completa' && scenario !== 'ok') { renderFull(content, headline); return; }
+  if (scenario === 'ok') {
+    headline.className = 'headline calm';
+    headline.innerHTML = `Todas as <em>${stores.length} lojas</em> operando`;
+    content.innerHTML = `<section class="allgood"><div>
+      <div class="allgood-icon">${svg('check', 2.4)}</div>
+      <h2>Tudo operando normalmente</h2>
+      <p>587 equipamentos respondendo · última verificação há 5 s</p></div></section>`;
+    return;
+  }
+
+  const down = stores.filter((s) => s.state === 'down');
+  const warn = stores.filter((s) => s.state === 'warn');
+  const ok = stores.filter((s) => s.state === 'ok' || s.state === 'nodata');
+  const problems = down.length + warn.length;
+  headline.className = 'headline';
+  headline.innerHTML = `<em>${problems} lojas</em> precisam de atenção`;
+
+  const top = down[0];
+  const spot = top ? `<section class="spotlight" aria-label="Problema mais grave">
+      <div class="spot-icon pulse">${svg('down', 2.2)}</div>
+      <div style="min-width:0">
+        <div class="spot-kicker">Link fora</div>
+        <div class="spot-store">${esc(top.name)}</div>
+        <div class="spot-what"><b>${top.unreachable} equipamentos sem acesso</b> · ${esc(top.items[0].name)} <span style="font-family:var(--mono);opacity:.85">${esc(top.items[0].ip)}</span></div>
+      </div>
+      <div class="spot-timer"><div class="spot-timer-n" data-timer="${top.since}">${timer(top.since)}</div><div class="spot-timer-l">fora do ar</div></div>
+    </section>` : '';
+
+  const cards = warn.map((s) => {
+    const n = s.items.length;
+    const worst = s.items.some((i) => i.sev === 'down') ? 'down' : 'warn';
+    const sub = n === 1 ? s.items[0].dev === 'link' ? 'Link instável' : '1 item com problema' : `${n} itens com problema`;
+    return `<article class="store">
+      <div class="store-head">
+        <div class="badge ${worst}">${svg(worst === 'down' ? 'down' : 'warn', 2.2)}</div>
+        <div style="min-width:0">${nameBlock(s, 'store-name')}<div class="store-sub ${worst}">${sub}</div></div>
+      </div>
+      <div class="items">${s.items.slice(0, 3).map(itemRow).join('')}</div>
+      ${n > 3 ? `<div class="more">+${n - 3} itens</div>` : ''}
+    </article>`;
+  }).join('');
+
+  const chips = ok.map((s) => admin && editing === s.id
+    ? `<div class="chip" style="padding:.6rem .8rem;border-radius:1rem">${nameBlock(s, '')}</div>`
+    : `<span class="chip ${s.state === 'nodata' ? 'nodata' : ''}"><span class="dot" aria-hidden="true"></span>${esc(s.name)}${s.state === 'nodata' ? ' · sem dados' : ''}${admin ? `<button class="rename" type="button" data-rename="${s.id}" aria-label="Renomear ${esc(s.name)}" style="width:1.6rem;height:1.6rem">${svg('pencil')}</button>` : ''}</span>`).join('');
+
+  content.innerHTML = `${spot}
+    <div class="section-h">Precisam de atenção <span class="count">${warn.length}</span></div>
+    <section class="attention">${cards}</section>
+    <div class="ok-wrap"><div class="section-h">Operando normalmente <span class="count">${ok.filter((s) => s.state === 'ok').length}</span></div>
+    <section class="ok-band" aria-label="Lojas sem problema">${chips}</section></div>`;
+
+  const input = editing && document.getElementById(`edit-${editing}`);
+  if (input) { input.focus(); input.select(); }
+}
+
+function tick() {
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('date').textContent = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.querySelectorAll('[data-timer]').forEach((el) => { el.textContent = timer(+el.dataset.timer); });
+  document.querySelectorAll('[data-ago]').forEach((el) => { el.textContent = ago(+el.dataset.ago); });
+}
+
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+function save(id, value) {
+  const s = stores.find((x) => x.id === id);
+  const v = value.trim().replace(/\s+/g, ' ');
+  if (!v) { editError = 'Informe um nome'; render(); return; }
+  if (stores.some((x) => x.id !== id && norm(x.name) === norm(v))) { editError = 'Já existe uma loja com esse nome'; render(); return; }
+  lastRename = { id, old: s.name };
+  s.name = v; editing = null; editError = '';
+  render();
+  const t = document.getElementById('toast'); t.hidden = false;
+  clearTimeout(save.t); save.t = setTimeout(() => { t.hidden = true; }, 10000);
+}
+
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-rename]');
+  if (r) { editing = r.dataset.rename; editError = ''; render(); return; }
+  if (e.target.closest('[data-cancel]')) { editing = null; editError = ''; render(); return; }
+  const v = e.target.closest('[data-view]');
+  if (v) {
+    view = v.dataset.view;
+    document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b === v)));
+    render(); return;
+  }
+  const scn = e.target.closest('[data-scn]');
+  if (scn) {
+    scenario = scn.dataset.scn;
+    document.querySelectorAll('[data-scn]').forEach((b) => b.setAttribute('aria-pressed', String(b === scn)));
+    render();
+  }
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-edit]');
+  if (!f) return;
+  e.preventDefault();
+  save(f.dataset.edit, f.querySelector('input').value);
+});
+document.addEventListener('input', (e) => {
+  const f = e.target.closest('[data-edit]');
+  if (f) f.querySelector('[data-count]').textContent = `${e.target.value.length}/40`;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && editing && e.target.closest('[data-edit]')) { editing = null; editError = ''; render(); }
+});
+document.getElementById('adminToggle').addEventListener('change', (e) => { admin = e.target.checked; editing = null; render(); });
+document.getElementById('undo').addEventListener('click', () => {
+  if (!lastRename) return;
+  stores.find((x) => x.id === lastRename.id).name = lastRename.old;
+  lastRename = null; document.getElementById('toast').hidden = true; render();
+});
+
+render(); tick(); setInterval(tick, 1000);
+</script>

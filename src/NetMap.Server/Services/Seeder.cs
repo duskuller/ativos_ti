@@ -60,17 +60,59 @@ public static class DemoData
     private static readonly (string Name, string City, string Uf, double Lat, double Lon, bool Hq)[] Sites =
     [
         ("Matriz Fortaleza", "Fortaleza", "CE", -3.7319, -38.5267, true),
-        ("Filial Recife", "Recife", "PE", -8.0476, -34.8770, false),
-        ("Filial Natal", "Natal", "RN", -5.7945, -35.2110, false),
-        ("Filial João Pessoa", "João Pessoa", "PB", -7.1195, -34.8450, false),
-        ("Filial Salvador", "Salvador", "BA", -12.9714, -38.5014, false),
-        ("Filial Maceió", "Maceió", "AL", -9.6658, -35.7350, false),
-        ("Filial Aracaju", "Aracaju", "SE", -10.9472, -37.0731, false),
-        ("Filial Teresina", "Teresina", "PI", -5.0892, -42.8019, false),
-        ("Filial São Luís", "São Luís", "MA", -2.5307, -44.3068, false),
-        ("Filial Campina Grande", "Campina Grande", "PB", -7.2307, -35.8817, false),
-        ("Filial Juazeiro do Norte", "Juazeiro do Norte", "CE", -7.2131, -39.3151, false),
-        ("Filial Petrolina", "Petrolina", "PE", -9.3891, -40.5030, false),
+        ("Loja Recife", "Recife", "PE", -8.0476, -34.8770, false),
+        ("Loja Natal", "Natal", "RN", -5.7945, -35.2110, false),
+        ("Loja João Pessoa", "João Pessoa", "PB", -7.1195, -34.8450, false),
+        ("Loja Salvador", "Salvador", "BA", -12.9714, -38.5014, false),
+        ("Loja Maceió", "Maceió", "AL", -9.6658, -35.7350, false),
+        ("Loja Aracaju", "Aracaju", "SE", -10.9472, -37.0731, false),
+        ("Loja Teresina", "Teresina", "PI", -5.0892, -42.8019, false),
+        ("Loja São Luís", "São Luís", "MA", -2.5307, -44.3068, false),
+        ("Loja Campina Grande", "Campina Grande", "PB", -7.2307, -35.8817, false),
+        ("Loja Juazeiro do Norte", "Juazeiro do Norte", "CE", -7.2131, -39.3151, false),
+        ("Loja Petrolina", "Petrolina", "PE", -9.3891, -40.5030, false),
+        ("Loja Fortaleza Aldeota", "Fortaleza", "CE", -3.7372, -38.4997, false),
+        ("Loja Fortaleza Messejana", "Fortaleza", "CE", -3.8317, -38.492, false),
+        ("Loja Caucaia", "Caucaia", "CE", -3.7361, -38.6531, false),
+        ("Loja Maracanaú", "Maracanaú", "CE", -3.877, -38.6256, false),
+        ("Loja Sobral", "Sobral", "CE", -3.688, -40.3497, false),
+        ("Loja Crato", "Crato", "CE", -7.2342, -39.4094, false),
+        ("Loja Iguatu", "Iguatu", "CE", -6.3611, -39.2989, false),
+        ("Loja Mossoró", "Mossoró", "RN", -5.1878, -37.3442, false),
+        ("Loja Parnamirim", "Parnamirim", "RN", -5.9156, -35.2628, false),
+        ("Loja Caicó", "Caicó", "RN", -6.4594, -37.0975, false),
+        ("Loja Patos", "Patos", "PB", -7.0244, -37.28, false),
+        ("Loja Sousa", "Sousa", "PB", -6.7592, -38.2311, false),
+        ("Loja Bayeux", "Bayeux", "PB", -7.1253, -34.9322, false),
+        ("Loja Olinda", "Olinda", "PE", -8.0089, -34.8553, false),
+        ("Loja Jaboatão", "Jaboatão dos Guararapes", "PE", -8.113, -35.015, false),
+        ("Loja Caruaru", "Caruaru", "PE", -8.2828, -35.9761, false),
+        ("Loja Garanhuns", "Garanhuns", "PE", -8.8828, -36.4969, false),
+        ("Loja Paulista", "Paulista", "PE", -7.9408, -34.8731, false),
+        ("Loja Arapiraca", "Arapiraca", "AL", -9.7525, -36.6611, false),
+        ("Loja Palmeira dos Índios", "Palmeira dos Índios", "AL", -9.4072, -36.6283, false),
+        ("Loja Lagarto", "Lagarto", "SE", -10.9172, -37.6503, false),
+        ("Loja Itabaiana", "Itabaiana", "SE", -10.685, -37.4253, false),
+        ("Loja Feira de Santana", "Feira de Santana", "BA", -12.2664, -38.9663, false),
+        ("Loja Vitória da Conquista", "Vitória da Conquista", "BA", -14.8619, -40.8444, false),
+        ("Loja Camaçari", "Camaçari", "BA", -12.6996, -38.3263, false),
+        ("Loja Ilhéus", "Ilhéus", "BA", -14.7936, -39.0464, false),
+        ("Loja Itabuna", "Itabuna", "BA", -14.7856, -39.2803, false),
+        ("Loja Barreiras", "Barreiras", "BA", -12.1528, -44.99, false),
+        ("Loja Juazeiro", "Juazeiro", "BA", -9.4111, -40.4986, false),
+        ("Loja Lauro de Freitas", "Lauro de Freitas", "BA", -12.8944, -38.3272, false),
+        ("Loja Parnaíba", "Parnaíba", "PI", -2.9047, -41.7767, false),
+        ("Loja Picos", "Picos", "PI", -7.0769, -41.4669, false),
+        ("Loja Floriano", "Floriano", "PI", -6.7669, -43.0228, false),
+        ("Loja Imperatriz", "Imperatriz", "MA", -5.5264, -47.4919, false),
+        ("Loja Caxias", "Caxias", "MA", -4.8589, -43.3561, false),
+        ("Loja Timon", "Timon", "MA", -5.0942, -42.8369, false),
+        ("Loja Bacabal", "Bacabal", "MA", -4.225, -44.78, false),
+        ("Loja Codó", "Codó", "MA", -4.4553, -43.8856, false),
+        ("Loja Santa Inês", "Santa Inês", "MA", -3.6667, -45.38, false),
+        ("Loja Balsas", "Balsas", "MA", -7.5325, -46.0356, false),
+        ("Loja Fortaleza Benfica", "Fortaleza", "CE", -3.7425, -38.5381, false),
+        ("Loja Aracaju Jardins", "Aracaju", "SE", -10.9425, -37.0606, false),
     ];
 
     private static readonly string[] Sectors = ["Financeiro", "Recepção", "Comercial", "RH", "Estoque", "Diretoria"];
@@ -101,7 +143,8 @@ public static class DemoData
                 };
                 d.State = new DeviceState
                 {
-                    DeviceId = d.Id, TenantId = tenantId, Status = DeviceStatus.Up,
+                    // Petrolina simula uma loja sem dados (agente ainda não alcança).
+                    DeviceId = d.Id, TenantId = tenantId, Status = s.City == "Petrolina" ? DeviceStatus.Unknown : DeviceStatus.Up,
                     LatencyMs = Math.Round(5 + rnd.NextDouble() * 40, 1), LossPercent = 0,
                     Since = now.AddDays(-3), LastUpdate = now,
                 };
@@ -115,17 +158,27 @@ public static class DemoData
             Add($"FW-{Short(s.City)}", DeviceCategory.Firewall, $"{net}.2", "TI", true);
             var sw = Add($"SW-{Short(s.City)}-01", DeviceCategory.Switch, $"{net}.3", "TI", true);
             if (s.Hq) Add($"SW-{Short(s.City)}-02", DeviceCategory.Switch, $"{net}.4", "TI", true);
-            var printers = s.Hq ? 4 : 2;
+            var small = octet > 12;
+            var printers = s.Hq ? 4 : small ? 1 : 2;
             for (var i = 0; i < printers; i++)
             {
                 var p = Add($"Impressora {Sectors[i % Sectors.Length]}", DeviceCategory.Printer, $"{net}.{50 + i}", Sectors[i % Sectors.Length]);
                 p.UplinkSwitchId = sw.Id;
                 p.UplinkPort = $"Gi1/0/{10 + i}";
             }
-            var phones = s.Hq ? 8 : 4;
+            var phones = s.Hq ? 8 : small ? 2 : 4;
             for (var i = 0; i < phones; i++)
                 Add($"Ramal {2000 + octet * 10 + i}", DeviceCategory.IpPhone, $"{net}.{100 + i}", Sectors[i % Sectors.Length]);
             Add($"AP-{Short(s.City)}", DeviceCategory.AccessPoint, $"{net}.20", "Geral");
+            var desktops = s.Hq ? 4 : 2;
+            for (var i = 0; i < desktops; i++)
+                Add($"PC Caixa {i + 1}", DeviceCategory.Desktop, $"{net}.{30 + i}", "Caixa");
+            if (!s.Hq)
+            {
+                Add("Balança Açougue", DeviceCategory.Scale, $"{net}.40", "Açougue");
+                Add("Leitor Caixa 1", DeviceCategory.BarcodeReader, $"{net}.45", "Caixa");
+                Add("TV Ofertas", DeviceCategory.Tv, $"{net}.48", "Loja");
+            }
             if (s.Hq) Add("SRV-ERP", DeviceCategory.Server, $"{net}.10", "TI", true);
         }
     }

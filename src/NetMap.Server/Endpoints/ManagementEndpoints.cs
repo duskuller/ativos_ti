@@ -21,10 +21,14 @@ public static class ManagementEndpoints
     public sealed record DeviceDto(Guid Id, Guid SiteId, string SiteName, string Name, string? Sector, string Ip,
         DeviceCategory Category, CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled,
         string? SnmpCommunity, int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway,
-        DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details);
+        DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
+        Guid? GroupId, bool Monitored);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
-        int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway);
+        int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null);
+    public sealed record RenameInput(string Name);
+    public sealed record CategoryToggleInput(bool Monitored);
+    public sealed record GroupInput(string Name, string? Icon, bool Monitored = true);
 
     public sealed record ChannelDto(Guid Id, ChannelType Type, string Name, string Target, bool Enabled);
     public sealed record ChannelInput(ChannelType Type, string Name, string Target, bool Enabled);
@@ -88,12 +92,13 @@ public static class ManagementEndpoints
         });
 
         // ---------- Equipamentos ----------
-        admin.MapGet("/devices", async (Guid? siteId, AppDb db) =>
+        admin.MapGet("/devices", async (Guid? siteId, AppDb db, ClaimsPrincipal u) =>
         {
             var q = db.Devices.AsNoTracking().Include(d => d.Site).Include(d => d.State).AsQueryable();
             if (siteId is not null) q = q.Where(d => d.SiteId == siteId);
             var list = await q.OrderBy(d => d.Site!.Name).ThenBy(d => d.Category).ThenBy(d => d.Name).ToListAsync();
-            return list.Select(ToDto);
+            var scope = await MonitoringScope.LoadAsync(db, Tenant(u));
+            return list.Select(d => ToDto(d, scope));
         });
 
         admin.MapPost("/devices", async (DeviceInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
@@ -136,6 +141,92 @@ public static class ManagementEndpoints
             await db.SaveChangesAsync();
             b.RequestUpdate(device.TenantId);
             return Results.NoContent();
+        });
+
+        // ---------- Renomear loja ----------
+        admin.MapPatch("/sites/{id:guid}/name", async (Guid id, RenameInput input, AppDb db, StatusBroadcaster b) =>
+        {
+            var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == id);
+            if (site is null) return Results.NotFound();
+            var others = await db.Sites.Where(s => s.Id != id).Select(s => s.Name).ToListAsync();
+            if (SiteNames.Validate(input.Name, others) is { } err) return Problem(err);
+            site.Name = SiteNames.Clean(input.Name);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(site.TenantId);
+            return Results.Ok(new { site.Id, site.Name });
+        });
+
+        // ---------- O que monitorar (tipos padrão + grupos da empresa) ----------
+        admin.MapGet("/groups", async (AppDb db, ClaimsPrincipal u) =>
+        {
+            var tenantId = Tenant(u);
+            var scope = await MonitoringScope.LoadAsync(db, tenantId);
+            var counts = await db.Devices.Where(d => d.GroupId == null).GroupBy(d => d.Category)
+                .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+            var groupCounts = await db.Devices.Where(d => d.GroupId != null).GroupBy(d => d.GroupId!.Value)
+                .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
+            var groups = await db.DeviceGroups.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
+            return Results.Ok(new
+            {
+                categories = CategoryInfo.DisplayOrder.Select(c => new
+                {
+                    category = c, label = CategoryInfo.Label(c), icon = CategoryInfo.Icon(c),
+                    monitored = scope.IsCategoryMonitored(c), deviceCount = counts.GetValueOrDefault(c),
+                }),
+                custom = groups.Select(g => new { g.Id, g.Name, g.Icon, g.Monitored, deviceCount = groupCounts.GetValueOrDefault(g.Id) }),
+                icons = CategoryInfo.GroupIcons,
+            });
+        });
+
+        admin.MapPut("/groups/categories/{category}", async (DeviceCategory category, CategoryToggleInput input, AppDb db,
+            ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
+            var set = t.DisabledCategories.ToHashSet();
+            if (input.Monitored) set.Remove(category.ToString()); else set.Add(category.ToString());
+            t.DisabledCategories = set.OrderBy(x => x).ToArray();
+            await db.SaveChangesAsync();
+            b.RequestUpdate(t.Id);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/groups", async (GroupInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var tenantId = Tenant(u);
+            var existing = await db.DeviceGroups.Select(g => g.Name).ToListAsync();
+            if (GroupNames.Validate(input.Name, existing) is { } err) return Problem(err);
+            var g = new DeviceGroup
+            {
+                TenantId = tenantId, Name = SiteNames.Clean(input.Name), Monitored = input.Monitored,
+                Icon = CategoryInfo.GroupIcons.Contains(input.Icon) ? input.Icon! : "box",
+            };
+            db.DeviceGroups.Add(g);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(tenantId);
+            return Results.Ok(new { g.Id, g.Name, g.Icon, g.Monitored, deviceCount = 0 });
+        });
+
+        admin.MapPut("/groups/{id:guid}", async (Guid id, GroupInput input, AppDb db, StatusBroadcaster b) =>
+        {
+            var g = await db.DeviceGroups.FirstOrDefaultAsync(x => x.Id == id);
+            if (g is null) return Results.NotFound();
+            var existing = await db.DeviceGroups.Where(x => x.Id != id).Select(x => x.Name).ToListAsync();
+            if (GroupNames.Validate(input.Name, existing) is { } err) return Problem(err);
+            g.Name = SiteNames.Clean(input.Name);
+            g.Icon = CategoryInfo.GroupIcons.Contains(input.Icon) ? input.Icon! : g.Icon;
+            g.Monitored = input.Monitored;
+            await db.SaveChangesAsync();
+            b.RequestUpdate(g.TenantId);
+            return Results.Ok(new { g.Id, g.Name, g.Icon, g.Monitored });
+        });
+
+        admin.MapDelete("/groups/{id:guid}", async (Guid id, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            // Os equipamentos do grupo continuam cadastrados e voltam para o tipo original deles.
+            await db.Devices.Where(d => d.GroupId == id).ExecuteUpdateAsync(x => x.SetProperty(d => d.GroupId, (Guid?)null));
+            var n = await db.DeviceGroups.Where(g => g.Id == id).ExecuteDeleteAsync();
+            b.RequestUpdate(Tenant(u));
+            return n == 0 ? Results.NotFound() : Results.NoContent();
         });
 
         // ---------- Canais de aviso ----------
@@ -402,6 +493,8 @@ public static class ManagementEndpoints
         d.SnmpVersion = i.SnmpVersion is 1 ? 1 : 2;
         d.UplinkSwitchId = i.UplinkSwitchId == d.Id ? null : i.UplinkSwitchId;
         d.UplinkPort = string.IsNullOrWhiteSpace(i.UplinkPort) ? null : i.UplinkPort.Trim();
+        if (i.GroupId is { } gid && !await db.DeviceGroups.AnyAsync(g => g.Id == gid)) return Problem("Grupo não encontrado.");
+        d.GroupId = i.GroupId;
         return null;
     }
 
@@ -415,7 +508,9 @@ public static class ManagementEndpoints
     private static SiteDto ToDto(Site s, int count) => new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
         s.IsHeadquarters, s.GatewayDeviceId, count);
 
-    private static DeviceDto ToDto(Device d)
+    private static DeviceDto ToDto(Device d) => ToDto(d, null);
+
+    private static DeviceDto ToDto(Device d, MonitoringScope? scope)
     {
         DeviceDetails? details = null;
         if (d.State?.DetailsJson is { } json)
@@ -426,7 +521,7 @@ public static class ManagementEndpoints
         return new DeviceDto(d.Id, d.SiteId, d.Site?.Name ?? "", d.Name, d.Sector, d.Ip, d.Category, d.Method, d.TcpPort,
             d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
             d.Site?.GatewayDeviceId == d.Id, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
-            d.State?.LatencyMs, d.State?.LossPercent, details);
+            d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled);
     }
 
     private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled);

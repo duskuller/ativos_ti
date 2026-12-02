@@ -25,6 +25,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<Outage> Outages => Set<Outage>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<NotificationChannel> Channels => Set<NotificationChannel>();
+    public DbSet<DeviceGroup> DeviceGroups => Set<DeviceGroup>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -48,5 +49,8 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<Outage>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<Agent>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<NotificationChannel>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<DeviceGroup>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<DeviceGroup>().HasIndex(g => g.TenantId);
+        b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
     }
 }

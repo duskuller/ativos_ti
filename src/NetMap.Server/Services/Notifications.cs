@@ -13,7 +13,7 @@ namespace NetMap.Server.Services;
 public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline }
 
 public sealed record NotifyEvent(Guid TenantId, NotifyKind Kind, string SiteName, string Title, string Detail, DateTimeOffset At,
-    string? Subject = null)
+    string? Subject = null, Guid? SiteId = null)
 {
     public bool IsBad => Kind is NotifyKind.LinkDown or NotifyKind.DeviceDown or NotifyKind.AgentOffline;
 }
@@ -88,21 +88,24 @@ public sealed class NotificationDispatcher(
     }
 
     /// <summary>Se algo caiu e voltou dentro da mesma janela, mantém só o último evento por assunto.</summary>
+    // A loja pode ser renomeada no meio de uma queda: agrupa pelo Id quando houver.
+    private static string SiteKey(NotifyEvent e) => e.SiteId?.ToString() ?? e.SiteName;
+
     internal static List<NotifyEvent> Collapse(List<NotifyEvent> events)
     {
         // Mesmo assunto (unidade, equipamento ou agente): fica só o último estado.
         static string Key(NotifyEvent e) => e.Kind switch
         {
-            NotifyKind.LinkDown or NotifyKind.LinkUp => "link:" + e.SiteName,
+            NotifyKind.LinkDown or NotifyKind.LinkUp => "link:" + SiteKey(e),
             NotifyKind.AgentOffline or NotifyKind.AgentOnline => "agent",
             _ => "dev:" + e.Subject,
         };
         var latest = events.GroupBy(Key).Select(g => g.Last()).ToList();
         // Se o link da unidade caiu/voltou, os avisos de equipamentos dela são redundantes.
         var linkSites = latest.Where(e => e.Kind is NotifyKind.LinkDown or NotifyKind.LinkUp)
-            .Select(e => e.SiteName).ToHashSet();
+            .Select(SiteKey).ToHashSet();
         return latest
-            .Where(e => e.Kind is not (NotifyKind.DeviceDown or NotifyKind.DeviceUp) || !linkSites.Contains(e.SiteName))
+            .Where(e => e.Kind is not (NotifyKind.DeviceDown or NotifyKind.DeviceUp) || !linkSites.Contains(SiteKey(e)))
             .OrderByDescending(e => e.IsBad).ThenBy(e => e.At).ToList();
     }
 
