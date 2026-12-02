@@ -1,10 +1,11 @@
-// Configurações: nome da empresa e link da TV.
+// Configurações: nome da empresa, o que monitorar e link da TV.
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
 import { CopyButton, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
 import { TV_DONE_KEY, setFlag } from '../components/GettingStarted';
+import { MonitoringSection } from '../components/MonitoringSection';
 import { useAsync } from '../lib/useAsync';
 
 export function SettingsPage() {
@@ -58,6 +59,8 @@ export function SettingsPage() {
             {msg && <div className="small muted">{msg}</div>}
           </section>
 
+          <MonitoringSection />
+
           <section className="panel">
             <h2 className="panel-title"><Icon name="tv" size={18} /> Link da TV</h2>
             <p className="muted">Mostra o painel em tela cheia, sem menu e sem login. Quem tiver o link consegue ver o painel (somente leitura, não altera nada).</p>
@@ -69,6 +72,7 @@ export function SettingsPage() {
               <a className="btn btn-secondary" href={data.tvUrl} target="_blank" rel="noreferrer" onClick={() => setFlag(TV_DONE_KEY)}><Icon name="externalLink" size={15} /> Abrir em nova aba</a>
               <button className="btn btn-danger-ghost" onClick={newLink}><Icon name="refresh" size={15} /> Gerar novo link</button>
             </div>
+            <p className="muted small">Visão inicial da TV: acrescente ao link <span className="mono">&amp;visao=destaques</span>, <span className="mono">completa</span> ou <span className="mono">mapa</span>. Na tela, o seletor no topo troca a visão.</p>
             <h3 className="section-title">Na TV</h3>
             <ol className="steps">
               <li>Abra o navegador da TV (ou do mini PC ligado a ela) e cole o link. Dica: mande o link para você mesmo por e-mail/Teams e abra lá.</li>

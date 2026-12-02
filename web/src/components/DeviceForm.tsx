@@ -1,6 +1,6 @@
 // Formulário de equipamento (drawer). Campos avançados ficam recolhidos.
 import { useRef, useState } from 'react';
-import { api, errorMessage, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type SiteDto } from '../api';
+import { api, errorMessage, type CustomGroup, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type SiteDto } from '../api';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, METHOD_LABELS } from '../lib/labels';
 import { Icon } from './Icon';
 import { Check, Drawer, Field } from './ui';
@@ -9,6 +9,8 @@ interface Props {
   device: DeviceDto | null;
   sites: SiteDto[];
   allDevices: DeviceDto[];
+  /** Grupos da empresa (Configurações → O que monitorar). */
+  groups?: CustomGroup[];
   defaultSiteId?: string;
   onClose: () => void;
   /** keepOpen = true quando foi "Salvar e cadastrar outro". */
@@ -27,16 +29,18 @@ const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
   IpPhone: 'Ramais costumam não responder ping; o Ativos TI testa a porta 5060 quando o ping falha.',
 };
 
-export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, onSaved }: Props) {
+export function DeviceForm({ device, sites, allDevices, groups = [], defaultSiteId, onClose, onSaved }: Props) {
   const [form, setForm] = useState<DeviceInput>(() => device ? {
     siteId: device.siteId, name: device.name, sector: device.sector ?? '', ip: device.ip, category: device.category,
     method: device.method, tcpPort: device.tcpPort, isCritical: device.isCritical, enabled: device.enabled,
     snmpEnabled: device.snmpEnabled, snmpCommunity: device.snmpCommunity ?? 'public', snmpVersion: device.snmpVersion || 2,
     uplinkSwitchId: device.uplinkSwitchId, uplinkPort: device.uplinkPort ?? '', isGateway: device.isGateway,
+    groupId: device.groupId ?? null,
   } : {
     siteId: defaultSiteId ?? sites[0]?.id ?? '', name: '', sector: '', ip: '', category: 'Printer',
     method: 'Auto', tcpPort: DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
+    groupId: null,
   });
   const [advanced, setAdvanced] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -81,6 +85,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
       snmpCommunity: form.snmpEnabled ? form.snmpCommunity?.trim() || 'public' : form.snmpCommunity?.trim() || null,
       uplinkSwitchId: form.uplinkSwitchId || null,
       uplinkPort: form.uplinkSwitchId ? form.uplinkPort?.trim() || null : null,
+      groupId: form.groupId || null,
     };
     try {
       if (device) await api.devices.update(device.id, body);
@@ -133,6 +138,14 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
           </select>
         </Field>
       </div>
+      {(
+        <Field label="Grupo da empresa" help={groups.length > 0 ? 'Opcional. No painel, o equipamento aparece no grupo em vez do tipo.' : 'Nenhum grupo criado. Crie em Configurações → O que monitorar.'}>
+          <select value={form.groupId ?? ''} onChange={(e) => set('groupId', e.target.value || null)} disabled={groups.length === 0}>
+            <option value="">Nenhum</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}{g.monitored ? '' : ' (não monitorado)'}</option>)}
+          </select>
+        </Field>
+      )}
       {CATEGORY_HINT[form.category] && !device && (
         <small className="help block-help"><Icon name="info" size={13} /> {CATEGORY_HINT[form.category]}</small>
       )}
@@ -143,7 +156,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
         <Field label="IP *" help="Ex.: 10.10.5.21 (ou nome de host)">
           <input className="mono" value={form.ip} onChange={(e) => set('ip', e.target.value)} placeholder="Ex.: 10.10.5.21" autoComplete="off" spellCheck={false} />
         </Field>
-        <Field label="Setor" help="Aparece no painel: Filial – Setor">
+        <Field label="Setor" help="Aparece no painel: Loja · Setor">
           <input value={form.sector ?? ''} onChange={(e) => set('sector', e.target.value)} placeholder="Ex.: Financeiro" />
         </Field>
       </div>

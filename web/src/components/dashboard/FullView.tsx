@@ -31,7 +31,7 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
       )}
       {rest.length > 0 && (
         <>
-          <h2 className="section-h">Operando normalmente <span className="count">{okCount}</span></h2>
+          <h2 className="section-h">{okCount > 0 ? 'Operando normalmente' : 'Sem dados'} <span className="count">{okCount > 0 ? okCount : rest.length}</span></h2>
           <section className="mini-grid" aria-label="Lojas sem problema">
             {rest.map((s) => {
               const nodata = s.status !== 'Ok';
@@ -46,7 +46,7 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
           </section>
         </>
       )}
-      <Legend groups={snapshot.groups ?? []} />
+      <Legend groups={(snapshot.groups ?? []).filter((g) => sites.some((s) => (s.groups ?? []).some((x) => x.key === g.key)))} />
     </>
   );
 }

@@ -13,6 +13,9 @@ export function DevicesPage() {
   const [params, setParams] = useSearchParams();
   const devices = useAsync(() => api.devices.list());
   const sites = useAsync(() => api.sites.list());
+  const groupsRes = useAsync(() => api.groups.get().catch(() => null));
+  const groups = groupsRes.data?.custom ?? [];
+  const groupName = (id: string | null) => (id ? groups.find((g) => g.id === id)?.name ?? null : null);
   const [editing, setEditing] = useState<DeviceDto | 'new' | null>(null);
 
   const siteId = params.get('unidade') ?? '';
@@ -40,7 +43,7 @@ export function DevicesPage() {
     const t = text.trim().toLowerCase();
     return (devices.data ?? [])
       .filter((d) => !siteId || d.siteId === siteId)
-      .filter((d) => !category || d.category === category)
+      .filter((d) => !category || (category.startsWith('g:') ? d.groupId === category.slice(2) : d.category === category))
       .filter((d) => !status || (status === 'problem' ? d.status === 'Down' || d.status === 'Degraded' : d.status === status))
       .filter((d) => !t || [d.name, d.ip, d.sector ?? '', d.siteName].some((v) => v.toLowerCase().includes(t)))
       .sort((a, b) => a.siteName.localeCompare(b.siteName) || a.name.localeCompare(b.name));
@@ -73,7 +76,16 @@ export function DevicesPage() {
         </select>
         <select value={category} onChange={(e) => setFilter('categoria', e.target.value)} aria-label="Categoria">
           <option value="">Todas as categorias</option>
-          {CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+          {groups.length > 0 ? (
+            <>
+              <optgroup label="Tipos">
+                {CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
+              </optgroup>
+              <optgroup label="Grupos da empresa">
+                {groups.map((g) => <option key={g.id} value={`g:${g.id}`}>{g.name}</option>)}
+              </optgroup>
+            </>
+          ) : CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
         </select>
         <select value={status} onChange={(e) => setFilter('status', e.target.value)} aria-label="Status">
           <option value="">Todos os status</option>
@@ -106,17 +118,21 @@ export function DevicesPage() {
             </thead>
             <tbody>
               {filtered.map((d) => (
-                <tr key={d.id} className={d.enabled ? '' : 'row-disabled'}>
+                <tr key={d.id} className={d.enabled && d.monitored !== false ? '' : 'row-disabled'}>
                   <td><StatusBadge status={d.status} /></td>
                   <td>
                     <span className="strong">{d.name}</span>
                     {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
                     {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
                     {!d.enabled && <span className="tag">INATIVO</span>}
+                    {d.enabled && d.monitored === false && <span className="tag tag-muted" title="Tipo ou grupo desligado em Configurações → O que monitorar">não monitorado</span>}
                   </td>
                   <td className="mono" data-label="IP">{d.ip}</td>
                   <td data-label="Loja">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
-                  <td data-label="Categoria">{CATEGORY_LABELS[d.category]}</td>
+                  <td data-label="Categoria">
+                    {groupName(d.groupId) ?? CATEGORY_LABELS[d.category]}
+                    {groupName(d.groupId) && <span className="muted small"> · {CATEGORY_LABELS[d.category]}</span>}
+                  </td>
                   <td className={d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
                     {d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
                   </td>
@@ -154,6 +170,7 @@ export function DevicesPage() {
           device={editing === 'new' ? null : editing}
           sites={sites.data}
           allDevices={devices.data ?? []}
+          groups={groups}
           defaultSiteId={siteId || undefined}
           onClose={() => setEditing(null)}
           onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); }}

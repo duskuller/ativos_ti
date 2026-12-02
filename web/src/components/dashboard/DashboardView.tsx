@@ -1,5 +1,5 @@
 // Painel (usado em "/" dentro do admin e em "/tv" em tela cheia) com três visões: Destaques | Completa | Mapa.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardSnapshot, SiteView } from '../../api/types';
 import type { RealtimeState } from '../../realtime';
 import { useNow } from '../../lib/useNow';
@@ -39,17 +39,48 @@ function initialView(tv: boolean): DashView {
 
 /** Escala do painel (rem) só enquanto ele está na tela: as telas de admin usam px e não mudam. */
 function useRootScale(cls: string) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = document.documentElement;
     el.classList.add(cls);
     return () => el.classList.remove(cls);
   }, [cls]);
 }
 
+/**
+ * TV: se o conteúdo não couber na tela (muitas lojas com problema), reduz a escala (variável --fit no <html>)
+ * até caber — a TV nunca precisa rolar. Recalcula a cada snapshot, troca de visão e redimensionamento.
+ */
+function useFitToScreen(enabled: boolean, deps: unknown[]) {
+  const [resize, setResize] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const on = () => setResize((n) => n + 1);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, [enabled]);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (!enabled || window.innerWidth < 1000) { root.style.removeProperty('--fit'); return; }
+    const fits = (f: number) => {
+      root.style.setProperty('--fit', f.toFixed(3));
+      return root.scrollHeight - window.innerHeight <= 1;
+    };
+    if (fits(1)) return;
+    // Busca binária: a maior escala (entre 55% e 100%) em que tudo cabe.
+    let lo = 0.55, hi = 1;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid; else hi = mid;
+    }
+    fits(lo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, resize, ...deps]);
+  useEffect(() => () => { document.documentElement.style.removeProperty('--fit'); }, []);
+}
+
 export function DashboardView({ snapshot, connection, tv, canRename = false, onSiteClick, siteLink }: Props) {
   const now = useNow(1000);
   const [view, setView] = useState<DashView>(() => initialView(tv));
-  useRootScale(tv ? 'dash-scale-tv' : 'dash-scale-admin');
 
   function changeView(v: DashView) {
     setView(v);
@@ -102,6 +133,9 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
     calm = true;
     headline = total === 1 ? <>A <em>loja</em> está operando</> : <>Todas as <em>{total} lojas</em> operando</>;
   }
+
+  useRootScale(tv ? 'dash-scale-tv' : 'dash-scale-admin');
+  useFitToScreen(tv && view !== 'mapa', [snapshot, view, editingId]);
 
   const cls = `dash${tv ? ' tv' : ''} view-${view}${editingId ? ' is-editing' : ''}`;
 

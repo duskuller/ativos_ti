@@ -1,6 +1,7 @@
 // Snapshot de demonstração (usado só quando a URL tem ?mock=1).
 // Útil para demos e para conferir o layout sem servidor/agente (54 lojas do Nordeste).
-// Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok).
+// Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok)
+// | ?mock=1&cenario=muitos (13 lojas com problema, para conferir se cabe na TV).
 import type {
   CategoryView, DashboardSnapshot, DeviceCategory, DeviceStatus, EventView, GroupDef, ProblemView, SiteGroupView,
   SiteItemView, SiteView,
@@ -91,6 +92,22 @@ const PROBLEMS: Record<string, ItemSeed[]> = {
   'Loja Recife': [{ cat: 'Printer', name: 'Impressora Financeiro', ip: '10.2.1.50', status: 'Degraded', reason: 'Sem papel', min: 14 }],
 };
 
+const MORE: Record<string, ItemSeed[]> = {
+  'Loja Caruaru': [{ cat: 'Scale', name: 'Balança Açougue', ip: '10.28.1.70', status: 'Down', reason: 'Sem resposta ao ping', min: 12 }],
+  'Loja Sobral': [{ cat: 'Desktop', name: 'PC Caixa 2', sector: 'Caixa', ip: '10.17.1.31', status: 'Down', reason: 'Sem resposta ao ping', min: 9 }],
+  'Loja Mossoró': [{ cat: 'BarcodeReader', name: 'Leitor Caixa 3', ip: '10.20.1.83', status: 'Down', reason: 'Sem resposta', min: 33 }],
+  'Loja Olinda': [{ cat: 'Tv', name: 'TV Ofertas', ip: '10.26.1.48', status: 'Down', reason: 'Desligada ou cabo solto', min: 61 }],
+  'Loja Imperatriz': [{ cat: 'Link', name: 'Link Imperatriz', ip: '10.46.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 2, gw: true, crit: true }],
+  'Loja Picos': [
+    { cat: 'Printer', name: 'Impressora Caixa', ip: '10.44.1.50', status: 'Degraded', reason: 'Toner baixo (6%)', min: 120 },
+    { cat: 'IpPhone', name: 'Ramal 4410', ip: '10.44.1.100', status: 'Down', reason: 'Sem resposta (ping e porta 5060)', min: 18 },
+    { cat: 'AccessPoint', name: 'Wi-Fi Depósito', ip: '10.44.1.20', status: 'Down', reason: 'Sem resposta', min: 15 },
+    { cat: 'Desktop', name: 'PC Gerência', ip: '10.44.1.33', status: 'Down', reason: 'Sem resposta', min: 5 },
+  ],
+  'Loja Lagarto': [{ cat: 'Switch', name: 'Switch Loja', ip: '10.33.1.2', status: 'Degraded', reason: 'Porta 12 com erros', min: 26 }],
+  'Loja Crato': [{ cat: 'Printer', name: 'Impressora Depósito', ip: '10.18.1.51', status: 'Degraded', reason: 'Tampa aberta', min: 8 }],
+};
+
 const groupDefs = (): GroupDef[] =>
   (['Link', 'Firewall', 'Switch', 'AccessPoint', 'Printer', 'IpPhone', 'Desktop', 'Server', 'Tv', 'Scale', 'BarcodeReader'] as DeviceCategory[])
     .map((c) => ({ key: c, label: CATEGORY_LABELS[c], icon: CATEGORY_ICONS[c], custom: false }));
@@ -108,7 +125,7 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
     const id = `s-${idx}`;
     const isHq = idx === 0;
     const nodata = !allOk && name === 'Loja Petrolina';
-    const seeds = allOk ? [] : PROBLEMS[name] ?? [];
+    const seeds = allOk ? [] : PROBLEMS[name] ?? (scenario === 'muitos' ? MORE[name] : undefined) ?? [];
     const linkDown = seeds.some((s) => s.gw && s.status === 'Down');
     const items: SiteItemView[] = seeds.map((s, i) => ({
       deviceId: `${id}-d${i}`, name: s.name, sector: s.sector ?? null, ip: s.ip, groupKey: s.cat,

@@ -33,7 +33,7 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
           <div>
             <div className="allgood-icon"><Icon name="check" strokeWidth={2.4} /></div>
             <h2>Tudo operando normalmente</h2>
-            <p>{plural(snapshot.totals.up, 'equipamento respondendo', 'equipamentos respondendo')} · atualizado {fmtMinAgo(snapshot.generatedAt, now) === 'agora' ? 'agora' : fmtMinAgo(snapshot.generatedAt, now)}</p>
+            <p>{plural(snapshot.totals.up, 'equipamento respondendo', 'equipamentos respondendo')} · atualizado {fmtMinAgo(snapshot.generatedAt, now)}</p>
           </div>
         </section>
         {noData.length > 0 && <OkBand title="Sem dados" count={noData.length} sites={noData} />}
@@ -48,11 +48,13 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
         <>
           <h2 className="section-h">Precisam de atenção <span className="count">{attention.length}</span></h2>
           <section className="attention" aria-label="Lojas que precisam de atenção">
-            {attention.map((s) => <AttentionCard key={s.id} site={s} groups={groups} now={now} />)}
+            {attention.map((s) => <AttentionCard key={s.id} site={s} groups={groups} now={now} max={attention.length > 5 ? 2 : 3} />)}
           </section>
         </>
       )}
-      {rest.length > 0 && <OkBand title="Operando normalmente" count={okCount} sites={rest} />}
+      {rest.length > 0 && (okCount > 0
+        ? <OkBand title="Operando normalmente" count={okCount} sites={rest} />
+        : <OkBand title="Sem dados" count={rest.length} sites={rest} />)}
     </>
   );
 }
@@ -78,10 +80,10 @@ function Spotlight({ site, now }: { site: SiteView; now: number }) {
   );
 }
 
-function AttentionCard({ site, groups, now }: { site: SiteView; groups: Map<string, GroupDef>; now: number }) {
+function AttentionCard({ site, groups, now, max }: { site: SiteView; groups: Map<string, GroupDef>; now: number; max: number }) {
   const tone = siteTone(site) === 'down' ? 'down' : 'warn';
   const items = itemsOf(site);
-  const shown = items.slice(0, 3);
+  const shown = items.slice(0, max);
   return (
     <article className="store">
       <div className="store-head">
@@ -98,7 +100,7 @@ function AttentionCard({ site, groups, now }: { site: SiteView; groups: Map<stri
           {shown.map((i) => <ItemRow key={i.deviceId} item={i} group={groups.get(i.groupKey)} now={now} linkDown={site.status === 'LinkDown'} unreachable={site.unreachable} />)}
         </div>
       )}
-      {items.length > 3 && <div className="more">+{plural(items.length - 3, 'item', 'itens')}</div>}
+      {items.length > max && <div className="more">+{plural(items.length - max, 'item', 'itens')}</div>}
     </article>
   );
 }
@@ -114,7 +116,7 @@ function ItemRow({ item, group, now, linkDown, unreachable }: {
       <div className="minw0">
         <div className="item-name">{item.name}{item.sector ? ` · ${item.sector}` : ''}</div>
         <div className={`item-why ${tone}`}>{why}</div>
-        <div className="item-meta"><span className="item-ip">{item.ip}</span> · {fmtMinAgo(item.since, now)}</div>
+        <div className="item-meta"><span className="item-ip">{item.ip}</span> · <span className="t">{fmtMinAgo(item.since, now)}</span></div>
       </div>
     </div>
   );
