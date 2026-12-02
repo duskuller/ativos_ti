@@ -18,4 +18,8 @@
   <ItemGroup>
     <ProjectReference Include="..\NetMap.Shared\NetMap.Shared.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Configuração de desenvolvimento (senha de teste, modo demonstração) não vai para o pacote de instalação. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

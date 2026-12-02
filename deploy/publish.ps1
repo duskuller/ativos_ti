@@ -78,6 +78,8 @@ Invoke-Checked 'dotnet' @('publish', (Join-Path $repo 'src/NetMap.Agent'), '-c',
 
 Step 'Copiando scripts de instalacao para dentro dos pacotes'
 Copy-Item (Join-Path $repo 'deploy/iis/install-iis.ps1') $outServer -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $outServer 'banco') | Out-Null
+Copy-Item (Join-Path $repo 'deploy/postgres/*') (Join-Path $outServer 'banco') -Force
 Copy-Item (Join-Path $repo 'deploy/agent/install-agent.ps1') $outAgent -Force
 Copy-Item (Join-Path $repo 'deploy/agent/uninstall-agent.ps1') $outAgent -Force
 

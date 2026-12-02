@@ -48,6 +48,7 @@ dotnet publish "$REPO/src/NetMap.Agent" -c "$CONFIGURATION" -r "$AGENT_RUNTIME" 
 
 step "Copiando scripts de instalacao"
 cp "$REPO/deploy/iis/install-iis.ps1" "$OUT_SERVER/"
+mkdir -p "$OUT_SERVER/banco" && cp "$REPO"/deploy/postgres/* "$OUT_SERVER/banco/"
 cp "$REPO/deploy/agent/install-agent.ps1" "$REPO/deploy/agent/uninstall-agent.ps1" "$OUT_AGENT/"
 
 if [[ "$HAS_ZIP" == "1" ]]; then
