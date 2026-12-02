@@ -23,4 +23,4 @@ COPY --from=build /app ./
 ENV DOTNET_ENVIRONMENT=Production
 # Roda como root para poder usar ICMP (ping). No compose, use cap_add: [NET_RAW].
 # Configuracao por variaveis: Agent__ServerUrl, Agent__Key, Agent__MaxParallelChecks, Agent__IgnoreTlsErrors
-ENTRYPOINT ["dotnet", "NetMap.Agent.dll"]
+ENTRYPOINT ["dotnet", "AtivosTI.Agent.dll"]

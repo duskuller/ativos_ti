@@ -1,8 +1,12 @@
-# CLAUDE.md — guide for the AI maintainer of NetMap
+# CLAUDE.md — guide for the AI maintainer of Ativos TI
 
-NetMap is a real-time network monitoring product (map + category boards on an IT wall TV, e-mail/Teams
+Ativos TI is a real-time network monitoring product (map + category boards on an IT wall TV, e-mail/Teams
 alerts). The owner is a non-programmer IT person who asks for changes in Portuguese; **you** maintain the
 code. Phase 1 runs on a company Windows Server (IIS); later the same product goes to a VPS as multi-tenant SaaS.
+
+Naming: the product is called **Ativos TI** everywhere the user sees it (UI, e-mails, Teams, docs, Windows service
+`AtivosTIAgent`, IIS site/pool `AtivosTI`, `C:\AtivosTI`, zips `AtivosTI-*.zip`, assemblies `AtivosTI.Server.dll` /
+`AtivosTI.Agent.exe`). Code projects/namespaces keep the internal name `NetMap.*` — don't rename them.
 
 Always reply to the user in **Portuguese (pt-BR)**, in simple terms. Code identifiers/comments may be English
 or Portuguese (existing code uses Portuguese comments — follow the file you are editing).
@@ -21,7 +25,7 @@ or Portuguese (existing code uses Portuguese comments — follow the file you ar
 |---|---|
 | `src/NetMap.Shared/` | Agent↔server protocol DTOs (`Protocol.cs`), enums (`Enums.cs`), pure rules (`StatusRules.cs`: hysteresis, site status, printer error decoding), `JsonDefaults` (camelCase + string enums). |
 | `src/NetMap.Server/` | ASP.NET Core (.NET 10). `Program.cs` (DI, auth cookie, SignalR, `/healthz`, SPA fallback), `Data/` (EF Core `AppDb`, entities, `Migrations/`), `Endpoints/` (`AuthEndpoints`, `AgentEndpoints` = `/api/agent/*`, `ManagementEndpoints` = CRUD/dashboard/zabbix/geocode/settings), `Services/` (Dashboard, Ingestion, Realtime/StatusHub, Notifications e-mail+Teams, AgentWatchdog, Zabbix, Geocoder, Seeder + DemoSimulator, Tenancy). Serves the built SPA from `wwwroot/`. |
-| `src/NetMap.Agent/` | Worker Service, runs as Windows Service "NetMap Agent". Downloads config every 30 s (`GET /api/agent/config`), checks devices (ICMP/TCP, SNMP printers/links/switch ports), keeps hysteresis, posts changes + 30 s full snapshot (`POST /api/agent/report`, header `X-Agent-Key`). Options: `AgentOptions.cs` (section `Agent`). |
+| `src/NetMap.Agent/` | Worker Service, runs as Windows Service "Ativos TI - Agente". Downloads config every 30 s (`GET /api/agent/config`), checks devices (ICMP/TCP, SNMP printers/links/switch ports), keeps hysteresis, posts changes + 30 s full snapshot (`POST /api/agent/report`, header `X-Agent-Key`). Options: `AgentOptions.cs` (section `Agent`). |
 | `web/` | React 18 + TypeScript + Vite, react-leaflet (CARTO dark tiles), `@microsoft/signalr`. `npm run build` writes into `src/NetMap.Server/wwwroot` (see `vite.config.ts`). UI text in pt-BR. |
 | `tests/NetMap.Tests/` | xUnit tests (shared rules, agent logic with fakes, server logic). |
 | `deploy/` | `publish.ps1`/`publish.sh` (build zips into `out/`), `iis/install-iis.ps1`, `agent/install-agent.ps1` + `uninstall-agent.ps1`, `postgres/` (Windows DB setup), `docker/` (VPS: `server.Dockerfile`, `agent.Dockerfile`, `docker-compose.yml` with Postgres + Caddy HTTPS, `.env.example`). |
@@ -41,7 +45,7 @@ dotnet run --project src/NetMap.Server --urls http://localhost:5080   # Developm
 cd web && npm run dev                          # http://localhost:5173, proxies /api and /hubs to :5080
 ```
 
-- Dev login: `admin@netmap.local` / `admin123` (`appsettings.Development.json`). If `Admin:Password` is
+- Dev login: `admin@ativosti.local` / `admin123` (`appsettings.Development.json`). If `Admin:Password` is
   missing, the Seeder generates one and logs it.
 - `GET /healthz` → 200 `{status:"ok"}`; install scripts and docs rely on it.
 - Migrations are applied automatically at startup. To add one:
@@ -53,7 +57,8 @@ cd web && npm run dev                          # http://localhost:5173, proxies 
 ## Configuration contract (keep in sync with deploy scripts and docs)
 
 Server (`appsettings*.json` or env vars with `__`):
-`ConnectionStrings:Default`, `Admin:Email|Password|TenantName` (seed only when no users exist),
+`ConnectionStrings:Default`, `Admin:Email|Password|TenantName` (seed only when no users exist), `Admin:RequirePasswordChange`
+(default true: first admin must change the initial password at first login; false in Development),
 `App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|UseStartTls`, `Demo:Enabled`,
 `Monitoring:*` (intervals/thresholds sent to agents), `Notifications:GroupingSeconds`,
 `Security:AllowPrivateOutbound` (true on-prem; false for VPS/SaaS — blocks SSRF to private IPs), `Security:TeamsAllowedHosts`,
@@ -85,12 +90,12 @@ If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsetting
 
 ## Deploy flow
 
-1. Build machine: `deploy/publish.ps1` (or `publish.sh`) → `out/NetMap-Server.zip`, `out/NetMap-Agent.zip`
+1. Build machine: `deploy/publish.ps1` (or `publish.sh`) → `out/AtivosTI-Servidor.zip`, `out/AtivosTI-Agente.zip`
    (agent = win-x64 self-contained single file). Install scripts are copied into the zips.
 2. Windows Server: PostgreSQL (`deploy/postgres`), then `install-iis.ps1` (IIS features incl. WebSockets,
-   checks ASP.NET Core 10 Hosting Bundle, app pool "NetMap" No Managed Code/AlwaysRunning/idle 0, site, ACLs,
+   checks ASP.NET Core 10 Hosting Bundle, app pool "AtivosTI" No Managed Code/AlwaysRunning/idle 0, site, ACLs,
    `appsettings.Production.json`, firewall, `/healthz` test). Re-running = update (uses `app_offline.htm`, keeps config).
-3. Agent: `install-agent.ps1 -ServerUrl ... -Key ...` → service `NetMapAgent` (display "NetMap Agent"),
+3. Agent: `install-agent.ps1 -ServerUrl ... -Key ...` → service `AtivosTIAgent` (display "Ativos TI - Agente"),
    auto start, restart on failure. Re-run without params to update.
 4. VPS/SaaS: `deploy/docker` (`docker compose up -d --build`), Caddy gets HTTPS for `DOMAIN`.
    If you add a project/`Directory.Build.props`/`global.json` that the server or agent build needs, update the

@@ -30,7 +30,7 @@ public sealed class AgentWatchdog(IServiceScopeFactory scopes, StatusBroadcaster
                     notifications.Enqueue(new NotifyEvent(a.TenantId, NotifyKind.AgentOffline, "",
                         "MONITORAMENTO PARADO",
                         $"O agente \"{a.Name}\" não envia sinal desde {a.LastSeen!.Value.ToOffset(TimeSpan.FromHours(-3)):HH:mm}. " +
-                        "Verifique o serviço \"NetMap Agent\" e a rede do servidor.", now));
+                        "Verifique o serviço \"Ativos TI - Agente\" e a rede do servidor.", now));
                     broadcaster.RequestUpdate(a.TenantId);
                 }
                 if (stale.Count > 0) await db.SaveChangesAsync(ct);

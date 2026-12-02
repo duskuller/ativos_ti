@@ -172,11 +172,11 @@ public static class ManagementEndpoints
             var ch = await db.Channels.FirstOrDefaultAsync(c => c.Id == id, ct);
             if (ch is null) return Results.NotFound();
             var sender = senders.First(s => s.Type == ch.Type);
-            var evt = new NotifyEvent(ch.TenantId, NotifyKind.LinkUp, "Teste", "Teste de aviso do NetMap",
+            var evt = new NotifyEvent(ch.TenantId, NotifyKind.LinkUp, "Teste", "Teste de aviso do Ativos TI",
                 "Se você está lendo isto, os avisos deste canal estão funcionando.", DateTimeOffset.UtcNow);
             try
             {
-                await sender.SendAsync(ch, new OutgoingMessage("✅ Teste de aviso do NetMap", [evt]), ct);
+                await sender.SendAsync(ch, new OutgoingMessage("✅ Teste de aviso do Ativos TI", [evt]), ct);
                 return Results.Ok(new { ok = true, error = (string?)null });
             }
             catch (Exception ex)

@@ -22,7 +22,7 @@ export function AgentsPage() {
     <div className="page">
       <PageHeader
         title="Agentes"
-        subtitle="O agente roda como Serviço do Windows na matriz, verifica os equipamentos e envia ao NetMap."
+        subtitle="O agente roda como Serviço do Windows na matriz, verifica os equipamentos e envia ao Ativos TI."
         actions={<button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} /> Novo agente</button>}
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
@@ -111,7 +111,7 @@ function AgentKey({ agent, onClose }: { agent: AgentCreated; onClose: () => void
 
       <h3 className="section-title">Como instalar (5 minutos)</h3>
       <ol className="steps">
-        <li>No servidor Windows da <b>matriz</b> (ele precisa alcançar os equipamentos das filiais), extraia o arquivo <b>NetMap-Agent.zip</b> numa pasta.</li>
+        <li>No servidor Windows da <b>matriz</b> (ele precisa alcançar os equipamentos das filiais), extraia o arquivo <b>AtivosTI-Agente.zip</b> numa pasta.</li>
         <li>Abra o <b>PowerShell como Administrador</b> nessa pasta (botão direito no menu Iniciar → <i>Terminal (Admin)</i>, depois <span className="mono">cd</span> até a pasta).</li>
         <li>Cole e execute o comando abaixo:</li>
       </ol>
@@ -127,7 +127,7 @@ function AgentKey({ agent, onClose }: { agent: AgentCreated; onClose: () => void
             <CopyButton text={agent.key} label="Copiar chave" />
           </div>
         </Field>
-        <p className="muted small">Edite o <span className="mono">appsettings.json</span> ao lado do <span className="mono">NetMap.Agent.exe</span>:</p>
+        <p className="muted small">Edite o <span className="mono">appsettings.json</span> ao lado do <span className="mono">AtivosTI.Agent.exe</span>:</p>
         <pre className="code">{config}</pre>
         <CopyButton text={config} label="Copiar configuração" />
       </details>

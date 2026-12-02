@@ -1,25 +1,25 @@
 <#
 .SYNOPSIS
-    Instala (ou atualiza) o NetMap Agent como Servico do Windows.
+    Instala (ou atualiza) o Ativos TI - Agente como Servico do Windows.
 
 .DESCRIPTION
     Rode no Windows PowerShell COMO ADMINISTRADOR, de dentro da pasta onde o
-    NetMap-Agent.zip foi extraido. Pode ser executado de novo para atualizar:
+    AtivosTI-Agente.zip foi extraido. Pode ser executado de novo para atualizar:
     os arquivos sao substituidos e a configuracao existente (ServerUrl/Key) e
     mantida quando os parametros nao forem informados.
 
     O que ele faz:
-      1. Para o servico (se ja existir) e copia os arquivos para C:\NetMap\agent
+      1. Para o servico (se ja existir) e copia os arquivos para C:\AtivosTI\agent
       2. Grava o appsettings.json com ServerUrl e Key
-      3. Cria/atualiza o servico "NetMap Agent" (inicio automatico)
+      3. Cria/atualiza o servico "Ativos TI - Agente" (inicio automatico)
       4. Configura a recuperacao: reinicia sozinho se falhar
       5. Inicia o servico e mostra o status
 
-    A chave (Key) e criada no NetMap: menu Agentes > Novo agente.
+    A chave (Key) e criada no Ativos TI: menu Agentes > Novo agente.
     Ela aparece uma unica vez - copie na hora.
 
 .EXAMPLE
-    .\install-agent.ps1 -ServerUrl http://netmap.empresa.local -Key 'COLE-A-CHAVE-AQUI'
+    .\install-agent.ps1 -ServerUrl http://ativosti.empresa.local -Key 'COLE-A-CHAVE-AQUI'
 
 .EXAMPLE
     # Atualizar para uma nova versao mantendo a configuracao
@@ -28,18 +28,18 @@
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    # Endereco do NetMap (o mesmo que voce abre no navegador)
+    # Endereco do Ativos TI (o mesmo que voce abre no navegador)
     [string]$ServerUrl = '',
     # Chave do agente (menu Agentes > Novo agente)
     [string]$Key = '',
     # Pasta ou .zip com o agente publicado. Padrao: a pasta deste script.
     [string]$SourcePath = $PSScriptRoot,
-    [string]$InstallPath = 'C:\NetMap\agent',
+    [string]$InstallPath = 'C:\AtivosTI\agent',
     [int]$MaxParallelChecks = 0,
-    # Use so se o NetMap tiver certificado HTTPS autoassinado
+    # Use so se o Ativos TI tiver certificado HTTPS autoassinado
     [switch]$IgnoreTlsErrors,
-    [string]$ServiceName = 'NetMapAgent',
-    [string]$DisplayName = 'NetMap Agent'
+    [string]$ServiceName = 'AtivosTIAgent',
+    [string]$DisplayName = 'Ativos TI - Agente'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,7 +65,7 @@ function Set-Prop($obj, [string]$name, $value) {
     else { $obj | Add-Member -NotePropertyName $name -NotePropertyValue $value }
 }
 
-$exeName = 'NetMap.Agent.exe'
+$exeName = 'AtivosTI.Agent.exe'
 $exePath = Join-Path $InstallPath $exeName
 $configPath = Join-Path $InstallPath 'appsettings.json'
 
@@ -82,7 +82,7 @@ if ($SourcePath -and (Test-Path $SourcePath)) {
     }
 }
 if (-not $source -or -not (Test-Path (Join-Path $source $exeName))) {
-    throw "Nao encontrei $exeName em '$SourcePath'. Extraia o NetMap-Agent.zip e rode o script de dentro da pasta."
+    throw "Nao encontrei $exeName em '$SourcePath'. Extraia o AtivosTI-Agente.zip e rode o script de dentro da pasta."
 }
 $sameFolder = [IO.Path]::GetFullPath($source).TrimEnd('\') -ieq [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
 Ok "Pacote: $source"
@@ -92,7 +92,7 @@ $existing = Read-JsonFile $configPath
 $oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null }
 if (-not $ServerUrl -and $oldAgent) { $ServerUrl = [string]$oldAgent.ServerUrl }
 if (-not $Key -and $oldAgent) { $Key = [string]$oldAgent.Key }
-if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do NetMap (ex.: http://netmap.empresa.local)' }
+if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do Ativos TI (ex.: http://ativosti.empresa.local)' }
 if (-not $Key) { $Key = Read-Host 'Chave do agente (menu Agentes > Novo agente)' }
 if (-not $ServerUrl -or -not $Key) { throw 'ServerUrl e Key sao obrigatorios.' }
 $ServerUrl = $ServerUrl.TrimEnd('/')
@@ -151,7 +151,7 @@ if ($svcInfo -and $svcInfo.PathName -ne $binPath) {
 }
 if (-not $svcInfo) {
     New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName $DisplayName -StartupType Automatic `
-        -Description 'NetMap: verifica links e equipamentos (ping, TCP, SNMP) e envia o status ao servidor NetMap.' | Out-Null
+        -Description 'Ativos TI: verifica links e equipamentos (ping, TCP, SNMP) e envia o status ao servidor Ativos TI.' | Out-Null
     Ok 'Criado'
 } else {
     Set-Service -Name $ServiceName -StartupType Automatic -DisplayName $DisplayName

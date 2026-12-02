@@ -11,6 +11,8 @@ interface AuthState {
   refresh: () => Promise<void>;
 }
 
+export const PASSWORD_PATH = '/minha-senha';
+
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -61,5 +63,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
+  // Senha inicial da instalação: precisa trocar antes de usar o sistema.
+  if (me?.mustChangePassword && location.pathname !== PASSWORD_PATH) return <Navigate to={PASSWORD_PATH} replace />;
   return <>{children}</>;
 }

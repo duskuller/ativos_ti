@@ -15,6 +15,8 @@ export const api = {
       request<Me>('/api/auth/login', { method: 'POST', body: { email, password }, silent401: true }),
     logout: () => request<void>('/api/auth/logout', { method: 'POST', silent401: true }),
     me: () => request<Me>('/api/auth/me', { silent401: true }),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<void>('/api/auth/password', { method: 'POST', body: { currentPassword, newPassword } }),
   },
 
   dashboard: () => request<DashboardSnapshot>('/api/dashboard', { silent401: true }),

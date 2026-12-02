@@ -3,7 +3,7 @@
 Procure o sintoma abaixo. Em quase todos os casos a resposta está em um destes lugares:
 
 - **Visualizador de Eventos** (tecla Windows → `eventvwr`) → **Logs do Windows** → **Aplicativo**.
-  Procure erros com origem **IIS AspNetCore Module V2**, **.NET Runtime**, **NetMap** ou **NetMap Agent**.
+  Procure erros com origem **IIS AspNetCore Module V2**, **.NET Runtime**, **Ativos TI** ou **Ativos TI - Agente**.
 - O endereço de saúde do site: `http://SEU-ENDERECO/healthz` deve mostrar uma página com resposta 200 (OK).
 
 Ao pedir ajuda ao Claude, copie a mensagem de erro do Visualizador de Eventos.
@@ -12,7 +12,7 @@ Ao pedir ajuda ao Claude, copie a mensagem de erro do Visualizador de Eventos.
 
 ## Site: erro HTTP 500.19
 
-O IIS não reconhece o NetMap. Quase sempre é o **Hosting Bundle** faltando ou instalado **antes** do IIS.
+O IIS não reconhece o Ativos TI. Quase sempre é o **Hosting Bundle** faltando ou instalado **antes** do IIS.
 
 - [ ] Instale (ou execute de novo e escolha **Reparar**) o **ASP.NET Core 10 Hosting Bundle**:
   <https://dotnet.microsoft.com/download/dotnet/10.0> → *ASP.NET Core Runtime* → *Windows* → **Hosting Bundle**.
@@ -20,37 +20,37 @@ O IIS não reconhece o NetMap. Quase sempre é o **Hosting Bundle** faltando ou 
 
 ## Site: erro 502.5, 500.30, 500.31 ou "ANCM In-Process Start Failure"
 
-O NetMap tentou iniciar e falhou. Causas comuns, nesta ordem:
+O Ativos TI tentou iniciar e falhou. Causas comuns, nesta ordem:
 
 1. **Hosting Bundle** errado ou faltando (500.31 / 502.5): instale o da versão **10** (acima) e rode `iisreset`.
 2. **Banco de dados** (500.30): o PostgreSQL está parado ou a senha está errada.
    - `services.msc` → **postgresql-x64-...** → deve estar **Em Execução**.
-   - Confira `ConnectionStrings:Default` em `C:\NetMap\server\appsettings.Production.json`
+   - Confira `ConnectionStrings:Default` em `C:\AtivosTI\server\appsettings.Production.json`
      (usuário, senha, nome do banco). Teste a senha com o `psql` ([guia](../../deploy/postgres/README.md)).
 3. **Arquivo de configuração com erro de digitação** (vírgula ou aspas faltando). Cole o conteúdo em um
    validador de JSON, ou recrie com o `install-iis.ps1` (apague o arquivo antes).
 
 ### Ver a mensagem de erro detalhada
 
-1. Abra `C:\NetMap\server\web.config` no Bloco de Notas (como Administrador).
+1. Abra `C:\AtivosTI\server\web.config` no Bloco de Notas (como Administrador).
 2. Troque `stdoutLogEnabled="false"` por `stdoutLogEnabled="true"` e `stdoutLogFile` para `.\logs\stdout`.
-3. Recicle o pool (**Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → **Reciclar...**) e abra o site.
-4. Leia o arquivo mais novo em `C:\NetMap\server\logs`.
+3. Recicle o pool (**Gerenciador do IIS** → **Pools de Aplicativos** → **Ativos TI** → **Reciclar...**) e abra o site.
+4. Leia o arquivo mais novo em `C:\AtivosTI\server\logs`.
 5. **Volte para `false`** depois (o log cresce sem parar).
 
 ## Site: erro 503 "Service Unavailable"
 
 O pool de aplicativos parou (o IIS para o pool se o site falhar várias vezes seguidas).
 
-- [ ] **Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → **Iniciar**.
+- [ ] **Gerenciador do IIS** → **Pools de Aplicativos** → **Ativos TI** → **Iniciar**.
 - [ ] Se parar de novo, resolva a causa (seção 500.30 acima).
 
 ## Site: abre a página azul do IIS ou "404"
 
-O endereço não está chegando no site NetMap.
+O endereço não está chegando no site Ativos TI.
 
-- [ ] **Gerenciador do IIS** → **Sites** → **NetMap** → **Ligações...**: confira porta e **nome do host**.
-- [ ] O nome (ex.: `netmap.empresa.local`) aponta para o IP do servidor? Teste `ping netmap.empresa.local`.
+- [ ] **Gerenciador do IIS** → **Sites** → **Ativos TI** → **Ligações...**: confira porta e **nome do host**.
+- [ ] O nome (ex.: `ativosti.empresa.local`) aponta para o IP do servidor? Teste `ping ativosti.empresa.local`.
 - [ ] O **Default Web Site** está usando a mesma porta sem nome? Pare-o ou rode o script com `-StopDefaultWebSite`.
 
 ## Painel não atualiza sozinho (só atualiza com F5) ou fica "Reconectando"
@@ -68,18 +68,18 @@ O tempo real usa **WebSocket** (endereço `/hubs/status`).
 
 A faixa vermelha aparece quando o agente fica mais de 90 segundos sem mandar sinal.
 
-1. **O serviço está rodando?** `services.msc` → **NetMap Agent** → **Em Execução**? Se não, **Iniciar**.
+1. **O serviço está rodando?** `services.msc` → **Ativos TI - Agente** → **Em Execução**? Se não, **Iniciar**.
    Se parar logo em seguida, veja o Visualizador de Eventos (Aplicativo).
-2. **A chave está certa?** Se o agente foi apagado/recriado no NetMap, a chave antiga deixa de valer.
+2. **A chave está certa?** Se o agente foi apagado/recriado no Ativos TI, a chave antiga deixa de valer.
    Crie um novo (**Agentes** → **Novo agente**) e reinstale com `-Key`:
    `.\install-agent.ps1 -Key 'NOVA_CHAVE'`.
 3. **O agente alcança o site?** No servidor do agente, abra no navegador o `ServerUrl` + `/healthz`
-   (ex.: `http://netmap.empresa.local/healthz`). Se não abrir: DNS, firewall, proxy, ou endereço errado
-   em `C:\NetMap\agent\appsettings.json`.
+   (ex.: `http://ativosti.empresa.local/healthz`). Se não abrir: DNS, firewall, proxy, ou endereço errado
+   em `C:\AtivosTI\agent\appsettings.json`.
 4. **HTTPS autoassinado?** Use `IgnoreTlsErrors: true` no `appsettings.json` do agente.
 5. **Relógio**: confira se a data/hora do servidor do agente e do servidor do site estão certas.
 
-Depois de corrigir: `Restart-Service NetMapAgent`.
+Depois de corrigir: `Restart-Service AtivosTIAgent`.
 
 ## Equipamento aparece vermelho, mas está funcionando
 
@@ -109,7 +109,7 @@ Se ainda pisca:
 
 ## Muitos equipamentos de várias filiais ficam vermelhos ao mesmo tempo
 
-Se o servidor do agente e o servidor NetMap estão bem, quase sempre é uma **proteção anti-DoS/IPS** no
+Se o servidor do agente e o servidor Ativos TI estão bem, quase sempre é uma **proteção anti-DoS/IPS** no
 firewall da matriz ou das filiais bloqueando o IP do agente por "varredura de ping" (ex.: *DoS Policy* /
 *icmp_sweep* do FortiGate). Crie uma exceção para o **IP do servidor do agente**
 (veja [Rede e firewall](03-instalar-agente.md#rede-e-firewall-pré-requisitos--leia-antes-de-cadastrar)).
@@ -130,7 +130,7 @@ padrão. *"variação X ms"* no motivo indica oscilação forte (prejudica telef
 
 - [ ] **SNMP** está ligado no cadastro do equipamento e a **Community** é a mesma do equipamento
   (maiúsculas/minúsculas e símbolos contam).
-- [ ] Versão: o NetMap usa SNMP **v2c** (padrão). Equipamentos muito antigos: use **v1**. SNMP **v3** ainda não é suportado.
+- [ ] Versão: o Ativos TI usa SNMP **v2c** (padrão). Equipamentos muito antigos: use **v1**. SNMP **v3** ainda não é suportado.
 - [ ] A **ACL do SNMP** no equipamento permite o **IP do servidor do agente** — muitas vezes só o IP do
   **Zabbix** está liberado. Este é o motivo mais comum.
 - [ ] O firewall da filial/VPN permite **UDP 161** do agente até o equipamento.
@@ -184,5 +184,5 @@ marcar a localização.
 
 ## Importação do Zabbix falha
 
-- [ ] A URL é a da tela do Zabbix (ex.: `http://zabbix.empresa.local/zabbix`), acessível **pelo servidor do NetMap**.
+- [ ] A URL é a da tela do Zabbix (ex.: `http://zabbix.empresa.local/zabbix`), acessível **pelo servidor do Ativos TI**.
 - [ ] O token não expirou e o usuário dele tem permissão de **leitura** nos grupos de hosts.

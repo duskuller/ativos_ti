@@ -24,7 +24,7 @@ const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
   Link: 'É o link principal da unidade? Marque "Porta de entrada" e "Crítico" logo abaixo.',
   Firewall: 'Se for o roteador/firewall por onde a unidade sai, marque "Porta de entrada".',
   Printer: 'Ative SNMP em "Avançado" para ver papel, toner e tampa aberta.',
-  IpPhone: 'Ramais costumam não responder ping; o NetMap testa a porta 5060 quando o ping falha.',
+  IpPhone: 'Ramais costumam não responder ping; o Ativos TI testa a porta 5060 quando o ping falha.',
 };
 
 export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, onSaved }: Props) {
@@ -167,7 +167,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
         </Field>
       </div>
       <small className="help block-help">
-        <Icon name="info" size={13} /> Com o switch e a porta, quando o equipamento não responder o NetMap consulta a porta (SNMP no switch):
+        <Icon name="info" size={13} /> Com o switch e a porta, quando o equipamento não responder o Ativos TI consulta a porta (SNMP no switch):
         apagada ⇒ <b>desligado ou cabo desconectado</b>; acesa ⇒ <b>travado ou IP alterado</b>.
         {switches.length === 0 && ' Nenhum switch cadastrado nesta unidade.'}
       </small>

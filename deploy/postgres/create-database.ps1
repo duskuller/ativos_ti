@@ -1,19 +1,19 @@
 <#
 .SYNOPSIS
-    Cria o usuario "netmap" e o banco "netmap" no PostgreSQL instalado nesta maquina.
+    Cria o usuario "ativosti" e o banco "ativosti" no PostgreSQL instalado nesta maquina.
 
 .DESCRIPTION
     Rode depois de instalar o PostgreSQL (instalador da EDB). Pede a senha do
     superusuario "postgres" (definida durante a instalacao) e a senha nova do
-    usuario "netmap". Se o usuario/banco ja existirem, apenas avisa.
+    usuario "ativosti". Se o usuario/banco ja existirem, apenas avisa.
 
 .EXAMPLE
     .\create-database.ps1
 #>
 [CmdletBinding()]
 param(
-    [string]$DbName = 'netmap',
-    [string]$DbUser = 'netmap',
+    [string]$DbName = 'ativosti',
+    [string]$DbUser = 'ativosti',
     [string]$DbPassword = '',
     [string]$PgHost = 'localhost',
     [int]$PgPort = 5432

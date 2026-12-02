@@ -2,11 +2,19 @@
 
 ## Entrar
 
-1. Abra o NetMap no navegador (ex.: `http://netmap.empresa.local`).
+1. Abra o Ativos TI no navegador (ex.: `http://ativosti.empresa.local`).
 2. Entre com o **e-mail** e a **senha de administrador** usados na instalação.
+3. No primeiro acesso o sistema pede para **trocar a senha** (tela **Minha senha**). A nova senha precisa ter pelo
+   menos 10 caracteres, não pode conter o seu e-mail nem sequências fáceis (como `1234567890`).
+4. Depois de trocar, apague a senha inicial do arquivo `C:\AtivosTI\server\appsettings.Production.json`
+   (campo `Admin` → `Password`, deixe `""`). Ela só é usada para criar o primeiro administrador.
+
+Para trocar a senha depois, use **Minha senha**, no canto inferior esquerdo do menu. Ao trocar, os outros
+computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
-**Painel · Unidades · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**.
+**Painel · Unidades · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações** (e, embaixo,
+**Minha senha** e **Sair**).
 
 ## Ordem recomendada
 
@@ -22,18 +30,18 @@ Se tiver Zabbix, comece pela importação (abaixo) — ela cria unidades e equip
 
 ## Opção A — Importar do Zabbix (recomendado)
 
-O NetMap só **lê** o Zabbix; nada é alterado lá.
+O Ativos TI só **lê** o Zabbix; nada é alterado lá.
 
 ### No Zabbix 6.0: criar um token de leitura
 
 1. (Recomendado) Crie um usuário só para isso, com papel **somente leitura** e acesso de leitura
    aos grupos de hosts das filiais: **Usuários → Usuários → Criar usuário**.
 2. Vá em **Administração → Geral → Tokens de API** → **Criar token de API**.
-3. Escolha o usuário de leitura, dê um nome (ex.: `NetMap`), desmarque *Definir data de expiração*
+3. Escolha o usuário de leitura, dê um nome (ex.: `Ativos TI`), desmarque *Definir data de expiração*
    (ou defina uma longa) → **Adicionar**.
 4. **Copie o token** que aparece (só aparece uma vez).
 
-### No NetMap
+### No Ativos TI
 
 1. Menu **Importar do Zabbix**.
 2. **URL do Zabbix**: o endereço da tela do Zabbix, ex.: `http://zabbix.empresa.local/zabbix`.
@@ -47,7 +55,7 @@ O NetMap só **lê** o Zabbix; nada é alterado lá.
 Depois da importação, confira cada unidade (próximas seções): **localização no mapa** e
 **porta de entrada**.
 
-> O servidor do NetMap precisa alcançar o endereço do Zabbix.
+> O servidor do Ativos TI precisa alcançar o endereço do Zabbix.
 
 ---
 
@@ -81,13 +89,13 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma unidade, **Ger
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
 | Porta TCP | Ex.: `80`, `443`, `9100` (impressoras), `22`. |
 | SNMP + Community | Ligue para impressoras (papel, toner, tampa) e switches (diagnóstico de porta). Use a mesma community do Zabbix. A qualidade dos links (perda/latência) vem do ping e não precisa de SNMP. |
-| Ligação no switch | Switch e porta onde o equipamento está ligado. Quando ele parar de responder, o NetMap olha a porta: **apagada** ⇒ "desligado ou cabo desconectado"; **acesa** ⇒ "travado ou IP alterado"; **desativada** ⇒ "porta em shutdown". Escreva a porta como o switch mostra (`Gi1/0/12`, `GE0/0/1`, `ether5`, `1/1/12`) ou só o número (`12`). |
+| Ligação no switch | Switch e porta onde o equipamento está ligado. Quando ele parar de responder, o Ativos TI olha a porta: **apagada** ⇒ "desligado ou cabo desconectado"; **acesa** ⇒ "travado ou IP alterado"; **desativada** ⇒ "porta em shutdown". Escreva a porta como o switch mostra (`Gi1/0/12`, `GE0/0/1`, `ether5`, `1/1/12`) ou só o número (`12`). |
 
 Em até 30 segundos o equipamento novo começa a ser testado.
 
 ### Dica: toda unidade precisa de uma porta de entrada
 
-Sem ela, o NetMap não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
+Sem ela, o Ativos TI não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
 e pode mandar vários avisos em vez de um.
 
 ---

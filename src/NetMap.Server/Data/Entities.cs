@@ -27,6 +27,10 @@ public class User : ITenantOwned
     public string Name { get; set; } = "";
     public string PasswordHash { get; set; } = "";
     public UserRole Role { get; set; }
+    /// <summary>Muda a cada troca de senha: sessões abertas com o valor antigo são encerradas.</summary>
+    public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
+    /// <summary>Obriga a trocar a senha no próximo acesso (ex.: senha inicial definida na instalação).</summary>
+    public bool MustChangePassword { get; set; }
 }
 
 /// <summary>Unidade (matriz ou filial).</summary>

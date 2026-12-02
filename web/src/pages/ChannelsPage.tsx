@@ -119,7 +119,7 @@ function ChannelForm({ channel, onClose, onSaved }: { channel: ChannelDto | null
         <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={form.type === 'Email' ? 'Ex.: Equipe de TI' : 'Ex.: Canal NOC no Teams'} />
       </Field>
       {form.type === 'Email' ? (
-        <Field label="Destinatários" help="Separe vários e-mails por vírgula. O envio usa o servidor de e-mail (SMTP) configurado na instalação do NetMap.">
+        <Field label="Destinatários" help="Separe vários e-mails por vírgula. O envio usa o servidor de e-mail (SMTP) configurado na instalação do Ativos TI.">
           <input value={form.target} onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} placeholder="ti@empresa.com.br, noc@empresa.com.br" />
         </Field>
       ) : (

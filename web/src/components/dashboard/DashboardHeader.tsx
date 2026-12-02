@@ -19,7 +19,7 @@ export function DashboardHeader({ snapshot, connection, tv }: Props) {
       <div className="dash-brand">
         {tv && <Logo />}
         <div className="dash-brand-text">
-          {tv && <span className="dash-product">NetMap</span>}
+          {tv && <span className="dash-product">Ativos TI</span>}
           <span className="dash-tenant">{snapshot.tenantName}</span>
         </div>
       </div>

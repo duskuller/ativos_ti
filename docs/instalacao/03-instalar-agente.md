@@ -1,4 +1,4 @@
-# 3. Instalar o agente (NetMap Agent)
+# 3. Instalar o agente (Ativos TI - Agente)
 
 O agente é quem **testa** os links e equipamentos a cada 5 segundos e manda o resultado ao site.
 Sem ele, o painel não sabe de nada (e mostra **"Nenhum agente instalado"** ou **"Monitoramento parado"**).
@@ -17,9 +17,9 @@ ping 10.20.1.1
 
 (troque pelo IP do roteador de uma filial). Se responder, é um bom lugar para o agente.
 
-## Passo 1 — Criar a chave do agente no NetMap
+## Passo 1 — Criar a chave do agente no Ativos TI
 
-1. Abra o NetMap no navegador e entre como administrador.
+1. Abra o Ativos TI no navegador e entre como administrador.
 2. Vá em menu lateral **Agentes** → botão **Novo agente**.
 3. Dê um nome (ex.: `Agente Matriz`) e confirme.
 4. **Copie a chave que aparece.** Ela é mostrada **uma única vez**.
@@ -27,9 +27,9 @@ ping 10.20.1.1
 
 ## Passo 2 — Copiar o pacote
 
-1. Copie o `NetMap-Agent.zip` para o servidor (ex.: `C:\Temp`).
+1. Copie o `AtivosTI-Agente.zip` para o servidor (ex.: `C:\Temp`).
 2. Botão direito → **Propriedades** → **Desbloquear** (se aparecer) → **OK**.
-3. Botão direito → **Extrair Tudo...** → `C:\Temp\NetMap-Agent`.
+3. Botão direito → **Extrair Tudo...** → `C:\Temp\AtivosTI-Agente`.
 
 ## Passo 3 — Instalar o serviço
 
@@ -37,49 +37,49 @@ ping 10.20.1.1
 2. Rode (troque o endereço e a chave):
 
    ```powershell
-   cd C:\Temp\NetMap-Agent
+   cd C:\Temp\AtivosTI-Agente
    powershell -ExecutionPolicy Bypass -File .\install-agent.ps1 `
-       -ServerUrl 'http://netmap.empresa.local' `
+       -ServerUrl 'http://ativosti.empresa.local' `
        -Key 'COLE_A_CHAVE_AQUI'
    ```
 
 O script:
 
-- [ ] copia o agente para `C:\NetMap\agent`;
-- [ ] grava `C:\NetMap\agent\appsettings.json` com o endereço e a chave;
-- [ ] cria o serviço **NetMap Agent** com **início automático**;
+- [ ] copia o agente para `C:\AtivosTI\agent`;
+- [ ] grava `C:\AtivosTI\agent\appsettings.json` com o endereço e a chave;
+- [ ] cria o serviço **Ativos TI - Agente** com **início automático**;
 - [ ] configura para **reiniciar sozinho** se falhar;
 - [ ] inicia o serviço e testa o acesso ao site.
 
 ### Sobre o endereço (`-ServerUrl`)
 
-Use **o mesmo endereço que você abre no navegador** (ex.: `http://netmap.empresa.local`).
+Use **o mesmo endereço que você abre no navegador** (ex.: `http://ativosti.empresa.local`).
 Se o site foi instalado com nome (`-HostName`), `http://localhost` **não** funciona,
 mesmo com o agente no mesmo servidor.
 
-Se o NetMap usa HTTPS com certificado **autoassinado**, acrescente `-IgnoreTlsErrors`.
+Se o Ativos TI usa HTTPS com certificado **autoassinado**, acrescente `-IgnoreTlsErrors`.
 
 ## Passo 4 — Conferir
 
-1. No NetMap, no menu **Agentes**, o agente deve aparecer **online** em até 1 minuto.
-2. Para ver o serviço: tecla **Windows + R** → `services.msc` → procure **NetMap Agent** →
+1. No Ativos TI, no menu **Agentes**, o agente deve aparecer **online** em até 1 minuto.
+2. Para ver o serviço: tecla **Windows + R** → `services.msc` → procure **Ativos TI - Agente** →
    *Status*: **Em Execução**, *Tipo de Inicialização*: **Automático**.
 
 Pelo PowerShell:
 
 ```powershell
-Get-Service NetMapAgent
-Restart-Service NetMapAgent     # reiniciar
+Get-Service AtivosTIAgent
+Restart-Service AtivosTIAgent     # reiniciar
 ```
 
 ## Configurações do agente
 
-Arquivo `C:\NetMap\agent\appsettings.json`, seção `Agent`. Normalmente só os quatro primeiros aparecem
+Arquivo `C:\AtivosTI\agent\appsettings.json`, seção `Agent`. Normalmente só os quatro primeiros aparecem
 no arquivo; os outros já têm um padrão bom e só precisam ser escritos se você quiser mudar.
 
 | Item | Padrão | Para que serve |
 |---|---|---|
-| `ServerUrl` | — | Endereço do NetMap. |
+| `ServerUrl` | — | Endereço do Ativos TI. |
 | `Key` | — | Chave criada no menu Agentes → Novo agente. |
 | `MaxParallelChecks` | `128` | Quantos testes ao mesmo tempo. Regra prática: nº de equipamentos ÷ 10, no mínimo 64 (ex.: 2000 equipamentos → `200`). Se o log avisar *"testes não terminaram dentro do intervalo"*, aumente. Instalações antigas podem estar com `64`. |
 | `IgnoreTlsErrors` | `false` | `true` só para certificado autoassinado. |
@@ -91,7 +91,7 @@ no arquivo; os outros já têm um padrão bom e só precisam ser escritos se voc
 | `SnmpTimeoutMs` | `2000` | Quanto esperar cada resposta SNMP (ms). |
 | `SnmpRetries` | `1` | Quantas vezes repetir um pedido SNMP sem resposta. |
 
-Depois de editar, reinicie o serviço (`Restart-Service NetMapAgent`).
+Depois de editar, reinicie o serviço (`Restart-Service AtivosTIAgent`).
 
 > A lista de equipamentos **não** fica no agente: ele baixa do site a cada 30 segundos.
 > Cadastrou um equipamento novo? Em até 30 segundos ele já está sendo testado.
@@ -125,7 +125,7 @@ O agente testa tudo **a partir do servidor onde está instalado**. Para o equipa
 | Servidor do agente → todos os equipamentos | **ICMP** (ping: *echo request* e a resposta *echo reply*) | Teste principal (está no ar?). |
 | Servidor do agente → impressoras e switches com SNMP | **UDP 161** (ou a porta SNMP cadastrada) | Estado de impressoras e diagnóstico de porta do switch. |
 | Servidor do agente → equipamentos com porta cadastrada | **TCP** nas portas cadastradas (ex.: `9100` impressora, `5060` telefone IP, `22` switch, `443` firewall/AP, `554` câmera) | Alternativa quando o ping é bloqueado. |
-| Servidor do agente → servidor NetMap | **TCP 443** (HTTPS) ou 80 | Enviar os resultados. Se for o mesmo servidor, nada a fazer. |
+| Servidor do agente → servidor Ativos TI | **TCP 443** (HTTPS) ou 80 | Enviar os resultados. Se for o mesmo servidor, nada a fazer. |
 
 No **Firewall do Windows** do servidor do agente, saídas e respostas normalmente já são permitidas.
 
@@ -146,7 +146,7 @@ No **Firewall do Windows** do servidor do agente, saídas e respostas normalment
   servidor do agente**. Sintoma quando falta: **muitos equipamentos de várias filiais ficam vermelhos ao mesmo
   tempo** e voltam sozinhos minutos depois.
 - [ ] **SNMP**: use a mesma *community* do Zabbix (pode reaproveitar). Versão **v2c** é o padrão; equipamentos
-  muito antigos podem precisar **v1**. SNMP **v3 ainda não é suportado** pelo NetMap.
+  muito antigos podem precisar **v1**. SNMP **v3 ainda não é suportado** pelo Ativos TI.
 
 ### Ping a cada 5 segundos sobrecarrega alguma coisa?
 
@@ -181,19 +181,19 @@ No Linux, enviar ping exige permissão especial. O agente precisa rodar **como r
 
 ## Atualizar o agente
 
-Extraia o novo `NetMap-Agent.zip` e rode **sem parâmetros** (a configuração atual é mantida):
+Extraia o novo `AtivosTI-Agente.zip` e rode **sem parâmetros** (a configuração atual é mantida):
 
 ```powershell
-cd C:\Temp\NetMap-Agent-novo
+cd C:\Temp\AtivosTI-Agente-novo
 powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
 ```
 
 ## Desinstalar
 
-Rode de **fora** da pasta `C:\NetMap\agent` (por exemplo, da pasta onde extraiu o zip):
+Rode de **fora** da pasta `C:\AtivosTI\agent` (por exemplo, da pasta onde extraiu o zip):
 
 ```powershell
-cd C:\Temp\NetMap-Agent
+cd C:\Temp\AtivosTI-Agente
 powershell -ExecutionPolicy Bypass -File .\uninstall-agent.ps1 -RemoveFiles
 ```
 

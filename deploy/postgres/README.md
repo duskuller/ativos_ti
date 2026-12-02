@@ -1,6 +1,6 @@
-# PostgreSQL para o NetMap (Windows)
+# PostgreSQL para o Ativos TI (Windows)
 
-O NetMap guarda tudo (unidades, equipamentos, histórico) num banco **PostgreSQL 16 ou mais novo**.
+O Ativos TI guarda tudo (unidades, equipamentos, histórico) num banco **PostgreSQL 16 ou mais novo**.
 Normalmente ele fica no **mesmo servidor** do IIS.
 
 ## 1. Instalar o PostgreSQL
@@ -18,9 +18,9 @@ Normalmente ele fica no **mesmo servidor** do IIS.
 
 O serviço do Windows `postgresql-x64-<versão>` já fica com início automático.
 
-> Não é preciso abrir a porta 5432 no firewall: o NetMap acessa o banco pelo próprio servidor (`localhost`).
+> Não é preciso abrir a porta 5432 no firewall: o Ativos TI acessa o banco pelo próprio servidor (`localhost`).
 
-## 2. Criar o usuário e o banco do NetMap
+## 2. Criar o usuário e o banco do Ativos TI
 
 ### Opção A — script (recomendado)
 
@@ -30,7 +30,7 @@ Abra o **Windows PowerShell como Administrador**, entre na pasta `deploy\postgre
 powershell -ExecutionPolicy Bypass -File .\create-database.ps1
 ```
 
-Ele pede a senha do `postgres` e uma senha **nova** para o usuário `netmap`.
+Ele pede a senha do `postgres` e uma senha **nova** para o usuário `ativosti`.
 Evite aspas (`"` e `'`) na senha para não complicar.
 
 ### Opção B — manual com o psql
@@ -44,8 +44,8 @@ Evite aspas (`"` e `'`) na senha para não complicar.
 2. Digite a senha do `postgres` e execute (troque a senha):
 
    ```sql
-   CREATE USER netmap WITH PASSWORD 'TroqueEstaSenha!';
-   CREATE DATABASE netmap OWNER netmap;
+   CREATE USER ativosti WITH PASSWORD 'TroqueEstaSenha!';
+   CREATE DATABASE ativosti OWNER ativosti;
    \q
    ```
 
@@ -53,23 +53,23 @@ O mesmo conteúdo está em [`create-database.sql`](create-database.sql).
 
 ## 3. Pronto
 
-Não é preciso criar tabelas: o NetMap cria e atualiza as tabelas sozinho quando inicia.
+Não é preciso criar tabelas: o Ativos TI cria e atualiza as tabelas sozinho quando inicia.
 A *connection string* fica assim (o `install-iis.ps1` monta para você):
 
 ```
-Host=localhost;Port=5432;Database=netmap;Username=netmap;Password=SUA_SENHA
+Host=localhost;Port=5432;Database=ativosti;Username=ativosti;Password=SUA_SENHA
 ```
 
 ## Backup rápido
 
 ```bat
-"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U netmap -h localhost -Fc -f C:\Backup\netmap.dump netmap
+"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U ativosti -h localhost -Fc -f C:\Backup\ativosti.dump ativosti
 ```
 
 Restaurar (num banco vazio):
 
 ```bat
-"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -U netmap -h localhost -d netmap --clean --if-exists C:\Backup\netmap.dump
+"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -U ativosti -h localhost -d ativosti --clean --if-exists C:\Backup\ativosti.dump
 ```
 
 Dica: agende o backup no **Agendador de Tarefas** do Windows (diariamente).

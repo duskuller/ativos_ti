@@ -41,7 +41,7 @@ public sealed class ServerClient : IServerClient, IDisposable
 
         _http = new HttpClient(handler) { BaseAddress = baseUri, Timeout = TimeSpan.FromSeconds(15) };
         _http.DefaultRequestHeaders.Add("X-Agent-Key", o.Key);
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"NetMap.Agent/{AgentVersion.Current}");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"AtivosTI-Agente/{AgentVersion.Current}");
     }
 
     public async Task<AgentConfig> GetConfigAsync(CancellationToken ct)

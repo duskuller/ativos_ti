@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gera os pacotes de instalacao do NetMap (servidor + agente) numa maquina Linux.
+# Gera os pacotes de instalacao do Ativos TI (servidor + agente) numa maquina Linux.
 # Requisitos: .NET 10 SDK, Node.js 22, zip.
 #
 # Uso:
@@ -52,8 +52,8 @@ cp "$REPO/deploy/agent/install-agent.ps1" "$REPO/deploy/agent/uninstall-agent.ps
 
 if [[ "$HAS_ZIP" == "1" ]]; then
   step "Compactando"
-  (cd "$OUT_SERVER" && zip -qr "$OUT/NetMap-Server.zip" .)
-  (cd "$OUT_AGENT" && zip -qr "$OUT/NetMap-Agent.zip" .)
+  (cd "$OUT_SERVER" && zip -qr "$OUT/AtivosTI-Servidor.zip" .)
+  (cd "$OUT_AGENT" && zip -qr "$OUT/AtivosTI-Agente.zip" .)
 fi
 
-printf '\nPronto!\n  Servidor: %s\n  Agente:   %s\n' "$OUT/NetMap-Server.zip" "$OUT/NetMap-Agent.zip"
+printf '\nPronto!\n  Servidor: %s\n  Agente:   %s\n' "$OUT/AtivosTI-Servidor.zip" "$OUT/AtivosTI-Agente.zip"

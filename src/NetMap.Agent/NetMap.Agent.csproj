@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>AtivosTI.Agent</AssemblyName>
+    <RootNamespace>NetMap.Agent</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-NetMap.Agent-46755138-90fb-4f63-a87a-554812472678</UserSecretsId>

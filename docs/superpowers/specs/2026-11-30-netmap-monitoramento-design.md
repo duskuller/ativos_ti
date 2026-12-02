@@ -1,6 +1,6 @@
-# NetMap — Monitoramento de unidades e equipamentos em mapa (Fase 1)
+# Ativos TI — Monitoramento de unidades e equipamentos em mapa (Fase 1)
 
-> Nome "NetMap" é provisório.
+> Nome do produto: **Ativos TI** (antes chamado provisoriamente de "NetMap"; os projetos de código continuam `NetMap.*`).
 
 ## Intenção
 

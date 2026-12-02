@@ -7,12 +7,12 @@ O painel da TV mostra o mapa, os quadros por categoria e os eventos recentes, em
 
 - [ ] Um computador ligado à TV (mini PC, notebook, PC antigo) ou uma TV com navegador moderno.
 - [ ] Navegador **Microsoft Edge** ou **Google Chrome**.
-- [ ] Acesso ao NetMap (rede interna) **e à internet** (as imagens do mapa vêm da internet).
+- [ ] Acesso ao Ativos TI (rede interna) **e à internet** (as imagens do mapa vêm da internet).
 
 ## 1. Pegar o link da TV
 
-No NetMap: **Configurações** → **Link da TV** → **Copiar**.
-O link é parecido com `http://netmap.empresa.local/tv?k=XXXXXXXX`.
+No Ativos TI: **Configurações** → **Link da TV** → **Copiar**.
+O link é parecido com `http://ativosti.empresa.local/tv?k=XXXXXXXX`.
 
 > Quem tiver o link vê o painel (somente leitura). Se ele vazar, use **Gerar novo link** e atualize a TV.
 
@@ -31,16 +31,16 @@ O modo quiosque do Edge abre direto em tela cheia, sem barras, e volta mesmo se 
 2. Em "Digite o local do item", cole (troque o link):
 
    ```
-   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://netmap.empresa.local/tv?k=XXXXXXXX" --edge-kiosk-type=fullscreen --no-first-run
+   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://ativosti.empresa.local/tv?k=XXXXXXXX" --edge-kiosk-type=fullscreen --no-first-run
    ```
 
-3. **Avançar** → nome `Painel NetMap` → **Concluir**.
+3. **Avançar** → nome `Painel Ativos TI` → **Concluir**.
 4. Dê dois cliques para testar. Para sair do quiosque: **Alt + F4**.
 
 ### Abrir sozinho quando o Windows ligar
 
 1. Tecla **Windows + R** → digite `shell:startup` → **OK**.
-2. Copie o atalho `Painel NetMap` para essa pasta.
+2. Copie o atalho `Painel Ativos TI` para essa pasta.
 3. (Recomendado) Configure o login automático do usuário da TV, para o painel subir sozinho após quedas de energia.
 
 ## 4. Não deixar a tela apagar

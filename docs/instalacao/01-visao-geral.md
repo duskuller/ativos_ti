@@ -7,9 +7,9 @@ Leia antes de começar — leva 5 minutos e evita surpresas.
 
 | Peça | O que faz | Onde fica |
 |---|---|---|
-| **NetMap Server** (site) | Mostra o painel, o mapa e os cadastros; recebe os dados do agente; envia os avisos por e-mail e Teams. | IIS do servidor da matriz, pasta `C:\NetMap\server` |
+| **Ativos TI Server** (site) | Mostra o painel, o mapa e os cadastros; recebe os dados do agente; envia os avisos por e-mail e Teams. | IIS do servidor da matriz, pasta `C:\AtivosTI\server` |
 | **PostgreSQL** (banco de dados) | Guarda unidades, equipamentos, histórico de quedas. | Mesmo servidor (recomendado) |
-| **NetMap Agent** (serviço do Windows) | A cada 5 segundos testa todos os links e equipamentos (ping, porta TCP, SNMP) e manda o resultado ao site. | Um servidor da matriz que **alcança as filiais** (pode ser o mesmo do IIS), pasta `C:\NetMap\agent` |
+| **Ativos TI - Agente** (serviço do Windows) | A cada 5 segundos testa todos os links e equipamentos (ping, porta TCP, SNMP) e manda o resultado ao site. | Um servidor da matriz que **alcança as filiais** (pode ser o mesmo do IIS), pasta `C:\AtivosTI\agent` |
 | **TV / navegador** | Abre o painel. A TV usa um link especial que não pede senha. | Qualquer computador/TV da rede |
 
 Por que o agente é separado do site? Porque o IIS desliga e recicla sites de tempos em tempos.
@@ -21,13 +21,13 @@ o agente fica ligado sempre e, se travar, o Windows reinicia sozinho.
 ```
                        ┌──────────── Servidor da matriz (Windows Server) ────────────┐
                        │                                                             │
- TV da TI  ──HTTP(S)──►│  IIS ── site "NetMap" (C:\NetMap\server)                    │──► Internet: e-mail (SMTP 587),
+ TV da TI  ──HTTP(S)──►│  IIS ── site "AtivosTI" (C:\AtivosTI\server)                    │──► Internet: e-mail (SMTP 587),
  Navegadores ─────────►│           │  painel, mapa, cadastros, avisos                │    Teams (HTTPS 443),
                        │           │                                                 │    CEP/mapa (HTTPS 443)
                        │           ├──► PostgreSQL (localhost:5432)                  │
                        │           ▲                                                 │──► Zabbix API (só na importação)
                        │           │ HTTP(S) + chave do agente                       │
-                       │  Serviço "NetMap Agent" (C:\NetMap\agent)                   │
+                       │  Serviço "Ativos TI - Agente" (C:\AtivosTI\agent)                   │
                        └───────────┼─────────────────────────────────────────────────┘
                                    │ ping (ICMP), TCP, SNMP (UDP 161)
                                    ▼  via VPN / MPLS
@@ -64,16 +64,16 @@ o agente fica ligado sempre e, se travar, o Windows reinicia sozinho.
 
 | De → Para | Porta | Para quê |
 |---|---|---|
-| Navegadores/TV → servidor NetMap | TCP 80 (HTTP) e/ou 443 (HTTPS) | Abrir o painel (inclui WebSocket do tempo real) |
-| Agente → servidor NetMap | TCP 80/443 | Enviar os resultados (se estiverem na mesma máquina, nada a liberar) |
+| Navegadores/TV → servidor Ativos TI | TCP 80 (HTTP) e/ou 443 (HTTPS) | Abrir o painel (inclui WebSocket do tempo real) |
+| Agente → servidor Ativos TI | TCP 80/443 | Enviar os resultados (se estiverem na mesma máquina, nada a liberar) |
 | Agente → equipamentos das filiais | ICMP (ping) | Teste principal |
 | Agente → equipamentos | TCP (porta cadastrada, ex.: 80, 443, 9100) | Teste alternativo quando o ping é bloqueado |
 | Agente → impressoras e switches | UDP 161 (SNMP) | Estado das impressoras e diagnóstico pela porta do switch |
-| Servidor NetMap → internet | TCP 587 (SMTP) | Avisos por e-mail |
-| Servidor NetMap → internet | TCP 443 | Teams, ViaCEP e OpenStreetMap (geolocalização) |
-| Servidor NetMap → Zabbix | TCP 80/443 | Só durante a importação |
+| Servidor Ativos TI → internet | TCP 587 (SMTP) | Avisos por e-mail |
+| Servidor Ativos TI → internet | TCP 443 | Teams, ViaCEP e OpenStreetMap (geolocalização) |
+| Servidor Ativos TI → Zabbix | TCP 80/443 | Só durante a importação |
 | TV/navegador → internet | TCP 443 | Imagens do mapa (CARTO) |
-| Servidor NetMap → PostgreSQL | TCP 5432 | Local (`localhost`), nada a liberar |
+| Servidor Ativos TI → PostgreSQL | TCP 5432 | Local (`localhost`), nada a liberar |
 
 > **Firewall do Windows**: as **saídas** (ping, SNMP) normalmente já são permitidas. O script do IIS
 > cria a regra de **entrada** para a porta do site. Do lado dos equipamentos, confira se o

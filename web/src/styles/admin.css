@@ -284,3 +284,12 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent-2);
   .table.cards-sm td.row-actions { text-align: right; margin-top: -30px; float: right; width: auto; }
   .table.cards-sm td:empty { display: none; }
 }
+
+/* Minha senha */
+.password-form { display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
+.check-inline { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); margin: 4px 0 8px; }
+.password-rules { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 6px; }
+.password-rules li { display: flex; align-items: center; gap: 8px; }
+.password-rules .rule-ok { color: var(--ok); }
+.password-rules .rule-pending { color: var(--muted); }
+.form-actions { display: flex; gap: 8px; margin-top: 8px; }

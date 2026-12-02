@@ -1,12 +1,12 @@
-# NetMap
+# Ativos TI
 
 **Monitoramento de unidades e equipamentos em mapa, em tempo real, feito para a TV da TI.**
 
-O NetMap mostra num painel único, em tela cheia, se os **links das filiais** e os **equipamentos**
+O Ativos TI mostra num painel único, em tela cheia, se os **links das filiais** e os **equipamentos**
 (switches, impressoras, telefones IP, câmeras, servidores...) estão funcionando — e avisa por
 **e-mail** e **Microsoft Teams** quando algo importante cai e quando volta.
 
-![Painel do NetMap na TV](docs/img/painel-tv.png)
+![Painel do Ativos TI na TV](docs/img/painel-tv.png)
 
 > *(Imagem ilustrativa — coloque uma captura do painel em `docs/img/painel-tv.png`.)*
 
@@ -57,7 +57,7 @@ O NetMap mostra num painel único, em tela cheia, se os **links das filiais** e 
 | 7 | [Solução de problemas](docs/instalacao/07-solucao-de-problemas.md) |
 | 8 | [Migrar para VPS / SaaS](docs/instalacao/08-migrar-para-vps-saas.md) |
 
-Gerar os pacotes de instalação (`out/NetMap-Server.zip` e `out/NetMap-Agent.zip`):
+Gerar os pacotes de instalação (`out/AtivosTI-Servidor.zip` e `out/AtivosTI-Agente.zip`):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
@@ -72,8 +72,8 @@ Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+.
 
 ```bash
 # 1. Banco (uma vez)
-sudo -u postgres psql -c "CREATE USER netmap WITH PASSWORD 'netmap';"
-sudo -u postgres psql -c "CREATE DATABASE netmap OWNER netmap;"
+sudo -u postgres psql -c "CREATE USER ativosti WITH PASSWORD 'ativosti';"
+sudo -u postgres psql -c "CREATE DATABASE ativosti OWNER ativosti;"
 
 # 2. Servidor (cria as tabelas sozinho; em Development liga o modo demonstração)
 dotnet run --project src/NetMap.Server --urls http://localhost:5080
@@ -85,7 +85,7 @@ cd web && npm install && npm run dev
 dotnet test
 ```
 
-- Login de desenvolvimento: `admin@netmap.local` / `admin123` (veja `src/NetMap.Server/appsettings.Development.json`).
+- Login de desenvolvimento: `admin@ativosti.local` / `admin123` (veja `src/NetMap.Server/appsettings.Development.json`).
 - **Modo demonstração** (`Demo:Enabled = true`): cria filiais de exemplo no Nordeste e simula quedas e voltas —
   útil para apresentar o produto sem rede real. Nunca ligue em produção.
 - O Vite encaminha `/api` e `/hubs` para `http://localhost:5080`.

@@ -1,4 +1,4 @@
-# NetMap na VPS: PostgreSQL + NetMap.Server + Caddy (HTTPS automatico).
+# Ativos TI na VPS: PostgreSQL + NetMap.Server + Caddy (HTTPS automatico).
 #
 #   cd deploy/docker
 #   cp .env.example .env      # e edite
@@ -6,20 +6,20 @@
 #
 # Agente em container (opcional, so se esta maquina alcanca os equipamentos):
 #   docker compose --profile agent up -d --build
-name: netmap
+name: ativosti
 
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: netmap
-      POSTGRES_USER: netmap
+      POSTGRES_DB: ativosti
+      POSTGRES_USER: ativosti
       POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U netmap -d netmap"]
+      test: ["CMD-SHELL", "pg_isready -U ativosti -d ativosti"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -34,7 +34,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=netmap;Username=netmap;Password=${DB_PASSWORD}"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=ativosti;Username=ativosti;Password=${DB_PASSWORD}"
       Admin__Email: ${ADMIN_EMAIL:?defina ADMIN_EMAIL no .env}
       Admin__Password: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
       Admin__TenantName: ${TENANT_NAME:-Minha Empresa}

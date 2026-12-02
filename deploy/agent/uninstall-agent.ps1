@@ -1,17 +1,17 @@
 <#
 .SYNOPSIS
-    Remove o servico "NetMap Agent" (e, opcionalmente, os arquivos).
+    Remove o servico "Ativos TI - Agente" (e, opcionalmente, os arquivos).
 
 .EXAMPLE
-    .\uninstall-agent.ps1                 # remove o servico, mantem C:\NetMap\agent
+    .\uninstall-agent.ps1                 # remove o servico, mantem C:\AtivosTI\agent
 .EXAMPLE
     .\uninstall-agent.ps1 -RemoveFiles    # remove o servico e apaga a pasta
 #>
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [string]$ServiceName = 'NetMapAgent',
-    [string]$InstallPath = 'C:\NetMap\agent',
+    [string]$ServiceName = 'AtivosTIAgent',
+    [string]$InstallPath = 'C:\AtivosTI\agent',
     [switch]$RemoveFiles
 )
 
@@ -37,4 +37,4 @@ if ($RemoveFiles -and (Test-Path $InstallPath)) {
     Write-Host "Pasta $InstallPath apagada." -ForegroundColor Green
 }
 
-Write-Host 'Lembrete: apague tambem o agente no NetMap (menu Agentes) para invalidar a chave.'
+Write-Host 'Lembrete: apague tambem o agente no Ativos TI (menu Agentes) para invalidar a chave.'

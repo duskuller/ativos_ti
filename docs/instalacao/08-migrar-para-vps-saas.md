@@ -1,12 +1,12 @@
 # 8. Migrar para uma VPS (SaaS com domínio próprio)
 
-Objetivo: o NetMap na internet, em `https://netmap.seudominio.com.br`, com HTTPS automático,
+Objetivo: o Ativos TI na internet, em `https://ativosti.seudominio.com.br`, com HTTPS automático,
 para atender várias empresas. Os agentes continuam **dentro da rede de cada cliente** (Windows),
 falando com a VPS pela internet.
 
 ```
- Cliente A: Windows + NetMap Agent ──┐
- Cliente B: Windows + NetMap Agent ──┼── HTTPS ──► VPS: Caddy (HTTPS) → NetMap Server → PostgreSQL
+ Cliente A: Windows + Ativos TI - Agente ──┐
+ Cliente B: Windows + Ativos TI - Agente ──┼── HTTPS ──► VPS: Caddy (HTTPS) → Ativos TI Server → PostgreSQL
  TVs / navegadores ──────────────────┘
 ```
 
@@ -22,9 +22,9 @@ No painel de DNS do domínio, crie um registro:
 
 | Tipo | Nome | Valor |
 |---|---|---|
-| A | `netmap` | IP público da VPS |
+| A | `ativosti` | IP público da VPS |
 
-Espere propagar: `ping netmap.seudominio.com.br` deve mostrar o IP da VPS.
+Espere propagar: `ping ativosti.seudominio.com.br` deve mostrar o IP da VPS.
 
 ## Passo 2 — Instalar o Docker na VPS
 
@@ -39,8 +39,8 @@ docker compose version          # deve mostrar a versão
 ## Passo 3 — Levar o código e configurar
 
 ```bash
-git clone <URL-DO-REPOSITORIO> netmap
-cd netmap/deploy/docker
+git clone <URL-DO-REPOSITORIO> ativosti
+cd ativosti/deploy/docker
 cp .env.example .env
 nano .env
 ```
@@ -61,17 +61,17 @@ O que sobe:
 | Serviço | Função |
 |---|---|
 | `db` | PostgreSQL 17 (dados no volume `pgdata`) |
-| `server` | NetMap (cria as tabelas sozinho no primeiro início) |
+| `server` | Ativos TI (cria as tabelas sozinho no primeiro início) |
 | `caddy` | Recebe as portas 80/443 e obtém o **certificado HTTPS automaticamente** (Let's Encrypt) |
 
-Abra `https://netmap.seudominio.com.br` e entre com o admin do `.env`.
+Abra `https://ativosti.seudominio.com.br` e entre com o admin do `.env`.
 
 ## Passo 5 — Apontar os agentes para a VPS
 
-Em cada servidor de cliente (Windows), crie a chave no NetMap da VPS (**Agentes** → **Novo agente**) e rode:
+Em cada servidor de cliente (Windows), crie a chave no Ativos TI da VPS (**Agentes** → **Novo agente**) e rode:
 
 ```powershell
-.\install-agent.ps1 -ServerUrl 'https://netmap.seudominio.com.br' -Key 'CHAVE'
+.\install-agent.ps1 -ServerUrl 'https://ativosti.seudominio.com.br' -Key 'CHAVE'
 ```
 
 O agente só faz conexões de **saída** (HTTPS 443) — não é preciso abrir portas na rede do cliente.
@@ -81,16 +81,16 @@ O agente só faz conexões de **saída** (HTTPS 443) — não é preciso abrir p
 1. No servidor Windows, gere o backup:
 
    ```bat
-   "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U netmap -h localhost -Fc -f C:\Temp\netmap.dump netmap
+   "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U ativosti -h localhost -Fc -f C:\Temp\ativosti.dump ativosti
    ```
 
-2. Copie `netmap.dump` para a VPS (ex.: WinSCP) na pasta `netmap/deploy/docker`.
+2. Copie `ativosti.dump` para a VPS (ex.: WinSCP) na pasta `ativosti/deploy/docker`.
 3. Na VPS, suba **só o banco**, restaure e depois suba o resto:
 
    ```bash
    docker compose up -d db
-   docker compose cp netmap.dump db:/tmp/netmap.dump
-   docker compose exec db pg_restore -U netmap -d netmap --clean --if-exists --no-owner /tmp/netmap.dump
+   docker compose cp ativosti.dump db:/tmp/ativosti.dump
+   docker compose exec db pg_restore -U ativosti -d ativosti --clean --if-exists --no-owner /tmp/ativosti.dump
    docker compose up -d --build
    ```
 
@@ -105,8 +105,8 @@ Crie o script `~/backup-netmap.sh`:
 #!/usr/bin/env bash
 set -e
 mkdir -p ~/backups
-cd ~/netmap/deploy/docker
-docker compose exec -T db pg_dump -U netmap -Fc netmap > ~/backups/netmap-$(date +%F).dump
+cd ~/ativosti/deploy/docker
+docker compose exec -T db pg_dump -U ativosti -Fc ativosti > ~/backups/netmap-$(date +%F).dump
 find ~/backups -name 'netmap-*.dump' -mtime +14 -delete   # guarda 14 dias
 ```
 
@@ -123,7 +123,7 @@ Restaurar: igual ao item 3 de "Levar os dados".
 ## Atualizar a versão
 
 ```bash
-cd ~/netmap
+cd ~/ativosti
 git pull
 cd deploy/docker
 docker compose up -d --build
@@ -133,7 +133,7 @@ As mudanças no banco são aplicadas automaticamente ao iniciar. Faça um backup
 
 ## Multi-empresa (SaaS)
 
-- O NetMap já separa os dados por empresa (**tenant**) em todas as tabelas: cada usuário e cada agente
+- O Ativos TI já separa os dados por empresa (**tenant**) em todas as tabelas: cada usuário e cada agente
   pertence a uma empresa e só enxerga os dados dela.
 - Na fase 1, a primeira empresa é criada automaticamente (`TENANT_NAME`). **Ainda não existe** tela de
   cadastro de novas empresas nem cobrança — isso é a próxima fase. Para vender, peça ao Claude:

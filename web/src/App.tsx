@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { DevicesPage } from './pages/DevicesPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LoginPage } from './pages/LoginPage';
+import { PasswordPage } from './pages/PasswordPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SiteDetailPage } from './pages/SiteDetailPage';
 import { SitesPage } from './pages/SitesPage';
@@ -29,6 +30,7 @@ export function App() {
         <Route path="/cadastro/avisos" element={<ChannelsPage />} />
         <Route path="/cadastro/agentes" element={<AgentsPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

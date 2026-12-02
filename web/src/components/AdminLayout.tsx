@@ -30,7 +30,7 @@ export function AdminLayout() {
         <div className="sidebar-brand">
           <Logo size={30} />
           <div>
-            <div className="sidebar-product">NetMap</div>
+            <div className="sidebar-product">Ativos TI</div>
             {me && <div className="sidebar-tenant">{me.tenantName}</div>}
           </div>
         </div>
@@ -44,6 +44,10 @@ export function AdminLayout() {
         </nav>
         <div className="sidebar-foot">
           {me && <div className="sidebar-user" title={me.email}>{me.name}</div>}
+          <NavLink to="/minha-senha" className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+            <Icon name="lock" size={18} />
+            <span>Minha senha</span>
+          </NavLink>
           <button className="nav-item nav-logout" onClick={handleLogout}>
             <Icon name="logout" size={18} />
             <span>Sair</span>

@@ -25,7 +25,7 @@ public sealed class MonitorWorker(
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        log.LogInformation("NetMap Agent {Version} iniciado. Servidor: {Url}", AgentVersion.Current, _o.ServerUrl);
+        log.LogInformation("Ativos TI - Agente {Version} iniciado. Servidor: {Url}", AgentVersion.Current, _o.ServerUrl);
         await SelfTestPingAsync(ct);
         try
         {

@@ -135,10 +135,10 @@ public sealed class EmailSender(IConfiguration config) : INotificationSender
             throw new InvalidOperationException("SMTP não configurado (Smtp:Host no appsettings).");
 
         var mail = new MimeMessage();
-        mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "netmap@localhost"));
+        mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "ativosti@localhost"));
         foreach (var to in channel.Target.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             mail.To.Add(MailboxAddress.Parse(to));
-        mail.Subject = "[NetMap] " + message.Subject;
+        mail.Subject = "[Ativos TI] " + message.Subject;
 
         var html = string.Join("", message.Events.Select(e =>
             $"<tr><td style='padding:6px 10px;font-size:18px'>{(e.IsBad ? "🔴" : "✅")}</td>" +

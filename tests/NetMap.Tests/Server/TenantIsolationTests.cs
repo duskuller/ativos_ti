@@ -225,14 +225,20 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
         Assert.False(await SessionValidation.IsValidAsync(db, w.A, "tv", "Viewer", fp));
 
         var uid = w.UserA.ToString();
-        Assert.True(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null));
-        Assert.False(await SessionValidation.IsValidAsync(db, w.B, uid, "Admin", null)); // cookie com empresa trocada
         var user = await db.Users.SingleAsync(u => u.Id == w.UserA);
+        var stamp = SessionValidation.StampOf(user.SecurityStamp);
+        Assert.True(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null, default, stamp));
+        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null)); // cookie sem carimbo
+        Assert.False(await SessionValidation.IsValidAsync(db, w.B, uid, "Admin", null, default, stamp)); // empresa trocada
+        user.SecurityStamp = Guid.NewGuid().ToString("N"); // trocou a senha
+        await db.SaveChangesAsync();
+        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null, default, stamp));
+        stamp = SessionValidation.StampOf(user.SecurityStamp);
         user.Role = UserRole.Viewer; // rebaixado
         await db.SaveChangesAsync();
-        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null));
+        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Admin", null, default, stamp));
         db.Users.Remove(user);
         await db.SaveChangesAsync();
-        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Viewer", null));
+        Assert.False(await SessionValidation.IsValidAsync(db, w.A, uid, "Viewer", null, default, stamp));
     }
 }

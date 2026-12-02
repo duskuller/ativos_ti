@@ -18,9 +18,13 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 - `UserRole`: `Admin | Viewer`
 
 ## Autenticação
-- `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName}` | `401`
+- `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
 - `POST /api/auth/logout` → `204`
-- `GET /api/auth/me` → `200 {name, email, role, tenantName}` | `401`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
+- `POST /api/auth/password` `{currentPassword, newPassword}` → `204` | `400 {error}` (senha atual errada, nova senha fraca
+  ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
+  Troca o carimbo de segurança do usuário: as outras sessões dele são encerradas (em até 30 s).
+  Se `mustChangePassword` for true, o frontend leva o usuário para `/minha-senha` antes de qualquer outra tela.
 - `GET /api/tv/enter?k=TOKEN` → define cookie de visualização (papel Viewer) e redireciona para `/tv`.
   A rota `/tv` do frontend mostra o painel em tela cheia, sem menu. Se `/api/dashboard` der 401 e a URL tiver `?k=`,
   o frontend redireciona para `/api/tv/enter?k=...`.

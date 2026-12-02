@@ -235,12 +235,16 @@ public static class SessionValidation
 {
     public const string TvKeyClaim = "tvk";
     public const string TvUserId = "tv";
+    /// <summary>Claim com o início do carimbo de segurança do usuário (muda ao trocar a senha).</summary>
+    public const string StampClaim = "pws";
+    public static string StampOf(string securityStamp) => securityStamp.Length > 16 ? securityStamp[..16] : securityStamp;
     private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(30);
 
     /// <summary>Impressão digital do token da TV guardada no cookie (não revela o token).</summary>
     public static string TvFingerprint(string token) => Keys.Hash("tv:" + token)[..32];
 
-    private static string CacheKey(Guid tenantId, string id, string? role, string? tvk) => $"sess|{tenantId}|{id}|{role}|{tvk}";
+    private static string CacheKey(Guid tenantId, string id, string? role, string? tvk, string? stamp = null) =>
+        $"sess|{tenantId}|{id}|{role}|{tvk}|{stamp}";
 
     /// <summary>Chamado ao trocar o link da TV: esquece o resultado em cache da sessão antiga.</summary>
     public static void ForgetTv(IMemoryCache cache, Guid tenantId, string oldToken) =>
@@ -257,13 +261,14 @@ public static class SessionValidation
         }
         var role = p.FindFirstValue(ClaimTypes.Role);
         var tvk = p.FindFirstValue(TvKeyClaim);
+        var stamp = p.FindFirstValue(StampClaim);
         var services = ctx.HttpContext.RequestServices;
         var cache = services.GetRequiredService<IMemoryCache>();
-        var key = CacheKey(tenantId, id, role, tvk);
+        var key = CacheKey(tenantId, id, role, tvk, stamp);
         if (!cache.TryGetValue(key, out bool ok))
         {
             var db = services.GetRequiredService<AppDb>();
-            ok = await IsValidAsync(db, tenantId, id, role, tvk, ctx.HttpContext.RequestAborted);
+            ok = await IsValidAsync(db, tenantId, id, role, tvk, ctx.HttpContext.RequestAborted, stamp);
             cache.Set(key, ok, CacheFor);
         }
         if (!ok) await RejectAsync(ctx);
@@ -276,7 +281,7 @@ public static class SessionValidation
     }
 
     public static async Task<bool> IsValidAsync(AppDb db, Guid tenantId, string id, string? role, string? tvk,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? stamp = null)
     {
         if (id == TvUserId)
         {
@@ -288,7 +293,30 @@ public static class SessionValidation
         if (!Guid.TryParse(id, out var userId)) return false;
         // Antes da autenticação terminar não há empresa no contexto: busca sem filtro e confere a empresa do cookie.
         var user = await db.Users.IgnoreQueryFilters().Where(u => u.Id == userId)
-            .Select(u => new { u.TenantId, u.Role }).FirstOrDefaultAsync(ct);
-        return user is not null && user.TenantId == tenantId && user.Role.ToString() == role;
+            .Select(u => new { u.TenantId, u.Role, u.SecurityStamp }).FirstOrDefaultAsync(ct);
+        // Sessão aberta antes de uma troca de senha (carimbo diferente) é encerrada.
+        return user is not null && user.TenantId == tenantId && user.Role.ToString() == role &&
+               stamp is not null && StampOf(user.SecurityStamp) == stamp;
+    }
+}
+
+/// <summary>Regras de senha (mensagens em pt-BR para a tela).</summary>
+public static class PasswordRules
+{
+    public const int MinLength = 10;
+
+    /// <summary>Retorna null se a senha é aceitável, ou a mensagem explicando o problema.</summary>
+    public static string? Validate(string? password, string email)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinLength)
+            return $"A nova senha precisa ter pelo menos {MinLength} caracteres.";
+        if (password.Length > 512) return "A nova senha é longa demais.";
+        if (password.Distinct().Count() < 4) return "A nova senha é muito repetitiva. Misture letras, números ou símbolos.";
+        var lower = password.ToLowerInvariant();
+        var local = email.Split('@')[0].ToLowerInvariant();
+        if (local.Length >= 3 && lower.Contains(local)) return "A nova senha não pode conter o seu e-mail.";
+        string[] common = ["1234567890", "0123456789", "senha12345", "password12", "qwertyuiop", "ativosti", "netmap", "admin12345"];
+        if (common.Any(lower.Contains)) return "Essa senha é fácil de adivinhar. Escolha outra.";
+        return null;
     }
 }

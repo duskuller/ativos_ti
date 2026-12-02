@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Gera os pacotes de instalacao do NetMap (servidor + agente).
+    Gera os pacotes de instalacao do Ativos TI (servidor + agente).
 
 .DESCRIPTION
     Roda numa maquina de desenvolvimento/compilacao que tenha:
@@ -11,7 +11,7 @@
       1. web/: npm ci + npm run build  (gera src/NetMap.Server/wwwroot)
       2. dotnet publish do NetMap.Server -> out/server
       3. dotnet publish do NetMap.Agent (win-x64, self-contained, arquivo unico) -> out/agent
-      4. Compacta em out/NetMap-Server.zip e out/NetMap-Agent.zip
+      4. Compacta em out/AtivosTI-Servidor.zip e out/AtivosTI-Agente.zip
       5. Copia os scripts de instalacao junto (deploy/iis e deploy/agent)
 
 .EXAMPLE
@@ -82,8 +82,8 @@ Copy-Item (Join-Path $repo 'deploy/agent/install-agent.ps1') $outAgent -Force
 Copy-Item (Join-Path $repo 'deploy/agent/uninstall-agent.ps1') $outAgent -Force
 
 Step 'Compactando'
-$zipServer = Join-Path $out 'NetMap-Server.zip'
-$zipAgent = Join-Path $out 'NetMap-Agent.zip'
+$zipServer = Join-Path $out 'AtivosTI-Servidor.zip'
+$zipAgent = Join-Path $out 'AtivosTI-Agente.zip'
 Compress-Archive -Path (Join-Path $outServer '*') -DestinationPath $zipServer -Force
 Compress-Archive -Path (Join-Path $outAgent '*') -DestinationPath $zipAgent -Force
 

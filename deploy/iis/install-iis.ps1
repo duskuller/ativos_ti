@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Instala (ou atualiza) o NetMap no IIS de um Windows Server.
+    Instala (ou atualiza) o Ativos TI no IIS de um Windows Server.
 
 .DESCRIPTION
     Rode no Windows PowerShell COMO ADMINISTRADOR. O script pode ser executado
@@ -11,18 +11,18 @@
       1. Instala os recursos do IIS: Servidor Web, Protocolo WebSocket,
          Inicializacao de Aplicativos e Console de Gerenciamento.
       2. Verifica se o "ASP.NET Core 10 Hosting Bundle" esta instalado.
-      3. Copia os arquivos do pacote para C:\NetMap\server (usa app_offline.htm
+      3. Copia os arquivos do pacote para C:\AtivosTI\server (usa app_offline.htm
          para o IIS soltar os arquivos durante a atualizacao).
-      4. Cria/ajusta o pool de aplicativos "NetMap" (Sem Codigo Gerenciado,
+      4. Cria/ajusta o pool de aplicativos "AtivosTI" (Sem Codigo Gerenciado,
          AlwaysRunning, sem tempo limite de ociosidade).
-      5. Cria/ajusta o site "NetMap" com a porta/nome informados.
+      5. Cria/ajusta o site "AtivosTI" com a porta/nome informados.
       6. Da permissao de leitura para a identidade do pool.
       7. Cria o appsettings.Production.json (banco, admin, URL publica) se nao existir.
       8. Libera a porta no Firewall do Windows e testa /healthz.
 
 .EXAMPLE
-    # Primeira instalacao (rodar dentro da pasta onde o NetMap-Server.zip foi extraido)
-    .\install-iis.ps1 -HostName netmap.empresa.local -DbPassword 'SenhaDoBanco' `
+    # Primeira instalacao (rodar dentro da pasta onde o AtivosTI-Servidor.zip foi extraido)
+    .\install-iis.ps1 -HostName ativosti.empresa.local -DbPassword 'SenhaDoBanco' `
         -AdminEmail ti@empresa.com.br -AdminPassword 'SenhaForte!2026' -TenantName 'Minha Empresa'
 
 .EXAMPLE
@@ -31,16 +31,16 @@
 
 .EXAMPLE
     # Atualizar para uma nova versao (a configuracao existente e mantida)
-    .\install-iis.ps1 -PackagePath C:\Temp\NetMap-Server.zip
+    .\install-iis.ps1 -PackagePath C:\Temp\AtivosTI-Servidor.zip
 #>
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
     # Pasta ou .zip com os arquivos publicados do servidor. Padrao: a pasta deste script.
     [string]$PackagePath = $PSScriptRoot,
-    [string]$InstallPath = 'C:\NetMap\server',
-    [string]$SiteName = 'NetMap',
-    [string]$AppPoolName = 'NetMap',
+    [string]$InstallPath = 'C:\AtivosTI\server',
+    [string]$SiteName = 'AtivosTI',
+    [string]$AppPoolName = 'AtivosTI',
 
     # Ligacao (binding) HTTP do site
     [int]$Port = 80,
@@ -57,8 +57,8 @@ param(
     # Banco de dados PostgreSQL
     [string]$DbHost = 'localhost',
     [int]$DbPort = 5432,
-    [string]$DbName = 'netmap',
-    [string]$DbUser = 'netmap',
+    [string]$DbName = 'ativosti',
+    [string]$DbUser = 'ativosti',
     [string]$DbPassword = '',
 
     # Primeiro administrador (criado so se o banco ainda nao tiver usuarios)
@@ -188,12 +188,12 @@ if ($PackagePath -and (Test-Path $PackagePath)) {
 }
 
 $fullInstall = [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
-if (-not $source -or -not (Test-Path (Join-Path $source 'NetMap.Server.dll'))) {
-    if (Test-Path (Join-Path $InstallPath 'NetMap.Server.dll')) {
-        Warn 'Pacote nao encontrado (NetMap.Server.dll). Mantendo os arquivos ja instalados.'
+if (-not $source -or -not (Test-Path (Join-Path $source 'AtivosTI.Server.dll'))) {
+    if (Test-Path (Join-Path $InstallPath 'AtivosTI.Server.dll')) {
+        Warn 'Pacote nao encontrado (AtivosTI.Server.dll). Mantendo os arquivos ja instalados.'
         $source = $null
     } else {
-        throw "Nao encontrei NetMap.Server.dll em '$PackagePath'. Extraia o NetMap-Server.zip e rode o script de dentro da pasta, ou use -PackagePath."
+        throw "Nao encontrei AtivosTI.Server.dll em '$PackagePath'. Extraia o AtivosTI-Servidor.zip e rode o script de dentro da pasta, ou use -PackagePath."
     }
 } elseif ([IO.Path]::GetFullPath($source).TrimEnd('\') -ieq $fullInstall) {
     Ok 'Os arquivos ja estao na pasta de instalacao.'
@@ -203,7 +203,7 @@ if (-not $source -or -not (Test-Path (Join-Path $source 'NetMap.Server.dll'))) {
 if ($source) {
     # app_offline.htm faz o IIS parar o app e soltar os arquivos
     $offline = Join-Path $InstallPath 'app_offline.htm'
-    Write-Utf8NoBom $offline '<html><body style="font-family:sans-serif;background:#111;color:#eee"><h2>NetMap em atualizacao. Volta em instantes...</h2></body></html>'
+    Write-Utf8NoBom $offline '<html><body style="font-family:sans-serif;background:#111;color:#eee"><h2>Ativos TI em atualizacao. Volta em instantes...</h2></body></html>'
     Start-Sleep -Seconds 3
     Info 'Copiando arquivos (a configuracao appsettings.Production.json e a pasta logs sao mantidas)...'
     & robocopy $source $InstallPath /MIR /R:3 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.Production.json app_offline.htm /XD logs | Out-Null
@@ -253,8 +253,8 @@ if (Test-Path $configFile) {
     Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar senha do banco, SMTP etc.)'
 } else {
     if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
-    if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do NetMap' }
-    if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do NetMap' }
+    if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do Ativos TI' }
+    if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do Ativos TI' }
 
     $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
     $config = [ordered]@{
@@ -335,7 +335,7 @@ Step 'Firewall do Windows'
 $ports = @($Port)
 if ($CertificateThumbprint) { $ports += $HttpsPort }
 foreach ($fp in $ports) {
-    $ruleName = "NetMap (TCP $fp)"
+    $ruleName = "AtivosTI (TCP $fp)"
     if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort $fp -Action Allow -Profile Any | Out-Null
         Ok "Regra de entrada criada para TCP $fp"
@@ -365,7 +365,7 @@ for ($i = 1; $i -le 12; $i++) {
 Write-Host ''
 if ($healthy) {
     Write-Host '==================================================' -ForegroundColor Green
-    Write-Host ' NetMap instalado e respondendo!' -ForegroundColor Green
+    Write-Host ' Ativos TI instalado e respondendo!' -ForegroundColor Green
     Write-Host "  Endereco: $PublicUrl" -ForegroundColor Green
     Write-Host '  Login: o e-mail/senha de administrador informados na instalacao' -ForegroundColor Green
     Write-Host '  Proximo passo: instalar o agente (docs/instalacao/03-instalar-agente.md)' -ForegroundColor Green

@@ -16,12 +16,12 @@ public static class Seeder
 
         if (!await db.Users.AnyAsync())
         {
-            var email = config["Admin:Email"] ?? "admin@netmap.local";
+            var email = config["Admin:Email"] ?? "admin@ativosti.local";
             var password = config["Admin:Password"];
             if (string.IsNullOrWhiteSpace(password))
             {
                 // 96 bits aleatórios (antes: 8 caracteres hex = 32 bits).
-                password = "netmap-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
+                password = "ativosti-" + Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))
                     .Replace('+', 'x').Replace('/', 'y');
                 log.LogWarning("Admin:Password não configurado. Senha inicial gerada para {Email}: {Senha} — troque após o primeiro acesso.",
                     email, password);
@@ -30,7 +30,12 @@ public static class Seeder
             {
                 Name = config["Admin:TenantName"] ?? "Minha Empresa",
             }).Entity;
-            var user = new User { TenantId = tenant.Id, Email = email.Trim().ToLowerInvariant(), Name = "Administrador", Role = UserRole.Admin };
+            var user = new User
+            {
+                TenantId = tenant.Id, Email = email.Trim().ToLowerInvariant(), Name = "Administrador", Role = UserRole.Admin,
+                // A senha inicial fica no arquivo de configuração: obriga a trocar no primeiro acesso.
+                MustChangePassword = config.GetValue("Admin:RequirePasswordChange", true),
+            };
             user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
             db.Users.Add(user);
             await db.SaveChangesAsync();

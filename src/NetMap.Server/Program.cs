@@ -29,12 +29,12 @@ services.AddHttpContextAccessor();
 services.AddScoped<TenantContext>();
 services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 services.AddDbContext<AppDb>(o => o.UseNpgsql(config.GetConnectionString("Default")));
-services.AddDataProtection().SetApplicationName("NetMap").PersistKeysToDbContext<AppDb>();
+services.AddDataProtection().SetApplicationName("AtivosTI").PersistKeysToDbContext<AppDb>();
 
 services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
-        o.Cookie.Name = "netmap";
+        o.Cookie.Name = "ativosti";
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
@@ -75,7 +75,7 @@ services.AddHttpClient("zabbix", c => { c.Timeout = TimeSpan.FromSeconds(30); c.
 services.AddHttpClient("geo", c =>
 {
     c.Timeout = TimeSpan.FromSeconds(10);
-    c.DefaultRequestHeaders.UserAgent.ParseAdd("NetMap/1.0 (monitoramento de rede)");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("AtivosTI/1.0 (monitoramento de rede)");
 });
 
 services.AddScoped<DashboardBuilder>();
@@ -166,7 +166,7 @@ app.MapFallback(async ctx =>
     if (!File.Exists(index))
     {
         ctx.Response.ContentType = "text/plain; charset=utf-8";
-        await ctx.Response.WriteAsync("NetMap: frontend não compilado. Rode 'npm run build' na pasta web/.");
+        await ctx.Response.WriteAsync("Ativos TI: frontend não compilado. Rode 'npm run build' na pasta web/.");
         return;
     }
     ctx.Response.ContentType = "text/html; charset=utf-8";

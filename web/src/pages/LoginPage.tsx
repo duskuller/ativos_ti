@@ -39,7 +39,7 @@ export function LoginPage() {
         <div className="login-brand">
           <Logo size={44} />
           <div>
-            <h1>NetMap</h1>
+            <h1>Ativos TI</h1>
             <p>Monitoramento de unidades e equipamentos</p>
           </div>
         </div>

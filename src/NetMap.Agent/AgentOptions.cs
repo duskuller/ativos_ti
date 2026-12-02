@@ -5,7 +5,7 @@ public sealed class AgentOptions
 {
     public const string Section = "Agent";
 
-    /// <summary>Endereço do servidor NetMap, ex.: https://netmap.empresa.local</summary>
+    /// <summary>Endereço do servidor Ativos TI, ex.: https://ativosti.empresa.local</summary>
     public string ServerUrl { get; set; } = "";
 
     /// <summary>Chave do agente (enviada no cabeçalho X-Agent-Key).</summary>

@@ -1,6 +1,6 @@
 # 5. Avisos por e-mail e Microsoft Teams
 
-## Quando o NetMap avisa
+## Quando o Ativos TI avisa
 
 - Link de uma unidade **caiu** (LINK FORA) e quando **voltou** (com a duração).
 - Equipamento marcado como **Crítico** caiu / voltou.
@@ -24,15 +24,15 @@ Depois de salvar, use **Enviar teste**.
    (ou **Workflows**). Em algumas versões: **+** → **Adicionar fluxo de trabalho**.
 3. Escolha o modelo **"Postar em um canal quando uma solicitação de webhook for recebida"**
    (*Post to a channel when a webhook request is received*).
-4. Dê um nome (ex.: `NetMap`) → **Avançar**.
+4. Dê um nome (ex.: `Ativos TI`) → **Avançar**.
 5. Confirme a **Equipe** e o **Canal** → **Adicionar fluxo de trabalho**.
 6. **Copie a URL** exibida no final (começa com `https://`).
-7. No NetMap: **Avisos** → **Novo canal** → tipo **Microsoft Teams** → cole a URL → **Salvar** → **Enviar teste**.
+7. No Ativos TI: **Avisos** → **Novo canal** → tipo **Microsoft Teams** → cole a URL → **Salvar** → **Enviar teste**.
 
 A mensagem aparece no canal como um cartão. O fluxo fica no nome de quem o criou: se essa pessoa
 sair da empresa, recrie o fluxo com outra conta.
 
-> O servidor do NetMap precisa de saída para a internet (HTTPS 443) para falar com o Teams.
+> O servidor do Ativos TI precisa de saída para a internet (HTTPS 443) para falar com o Teams.
 
 ---
 
@@ -40,20 +40,20 @@ sair da empresa, recrie o fluxo com outra conta.
 
 ### 1. Configurar o servidor de e-mail
 
-Edite `C:\NetMap\server\appsettings.Production.json` (Bloco de Notas **como Administrador**), seção `Smtp`:
+Edite `C:\AtivosTI\server\appsettings.Production.json` (Bloco de Notas **como Administrador**), seção `Smtp`:
 
 ```json
 "Smtp": {
   "Host": "smtp.office365.com",
   "Port": 587,
-  "User": "netmap@empresa.com.br",
+  "User": "ativosti@empresa.com.br",
   "Password": "SENHA_DA_CAIXA",
-  "From": "netmap@empresa.com.br",
+  "From": "ativosti@empresa.com.br",
   "UseStartTls": true
 }
 ```
 
-Depois: **Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → **Reciclar...**.
+Depois: **Gerenciador do IIS** → **Pools de Aplicativos** → **Ativos TI** → **Reciclar...**.
 
 ### 2. Criar o canal
 
@@ -72,7 +72,7 @@ Depois: **Gerenciador do IIS** → **Pools de Aplicativos** → **NetMap** → *
 
 ### Alternativas
 
-- **Relay SMTP** da empresa (um servidor interno que aceita envio sem senha a partir do IP do NetMap):
+- **Relay SMTP** da empresa (um servidor interno que aceita envio sem senha a partir do IP do Ativos TI):
   preencha só `Host` e `Port` (ex.: 25), deixe `User`/`Password` vazios e `UseStartTls` conforme o relay.
 - Outro provedor de e-mail transacional (SendGrid, Amazon SES, Mailgun, Brevo...): use o host, a porta 587 e o usuário/senha que o provedor fornecer.
 

@@ -10,7 +10,7 @@ export type ChannelType = 'Email' | 'Teams';
 export type UserRole = 'Admin' | 'Viewer';
 
 // ---- Autenticação ----
-export interface Me { name: string; email: string; role: UserRole; tenantName: string }
+export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean }
 
 // ---- Painel ----
 export interface DashboardSnapshot {

@@ -33,4 +33,4 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
 COPY --from=build /app ./
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "NetMap.Server.dll"]
+ENTRYPOINT ["dotnet", "AtivosTI.Server.dll"]
