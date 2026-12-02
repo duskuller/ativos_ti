@@ -1,4 +1,4 @@
-// Painel dentro do admin ("/"): clicar numa unidade abre o detalhe.
+// Painel dentro do admin ("/"): clicar numa loja abre o detalhe; o admin pode renomear lojas.
 import { useNavigate } from 'react-router-dom';
 import { DashboardView } from '../components/dashboard/DashboardView';
 import { useDashboard } from '../lib/useDashboard';
@@ -20,6 +20,8 @@ export function DashboardPage() {
         snapshot={snapshot}
         connection={connection}
         tv={false}
+        canRename={me?.role === 'Admin'}
+        siteLink={(id) => `/unidades/${id}`}
         onSiteClick={(s) => navigate(`/unidades/${s.id}`)}
       />
     </div>

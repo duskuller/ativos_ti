@@ -1,141 +1,187 @@
 // Snapshot de demonstração (usado só quando a URL tem ?mock=1).
-// Útil para demos e para conferir o layout sem servidor/agente.
-// Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente).
-import type { CategoryView, DashboardSnapshot, DeviceCategory, EventView, ProblemView, SiteView } from '../api/types';
-import { CATEGORY_LABELS } from '../lib/labels';
+// Útil para demos e para conferir o layout sem servidor/agente (54 lojas do Nordeste).
+// Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok).
+import type {
+  CategoryView, DashboardSnapshot, DeviceCategory, DeviceStatus, EventView, GroupDef, ProblemView, SiteGroupView,
+  SiteItemView, SiteView,
+} from '../api/types';
+import { CATEGORY_ICONS, CATEGORY_LABELS } from '../lib/labels';
 
 const minAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
-type SiteSeed = [id: string, name: string, city: string, state: string, lat: number, lon: number];
-const SITES: SiteSeed[] = [
-  ['s-for', 'Matriz Fortaleza', 'Fortaleza', 'CE', -3.7319, -38.5267],
-  ['s-rec', 'Recife', 'Recife', 'PE', -8.0476, -34.877],
-  ['s-nat', 'Natal', 'Natal', 'RN', -5.7945, -35.211],
-  ['s-jpa', 'João Pessoa', 'João Pessoa', 'PB', -7.1195, -34.845],
-  ['s-ssa', 'Salvador', 'Salvador', 'BA', -12.9714, -38.5014],
-  ['s-mcz', 'Maceió', 'Maceió', 'AL', -9.6658, -35.7353],
-  ['s-aju', 'Aracaju', 'Aracaju', 'SE', -10.9472, -37.0731],
-  ['s-the', 'Teresina', 'Teresina', 'PI', -5.092, -42.8038],
-  ['s-slz', 'São Luís', 'São Luís', 'MA', -2.5307, -44.3068],
-  ['s-cpv', 'Campina Grande', 'Campina Grande', 'PB', -7.2307, -35.8817],
+/** [nome, cidade, UF, lat, lon] */
+type Seed = [string, string, string, number, number];
+const STORES: Seed[] = [
+  ['Matriz Fortaleza', 'Fortaleza', 'CE', -3.7319, -38.5267],
+  ['Loja Teresina', 'Teresina', 'PI', -5.092, -42.8038],
+  ['Loja Salvador', 'Salvador', 'BA', -12.9714, -38.5014],
+  ['Loja Maceió', 'Maceió', 'AL', -9.6658, -35.7353],
+  ['Loja Natal', 'Natal', 'RN', -5.7945, -35.211],
+  ['Loja Recife', 'Recife', 'PE', -8.0476, -34.877],
+  ['Loja João Pessoa', 'João Pessoa', 'PB', -7.1195, -34.845],
+  ['Loja Aracaju', 'Aracaju', 'SE', -10.9472, -37.0731],
+  ['Loja São Luís', 'São Luís', 'MA', -2.5307, -44.3068],
+  ['Loja Campina Grande', 'Campina Grande', 'PB', -7.2307, -35.8817],
+  ['Loja Juazeiro do Norte', 'Juazeiro do Norte', 'CE', -7.2131, -39.3151],
+  ['Loja Petrolina', 'Petrolina', 'PE', -9.3887, -40.5027],
+  ['Loja Fortaleza Aldeota', 'Fortaleza', 'CE', -3.7365, -38.5003],
+  ['Loja Fortaleza Messejana', 'Fortaleza', 'CE', -3.8297, -38.4917],
+  ['Loja Caucaia', 'Caucaia', 'CE', -3.7361, -38.6531],
+  ['Loja Maracanaú', 'Maracanaú', 'CE', -3.8767, -38.6256],
+  ['Loja Sobral', 'Sobral', 'CE', -3.6889, -40.3497],
+  ['Loja Crato', 'Crato', 'CE', -7.2342, -39.4094],
+  ['Loja Iguatu', 'Iguatu', 'CE', -6.3597, -39.2986],
+  ['Loja Mossoró', 'Mossoró', 'RN', -5.1878, -37.3442],
+  ['Loja Parnamirim', 'Parnamirim', 'RN', -5.9156, -35.2628],
+  ['Loja Caicó', 'Caicó', 'RN', -6.4594, -37.0975],
+  ['Loja Patos', 'Patos', 'PB', -7.0244, -37.28],
+  ['Loja Sousa', 'Sousa', 'PB', -6.7592, -38.2311],
+  ['Loja Bayeux', 'Bayeux', 'PB', -7.125, -34.9325],
+  ['Loja Olinda', 'Olinda', 'PE', -8.0089, -34.8553],
+  ['Loja Jaboatão', 'Jaboatão', 'PE', -8.1128, -35.0147],
+  ['Loja Caruaru', 'Caruaru', 'PE', -8.2836, -35.9761],
+  ['Loja Garanhuns', 'Garanhuns', 'PE', -8.8903, -36.4928],
+  ['Loja Paulista', 'Paulista', 'PE', -7.9408, -34.8728],
+  ['Loja Arapiraca', 'Arapiraca', 'AL', -9.7525, -36.6611],
+  ['Loja Palmeira dos Índios', 'Palmeira dos Índios', 'AL', -9.4056, -36.6328],
+  ['Loja Lagarto', 'Lagarto', 'SE', -10.9172, -37.65],
+  ['Loja Itabaiana', 'Itabaiana', 'SE', -10.685, -37.4253],
+  ['Loja Feira de Santana', 'Feira de Santana', 'BA', -12.2664, -38.9663],
+  ['Loja Vitória da Conquista', 'Vitória da Conquista', 'BA', -14.8619, -40.8444],
+  ['Loja Camaçari', 'Camaçari', 'BA', -12.6996, -38.3263],
+  ['Loja Ilhéus', 'Ilhéus', 'BA', -14.7936, -39.0464],
+  ['Loja Itabuna', 'Itabuna', 'BA', -14.7856, -39.2803],
+  ['Loja Barreiras', 'Barreiras', 'BA', -12.1528, -44.99],
+  ['Loja Juazeiro', 'Juazeiro', 'BA', -9.4167, -40.5033],
+  ['Loja Lauro de Freitas', 'Lauro de Freitas', 'BA', -12.8978, -38.3214],
+  ['Loja Parnaíba', 'Parnaíba', 'PI', -2.9047, -41.7767],
+  ['Loja Picos', 'Picos', 'PI', -7.0769, -41.4669],
+  ['Loja Floriano', 'Floriano', 'PI', -6.7669, -43.0225],
+  ['Loja Imperatriz', 'Imperatriz', 'MA', -5.5264, -47.4917],
+  ['Loja Caxias', 'Caxias', 'MA', -4.8589, -43.3561],
+  ['Loja Timon', 'Timon', 'MA', -5.0942, -42.8367],
+  ['Loja Bacabal', 'Bacabal', 'MA', -4.2247, -44.78],
+  ['Loja Codó', 'Codó', 'MA', -4.4553, -43.8856],
+  ['Loja Santa Inês', 'Santa Inês', 'MA', -3.6667, -45.38],
+  ['Loja Balsas', 'Balsas', 'MA', -7.5325, -46.0356],
+  ['Loja Fortaleza Benfica', 'Fortaleza', 'CE', -3.7406, -38.5397],
+  ['Loja Aracaju Jardins', 'Aracaju', 'SE', -10.9461, -37.0569],
 ];
 
-const siteName = (id: string) => SITES.find((s) => s[0] === id)![1];
+/** Subcategorias de cada loja (quantidade por tipo). */
+const BASE: [DeviceCategory, number][] = [
+  ['Link', 1], ['Firewall', 1], ['Switch', 1], ['AccessPoint', 1], ['Printer', 2], ['IpPhone', 4],
+  ['Desktop', 4], ['Tv', 1], ['Scale', 2], ['BarcodeReader', 3],
+];
+const HQ: [DeviceCategory, number][] = [
+  ['Link', 2], ['Firewall', 1], ['Switch', 3], ['AccessPoint', 3], ['Printer', 4], ['IpPhone', 12],
+  ['Desktop', 20], ['Server', 3], ['Tv', 2], ['Scale', 0], ['BarcodeReader', 0],
+];
 
-function problem(
-  siteId: string, sector: string, deviceName: string, ip: string,
-  status: 'Down' | 'Degraded' | 'Unreachable', reason: string, sinceMin: number, isCritical = false,
-): ProblemView {
-  return {
-    deviceId: `${siteId}-${deviceName}`, siteId, siteName: siteName(siteId), sector, deviceName, ip,
-    status, reason, since: minAgo(sinceMin), isCritical,
+type ItemSeed = { cat: DeviceCategory; name: string; sector?: string; ip: string; status: 'Down' | 'Degraded'; reason: string; min: number; gw?: boolean; crit?: boolean };
+
+const PROBLEMS: Record<string, ItemSeed[]> = {
+  'Loja Teresina': [{ cat: 'Link', name: 'Link Teresina', ip: '10.8.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 7, gw: true, crit: true }],
+  'Loja Salvador': [{ cat: 'Link', name: 'Link Salvador', ip: '10.5.1.1', status: 'Degraded', reason: 'Link lento · perda 25% · 340 ms', min: 4, gw: true, crit: true }],
+  'Loja Maceió': [
+    { cat: 'IpPhone', name: 'Ramal 2060', sector: 'Financeiro', ip: '10.6.1.100', status: 'Down', reason: 'Travado ou IP alterado', min: 41 },
+    { cat: 'Printer', name: 'Impressora RH', ip: '10.6.1.52', status: 'Degraded', reason: 'Papel atolado', min: 3 },
+  ],
+  'Loja Natal': [{ cat: 'Printer', name: 'Impressora Recepção', ip: '10.3.1.51', status: 'Down', reason: 'Desligada ou cabo solto', min: 23 }],
+  'Loja Recife': [{ cat: 'Printer', name: 'Impressora Financeiro', ip: '10.2.1.50', status: 'Degraded', reason: 'Sem papel', min: 14 }],
+};
+
+const groupDefs = (): GroupDef[] =>
+  (['Link', 'Firewall', 'Switch', 'AccessPoint', 'Printer', 'IpPhone', 'Desktop', 'Server', 'Tv', 'Scale', 'BarcodeReader'] as DeviceCategory[])
+    .map((c) => ({ key: c, label: CATEGORY_LABELS[c], icon: CATEGORY_ICONS[c], custom: false }));
+
+export function buildDemoSnapshot(agentMode: string | null = null, scenario: string | null = null): DashboardSnapshot {
+  const allOk = scenario === 'ok';
+  const online = agentMode !== 'off' && agentMode !== 'none';
+  const catTotals = new Map<DeviceCategory, { total: number; up: number; problems: number; unreachable: number; items: ProblemView[] }>();
+  const acc = (c: DeviceCategory) => {
+    if (!catTotals.has(c)) catTotals.set(c, { total: 0, up: 0, problems: 0, unreachable: 0, items: [] });
+    return catTotals.get(c)!;
   };
-}
 
-/** Problemas ativos por categoria (Unreachable entra só na contagem cinza). */
-const PROBLEMS: Partial<Record<DeviceCategory, ProblemView[]>> = {
-  Link: [
-    problem('s-ssa', 'TI', 'Link Oi Fibra 200M', '10.20.0.1', 'Down', 'Sem resposta (3 falhas seguidas)', 23, true),
-    problem('s-nat', 'TI', 'Link Claro 100M', '10.30.0.1', 'Degraded', 'Latência alta: 420 ms · perda 8%', 6, true),
-  ],
-  Switch: [
-    problem('s-jpa', 'Administrativo', 'SW-ADM-01', '10.40.1.2', 'Down', 'Travado ou IP alterado (porta Gi1/0/24 acesa)', 41, true),
-  ],
-  Printer: [
-    problem('s-rec', 'Financeiro', 'Impressora Financeiro', '10.10.5.21', 'Degraded', 'Sem papel', 14),
-    problem('s-for', 'RH', 'HP M428 RH', '10.1.5.30', 'Degraded', 'Toner baixo (8%)', 95),
-    problem('s-mcz', 'Recepção', 'Brother Recepção', '10.50.5.12', 'Down', 'Desligada ou cabo desconectado (porta 12 apagada)', 7),
-  ],
-  IpPhone: [
-    problem('s-mcz', 'Comercial', 'Ramal 2041', '10.50.7.41', 'Down', 'Sem resposta na porta 5060', 18),
-  ],
-  Camera: [
-    problem('s-cpv', 'Estacionamento', 'CAM-EST-02', '10.60.9.12', 'Down', 'Sem resposta', 132),
-  ],
-};
-
-/** [total, unreachable] por categoria. */
-const COUNTS: Record<DeviceCategory, [number, number]> = {
-  Link: [10, 0],
-  Firewall: [10, 1],
-  Switch: [24, 3],
-  Printer: [31, 4],
-  IpPhone: [86, 12],
-  AccessPoint: [28, 3],
-  Camera: [40, 5],
-  Server: [6, 0],
-  Other: [0, 0],
-};
-
-export function buildDemoSnapshot(agentMode: string | null = null): DashboardSnapshot {
-  const categories: CategoryView[] = (Object.keys(COUNTS) as DeviceCategory[])
-    .filter((c) => COUNTS[c][0] > 0)
-    .map((c) => {
-      const items = PROBLEMS[c] ?? [];
-      const [total, unreachable] = COUNTS[c];
-      return {
-        category: c, label: CATEGORY_LABELS[c], total, unreachable,
-        problems: items.length, up: total - items.length - unreachable, items,
-      };
+  const sites: SiteView[] = STORES.map(([name, city, state, lat, lon], idx) => {
+    const id = `s-${idx}`;
+    const isHq = idx === 0;
+    const nodata = !allOk && name === 'Loja Petrolina';
+    const seeds = allOk ? [] : PROBLEMS[name] ?? [];
+    const linkDown = seeds.some((s) => s.gw && s.status === 'Down');
+    const items: SiteItemView[] = seeds.map((s, i) => ({
+      deviceId: `${id}-d${i}`, name: s.name, sector: s.sector ?? null, ip: s.ip, groupKey: s.cat,
+      status: s.status, reason: s.reason, since: minAgo(s.min), isCritical: !!s.crit, isGateway: !!s.gw,
+    }));
+    const groups: SiteGroupView[] = (isHq ? HQ : BASE).filter(([, n]) => n > 0).map(([cat, n]) => {
+      const bad = seeds.filter((s) => s.cat === cat);
+      const down = bad.some((b) => b.status === 'Down');
+      let status: DeviceStatus;
+      let up = n - bad.length, problems = bad.length, unreachable = 0;
+      if (!online || nodata) { status = 'Unknown'; up = 0; problems = 0; }
+      else if (linkDown && cat !== 'Link') { status = 'Unreachable'; up = 0; unreachable = n; problems = 0; }
+      else status = bad.length ? (down ? 'Down' : 'Degraded') : 'Up';
+      const a = acc(cat);
+      a.total += n; a.up += up; a.problems += problems; a.unreachable += unreachable;
+      return { key: cat, total: n, up, problems, unreachable, status };
     });
-
-  const siteStats: Record<string, Partial<SiteView>> = {
-    's-for': { total: 62, up: 61, problems: 1, linkLatencyMs: 2, linkLossPercent: 0 },
-    's-rec': { total: 30, up: 29, problems: 1, linkLatencyMs: 18, linkLossPercent: 0 },
-    's-nat': { total: 22, up: 21, problems: 1, linkStatus: 'Degraded', linkLatencyMs: 420, linkLossPercent: 8 },
-    's-jpa': { total: 26, up: 25, problems: 1, linkLatencyMs: 22, linkLossPercent: 0 },
-    's-ssa': { total: 29, up: 0, problems: 1, unreachable: 28, status: 'LinkDown', linkStatus: 'Down', linkLatencyMs: null, linkLossPercent: 100, linkDownSince: minAgo(23) },
-    's-mcz': { total: 18, up: 16, problems: 2, linkLatencyMs: 31, linkLossPercent: 0 },
-    's-aju': { total: 16, up: 16, problems: 0, linkLatencyMs: 35, linkLossPercent: 0 },
-    's-the': { total: 20, up: 20, problems: 0, linkLatencyMs: 28, linkLossPercent: 0 },
-    's-slz': { total: 19, up: 19, problems: 0, linkLatencyMs: 41, linkLossPercent: 1 },
-    's-cpv': { total: 14, up: 13, problems: 1, linkLatencyMs: 25, linkLossPercent: 0 },
-  };
-
-  const sites: SiteView[] = SITES.map(([id, name, city, state, lat, lon]) => {
-    const st = siteStats[id];
+    for (const it of items) {
+      acc(it.groupKey as DeviceCategory).items.push({
+        deviceId: it.deviceId, siteId: id, siteName: name, sector: it.sector, deviceName: it.name, ip: it.ip,
+        status: it.status, reason: it.reason, since: it.since, isCritical: it.isCritical,
+      });
+    }
+    const total = groups.reduce((a, g) => a + g.total, 0);
+    const unreachable = groups.reduce((a, g) => a + g.unreachable, 0);
+    const gw = seeds.find((s) => s.gw);
     return {
-      id, name, city, state, lat, lon, isHq: id === 's-for',
-      status: st.status ?? ((st.problems ?? 0) > 0 ? 'Warning' : 'Ok'),
-      linkStatus: st.linkStatus ?? 'Up',
-      linkLatencyMs: st.linkLatencyMs ?? null,
-      linkLossPercent: st.linkLossPercent ?? null,
-      linkDownSince: st.linkDownSince ?? null,
-      total: st.total ?? 0, up: st.up ?? 0, problems: st.problems ?? 0, unreachable: st.unreachable ?? 0,
+      id, name, city, state, lat, lon, isHq,
+      status: !online || nodata ? 'Unknown' : linkDown ? 'LinkDown' : seeds.length ? 'Warning' : 'Ok',
+      linkStatus: !online || nodata ? null : gw ? gw.status : 'Up',
+      linkLatencyMs: linkDown || nodata ? null : gw?.status === 'Degraded' ? 340 : 12 + (idx * 7) % 30,
+      linkLossPercent: linkDown ? 100 : gw?.status === 'Degraded' ? 25 : 0,
+      linkDownSince: linkDown ? minAgo(gw!.min) : null,
+      total, up: groups.reduce((a, g) => a + g.up, 0), problems: items.length, unreachable,
+      groups, items: online && !nodata ? items : [],
     };
+  });
+
+  const defs = groupDefs();
+  const categories: CategoryView[] = defs.filter((d) => catTotals.has(d.key as DeviceCategory)).map((d) => {
+    const t = catTotals.get(d.key as DeviceCategory)!;
+    return { category: d.key as DeviceCategory, key: d.key, label: d.label, icon: d.icon, ...t, items: online ? t.items : [] };
   });
 
   const ev = (min: number, site: string, device: string, status: EventView['status'], reason: string | null, endedMinAgo?: number): EventView => ({
     at: minAgo(min), siteName: site, deviceName: device, status, reason,
     ended: endedMinAgo !== undefined, endedAt: endedMinAgo !== undefined ? minAgo(endedMinAgo) : null,
   });
-
-  const recentEvents: EventView[] = [
-    ev(6, 'Natal', 'Link Claro 100M', 'Degraded', 'Latência alta: 420 ms'),
-    ev(7, 'Maceió', 'Brother Recepção', 'Down', 'Desligada ou cabo desconectado'),
-    ev(14, 'Recife', 'Impressora Financeiro', 'Degraded', 'Sem papel'),
-    ev(31, 'Aracaju', 'Link Vivo 100M', 'Down', 'Sem resposta', 19),
-    ev(18, 'Maceió', 'Ramal 2041', 'Down', 'Sem resposta na porta 5060'),
-    ev(23, 'Salvador', 'Link Oi Fibra 200M', 'Down', 'Sem resposta'),
-    ev(41, 'João Pessoa', 'SW-ADM-01', 'Down', 'Travado ou IP alterado'),
-    ev(58, 'Teresina', 'AP-Corredor', 'Down', 'Sem resposta', 50),
+  const recentEvents: EventView[] = allOk ? [ev(58, 'Loja Natal', 'Impressora Recepção', 'Down', 'Sem resposta', 50)] : [
+    ev(4, 'Loja Salvador', 'Link Salvador', 'Degraded', 'Link lento · perda 25%'),
+    ev(3, 'Loja Maceió', 'Impressora RH', 'Degraded', 'Papel atolado'),
+    ev(7, 'Loja Teresina', 'Link Teresina', 'Down', 'Sem resposta'),
+    ev(14, 'Loja Recife', 'Impressora Financeiro', 'Degraded', 'Sem papel'),
+    ev(23, 'Loja Natal', 'Impressora Recepção', 'Down', 'Desligada ou cabo solto'),
+    ev(41, 'Loja Maceió', 'Ramal 2060', 'Down', 'Travado ou IP alterado'),
+    ev(31, 'Loja Aracaju', 'Link Aracaju', 'Down', 'Sem resposta', 19),
   ];
 
-  const unreachable = categories.reduce((a, c) => a + c.unreachable, 0);
-  const problems = categories.reduce((a, c) => a + c.problems, 0);
-  const devices = categories.reduce((a, c) => a + c.total, 0);
-
+  const devices = sites.reduce((a, s) => a + s.total, 0);
+  const problems = sites.reduce((a, s) => a + s.problems, 0);
+  const unreachable = sites.reduce((a, s) => a + s.unreachable, 0);
   return {
-    tenantName: 'Grupo Nordeste Atacado',
-    generatedAt: new Date().toISOString(),
+    tenantName: 'Minha Empresa',
+    generatedAt: new Date(Date.now() - 5000).toISOString(),
     agent: {
       anyAgent: agentMode !== 'none',
-      online: agentMode !== 'off' && agentMode !== 'none',
+      online,
       lastSeen: agentMode === 'none' ? null : agentMode === 'off' ? minAgo(4) : minAgo(0),
     },
-    totals: { devices, up: devices - problems - unreachable, problems, unreachable, sitesLinkDown: 1 },
-    sites,
-    categories,
-    recentEvents,
+    totals: {
+      devices, up: sites.reduce((a, s) => a + s.up, 0), problems, unreachable,
+      sitesLinkDown: sites.filter((s) => s.status === 'LinkDown').length,
+    },
+    sites, categories, recentEvents, groups: defs,
   };
 }

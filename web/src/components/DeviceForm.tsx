@@ -21,8 +21,8 @@ const HOSTNAME = /^(?=.*[a-z])[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]
 
 /** Dica exibida conforme a categoria escolhida. */
 const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
-  Link: 'É o link principal da unidade? Marque "Porta de entrada" e "Crítico" logo abaixo.',
-  Firewall: 'Se for o roteador/firewall por onde a unidade sai, marque "Porta de entrada".',
+  Link: 'É o link principal da loja? Marque "Porta de entrada" e "Crítico" logo abaixo.',
+  Firewall: 'Se for o roteador/firewall por onde a loja sai, marque "Porta de entrada".',
   Printer: 'Ative SNMP em "Avançado" para ver papel, toner e tampa aberta.',
   IpPhone: 'Ramais costumam não responder ping; o Ativos TI testa a porta 5060 quando o ping falha.',
 };
@@ -59,7 +59,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
 
   async function save(another = false) {
     const ip = form.ip.trim();
-    if (!form.siteId) return setError('Escolha a unidade.');
+    if (!form.siteId) return setError('Escolha a loja.');
     if (!form.name.trim()) return setError('Informe o nome do equipamento (ex.: Impressora Financeiro).');
     if (!ip) return setError('Informe o IP do equipamento (ex.: 10.10.5.21).');
     if (!IPV4.test(ip) && !HOSTNAME.test(ip)) {
@@ -86,7 +86,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
       if (device) await api.devices.update(device.id, body);
       else await api.devices.create(body);
       if (another) {
-        // Mantém unidade, categoria, setor e opções; limpa nome e IP para o próximo.
+        // Mantém loja, categoria, setor e opções; limpa nome e IP para o próximo.
         setForm((f) => ({ ...f, name: '', ip: '', isGateway: false }));
         setSavedCount((n) => n + 1);
         setSaving(false);
@@ -109,7 +109,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
       footer={<>
         <button className="btn btn-secondary" onClick={onClose}>{savedCount > 0 ? 'Fechar' : 'Cancelar'}</button>
         {!device && (
-          <button className="btn btn-secondary" onClick={() => save(true)} disabled={saving} title="Salva e deixa o formulário aberto, com a mesma unidade e categoria">
+          <button className="btn btn-secondary" onClick={() => save(true)} disabled={saving} title="Salva e deixa o formulário aberto, com a mesma loja e categoria">
             Salvar e cadastrar outro
           </button>
         )}
@@ -122,7 +122,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
         </div>
       )}
       <div className="grid-2">
-        <Field label="Unidade">
+        <Field label="Loja">
           <select value={form.siteId} onChange={(e) => setForm((f) => ({ ...f, siteId: e.target.value, uplinkSwitchId: null }))}>
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
@@ -150,7 +150,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
 
       <div className="checks">
         <Check label="Crítico (gera aviso)" help="Avisa por e-mail/Teams quando cair e quando voltar." checked={form.isCritical} onChange={(v) => set('isCritical', v)} />
-        <Check label="Porta de entrada da unidade" help="Link/roteador: se cair, a unidade fica LINK FORA." checked={form.isGateway} onChange={(v) => set('isGateway', v)} />
+        <Check label="Porta de entrada da loja" help="Link/roteador: se cair, a loja fica LINK FORA." checked={form.isGateway} onChange={(v) => set('isGateway', v)} />
         <Check label="Ativo" help="Desmarque para pausar o monitoramento." checked={form.enabled} onChange={(v) => set('enabled', v)} />
       </div>
 
@@ -169,7 +169,7 @@ export function DeviceForm({ device, sites, allDevices, defaultSiteId, onClose, 
       <small className="help block-help">
         <Icon name="info" size={13} /> Com o switch e a porta, quando o equipamento não responder o Ativos TI consulta a porta (SNMP no switch):
         apagada ⇒ <b>desligado ou cabo desconectado</b>; acesa ⇒ <b>travado ou IP alterado</b>.
-        {switches.length === 0 && ' Nenhum switch cadastrado nesta unidade.'}
+        {switches.length === 0 && ' Nenhum switch cadastrado nesta loja.'}
       </small>
 
       <button type="button" className="collapsible" onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>

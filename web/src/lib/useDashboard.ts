@@ -16,8 +16,9 @@ export function useDashboard(): DashboardState {
   const params = new URLSearchParams(window.location.search);
   const mock = params.get('mock') === '1';
   const agentMode = params.get('agent');
+  const scenario = params.get('cenario');
 
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(() => (mock ? buildDemoSnapshot(agentMode) : null));
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(() => (mock ? buildDemoSnapshot(agentMode, scenario) : null));
   const [error, setError] = useState<string | null>(null);
   const [connection, setConnection] = useState<RealtimeState>(mock ? 'connected' : 'connecting');
   const [unauthorized, setUnauthorized] = useState(false);

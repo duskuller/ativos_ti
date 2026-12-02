@@ -1,4 +1,4 @@
-// Detalhe de uma unidade: equipamentos agrupados por categoria, com detalhes SNMP.
+// Detalhe de uma loja: equipamentos agrupados por categoria, com detalhes SNMP.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type DeviceDto } from '../api';
@@ -35,7 +35,7 @@ export function SiteDetailPage() {
     <div className="page">
       <Link to="/" className="back-link"><Icon name="arrowLeft" size={16} /> Painel</Link>
       <PageHeader
-        title={site?.name ?? 'Unidade'}
+        title={site?.name ?? 'Loja'}
         subtitle={site ? <>{[site.city, site.state].filter(Boolean).join(' / ')}{site.isHeadquarters && <span className="tag tag-info">MATRIZ</span>}</> : undefined}
         actions={<Link className="btn btn-secondary" to={`/cadastro/equipamentos?unidade=${id}`}><Icon name="server" size={16} /> Gerenciar equipamentos</Link>}
       />
@@ -56,7 +56,7 @@ export function SiteDetailPage() {
       )}
 
       {devices.data && list.length === 0 && (
-        <EmptyState icon="server" title="Nenhum equipamento nesta unidade">
+        <EmptyState icon="server" title="Nenhum equipamento nesta loja">
           <Link to={`/cadastro/equipamentos?unidade=${id}`}>Cadastrar equipamentos</Link>
         </EmptyState>
       )}

@@ -1,63 +1,50 @@
-// Cabeçalho do painel: marca, empresa, totais grandes, relógio e indicador do agente.
-import { useEffect, useState } from 'react';
-import type { DashboardSnapshot } from '../../api/types';
+// Barra do topo do painel: marca, manchete grande, seletor de visão e relógio.
+import { useEffect, useState, type ReactNode } from 'react';
 import type { RealtimeState } from '../../realtime';
 import { Icon } from '../Icon';
 
+export type DashView = 'destaques' | 'completa' | 'mapa';
+
+export const VIEWS: { key: DashView; label: string }[] = [
+  { key: 'destaques', label: 'Destaques' },
+  { key: 'completa', label: 'Completa' },
+  { key: 'mapa', label: 'Mapa' },
+];
+
 interface Props {
-  snapshot: DashboardSnapshot;
+  tenantName: string;
+  storeCount: number;
+  headline: ReactNode;
+  calm: boolean;
+  view: DashView;
+  onView: (v: DashView) => void;
   connection: RealtimeState;
-  tv: boolean;
 }
 
-export function DashboardHeader({ snapshot, connection, tv }: Props) {
-  const { totals, agent } = snapshot;
-  const agentOk = agent.anyAgent && agent.online;
-
+export function TopBar({ tenantName, storeCount, headline, calm, view, onView, connection }: Props) {
   return (
-    <header className="dash-header">
-      <div className="dash-brand">
-        {tv && <Logo />}
-        <div className="dash-brand-text">
-          {tv && <span className="dash-product">Ativos TI</span>}
-          <span className="dash-tenant">{snapshot.tenantName}</span>
+    <header className="topbar">
+      <div className="brand">
+        <Logo size={40} />
+        <div className="brand-text">
+          <div className="brand-name">Ativos TI</div>
+          <div className="brand-sub">{tenantName} · {storeCount} {storeCount === 1 ? 'loja' : 'lojas'}</div>
         </div>
       </div>
-
-      <div className="dash-totals">
-        <Total tone="ok" icon="checkCircle" value={totals.up} label={totals.up === 1 ? 'equipamento ok' : 'equipamentos ok'} />
-        <Total tone={totals.problems > 0 ? 'down' : 'muted'} icon={totals.problems > 0 ? 'alert' : 'check'} value={totals.problems} label="com problema" />
-        <Total tone={totals.unreachable > 0 ? 'unknown' : 'muted'} icon="wifiOff" value={totals.unreachable} label="sem acesso" />
-        <Total tone={totals.sitesLinkDown > 0 ? 'down' : 'muted'} icon="building" value={totals.sitesLinkDown} label={totals.sitesLinkDown === 1 ? 'unidade com link fora' : 'unidades com link fora'} />
-      </div>
-
-      <div className="dash-right">
-        <div className={`agent-pill ${agentOk ? 'ok' : 'down'}`} role="status" title={agent.lastSeen ? `Último sinal: ${new Date(agent.lastSeen).toLocaleString('pt-BR')}` : undefined}>
-          <span className="dot" aria-hidden />
-          {agentOk ? 'Monitorando' : agent.anyAgent ? 'Agente parado' : 'Sem agente'}
+      <h1 className={`headline${calm ? ' calm' : ''}`} aria-live="polite">{headline}</h1>
+      <div className="top-right">
+        <div className="seg" role="group" aria-label="Visão do painel">
+          {VIEWS.map((v) => (
+            <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => onView(v.key)}>{v.label}</button>
+          ))}
         </div>
-        {connection === 'reconnecting' && (
-          <div className="reconnecting" role="status">
-            <Icon name="refresh" size={14} className="spin" /> reconectando…
-          </div>
-        )}
-        <Clock />
+        <Clock connection={connection} />
       </div>
     </header>
   );
 }
 
-function Total({ tone, icon, value, label }: { tone: string; icon: 'checkCircle' | 'alert' | 'check' | 'wifiOff' | 'building'; value: number; label: string }) {
-  return (
-    <div className={`total tone-${tone}`} role="group" aria-label={`${value} ${label}`}>
-      <Icon name={icon} size={22} className="total-icon" />
-      <span className="total-value">{value}</span>
-      <span className="total-label">{label}</span>
-    </div>
-  );
-}
-
-function Clock() {
+function Clock({ connection }: { connection: RealtimeState }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -65,22 +52,25 @@ function Clock() {
   }, []);
   return (
     <div className="clock">
-      <span className="clock-time">{now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}<small>:{String(now.getSeconds()).padStart(2, '0')}</small></span>
-      <span className="clock-date">{capitalize(now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, ''))}</span>
+      <div className="clock-time">{now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div>
+      <div className="clock-date">
+        {connection === 'reconnecting'
+          ? <span className="reconnecting" role="status"><Icon name="refresh" className="spin" /> reconectando…</span>
+          : now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+      </div>
     </div>
   );
 }
 
-const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
+/** Marca do Ativos TI: quadrado escuro arredondado com a rede em traço branco. */
 export function Logo({ size = 34 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo">
-      <rect width="32" height="32" rx="8" fill="#16223d" />
-      <path d="M8 22 L16 10 L24 20" stroke="#38bdf8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <circle cx="8" cy="22" r="3.5" fill="#22c55e" />
-      <circle cx="16" cy="10" r="3.5" fill="#38bdf8" />
-      <circle cx="24" cy="20" r="3.5" fill="#f59e0b" />
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="logo">
+      <rect width="40" height="40" rx="11" fill="#1d1d1f" />
+      <g transform="translate(9 9) scale(0.9167)" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="5" r="2.2" /><circle cx="5" cy="18" r="2.2" /><circle cx="19" cy="18" r="2.2" />
+        <path d="M11 7 6 16M13 7l5 9M7.5 18h9" />
+      </g>
     </svg>
   );
 }

@@ -1,10 +1,11 @@
 // Quadro de uma categoria (Links, Impressoras, ...) agregando todas as unidades.
-// Na TV ninguém passa o mouse: unidade, setor, equipamento, IP e motivo aparecem por inteiro.
+// Na TV ninguém passa o mouse: loja, setor, equipamento, IP e motivo aparecem por inteiro.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type { CategoryView } from '../../api/types';
 import { fmtAgo } from '../../lib/format';
-import { Icon } from '../Icon';
+import { GroupIcon, Icon } from '../Icon';
+import { CATEGORY_ICONS } from '../../lib/labels';
 import { statusIcon } from '../StatusBadge';
 import { useAutoScroll } from './useAutoScroll';
 
@@ -37,6 +38,7 @@ export function CategoryBoard({ cat, now, tv }: { cat: CategoryView; now: number
         <span className="board-status-icon">
           <Icon name={tone === 'down' ? 'xCircle' : 'alert'} size={22} />
         </span>
+        <GroupIcon icon={cat.icon ?? CATEGORY_ICONS[cat.category]} className="board-cat-icon" />
         <h3 className="board-title">{cat.label}</h3>
         <span className="board-count" title={`${cat.up} de ${cat.total} operando`}><b>{cat.up}</b>/{cat.total}</span>
       </div>
@@ -46,7 +48,7 @@ export function CategoryBoard({ cat, now, tv }: { cat: CategoryView; now: number
           <li key={p.deviceId} className={`problem tone-${p.status === 'Down' ? 'down' : 'warn'}${p.isCritical ? ' critical' : ''}`}>
             <Icon name={statusIcon(p.status)} size={18} className="problem-icon" title={p.status === 'Down' ? 'Fora' : 'Com alerta'} />
             <div className="problem-where">
-              {tv ? p.siteName : <Link to={`/unidades/${p.siteId}`} className="problem-link" title="Ver a unidade">{p.siteName}</Link>}
+              {tv ? p.siteName : <Link to={`/unidades/${p.siteId}`} className="problem-link" title="Ver a loja">{p.siteName}</Link>}
               {p.sector ? <span className="problem-sector"> – {p.sector}</span> : null}
             </div>
             <div className="problem-side">
@@ -75,8 +77,8 @@ export function OkTiles({ cats }: { cats: CategoryView[] }) {
       {cats.map((c) => {
         const tone = boardTone(c);
         return (
-          <div key={c.category} className={`ok-tile tone-${tone}`}>
-            <Icon name={tone === 'unknown' ? 'wifiOff' : 'checkCircle'} size={20} className="ok-tile-icon" />
+          <div key={c.key ?? c.category} className={`ok-tile tone-${tone}`}>
+            <GroupIcon icon={c.icon ?? CATEGORY_ICONS[c.category]} size={20} className="ok-tile-icon" />
             <span className="ok-tile-label">{c.label}</span>
             <span className="ok-tile-count"><b>{c.up}</b>/{c.total}</span>
             <span className="ok-tile-sub">

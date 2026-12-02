@@ -40,7 +40,7 @@ export function LoginPage() {
           <Logo size={44} />
           <div>
             <h1>Ativos TI</h1>
-            <p>Monitoramento de unidades e equipamentos</p>
+            <p>Monitoramento de lojas e equipamentos</p>
           </div>
         </div>
         <label className="field">

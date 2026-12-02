@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
   { to: '/', label: 'Painel', icon: 'dashboard', end: true },
-  { to: '/cadastro/unidades', label: 'Unidades', icon: 'building' },
+  { to: '/cadastro/unidades', label: 'Lojas', icon: 'building' },
   { to: '/cadastro/equipamentos', label: 'Equipamentos', icon: 'server' },
   { to: '/historico', label: 'Histórico', icon: 'history' },
   { to: '/cadastro/importar-zabbix', label: 'Importar do Zabbix', icon: 'download' },

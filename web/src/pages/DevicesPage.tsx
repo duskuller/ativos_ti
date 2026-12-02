@@ -20,7 +20,7 @@ export function DevicesPage() {
   const status = params.get('status') ?? '';
   const text = params.get('q') ?? '';
 
-  // "?novo=1" (vindo do cadastro de unidade / primeiros passos) já abre o formulário.
+  // "?novo=1" (vindo do cadastro de loja / primeiros passos) já abre o formulário.
   useEffect(() => {
     if (params.get('novo') === '1' && sites.data && sites.data.length > 0) {
       setEditing('new');
@@ -67,8 +67,8 @@ export function DevicesPage() {
       />
 
       <div className="filters">
-        <select value={siteId} onChange={(e) => setFilter('unidade', e.target.value)} aria-label="Unidade">
-          <option value="">Todas as unidades</option>
+        <select value={siteId} onChange={(e) => setFilter('unidade', e.target.value)} aria-label="Loja">
+          <option value="">Todas as lojas</option>
           {(sites.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <select value={category} onChange={(e) => setFilter('categoria', e.target.value)} aria-label="Categoria">
@@ -82,7 +82,7 @@ export function DevicesPage() {
         </select>
         <div className="search-input">
           <Icon name="search" size={16} />
-          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor, unidade…" aria-label="Buscar equipamento" type="search" />
+          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor, loja…" aria-label="Buscar equipamento" type="search" />
         </div>
         <span className="muted filters-count">{filtered.length} de {devices.data?.length ?? 0}</span>
       </div>
@@ -92,17 +92,17 @@ export function DevicesPage() {
       {noSites && (
         <EmptyState
           icon="building"
-          title="Cadastre uma unidade primeiro"
-          action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Unidades</Link>}
+          title="Cadastre uma loja primeiro"
+          action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Lojas</Link>}
         >
-          Cada equipamento pertence a uma unidade (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
+          Cada equipamento pertence a uma loja (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
         </EmptyState>
       )}
       {devices.data && devices.data.length > 0 && (
         <div className="table-wrap">
           <table className="table cards-sm">
             <thead>
-              <tr><th>Status</th><th>Equipamento</th><th>IP</th><th>Unidade / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th>Status</th><th>Equipamento</th><th>IP</th><th>Loja / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
@@ -115,7 +115,7 @@ export function DevicesPage() {
                     {!d.enabled && <span className="tag">INATIVO</span>}
                   </td>
                   <td className="mono" data-label="IP">{d.ip}</td>
-                  <td data-label="Unidade">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
+                  <td data-label="Loja">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
                   <td data-label="Categoria">{CATEGORY_LABELS[d.category]}</td>
                   <td className={d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
                     {d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}

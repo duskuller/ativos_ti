@@ -1,4 +1,4 @@
-// Importação de unidades (grupos de hosts) e equipamentos (hosts) do Zabbix 6.0, em 3 passos.
+// Importação de lojas (grupos de hosts) e equipamentos (hosts) do Zabbix 6.0, em 3 passos.
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage, type DeviceCategory, type ZabbixImportRequest, type ZabbixImportResult, type ZabbixPreview } from '../api';
@@ -85,7 +85,7 @@ export function ZabbixImportPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Importar do Zabbix" subtitle="Traga unidades (grupos de hosts) e equipamentos (hosts) do Zabbix 6.0. Nada é alterado no Zabbix." />
+      <PageHeader title="Importar do Zabbix" subtitle="Traga lojas (grupos de hosts) e equipamentos (hosts) do Zabbix 6.0. Nada é alterado no Zabbix." />
       <Stepper step={step} />
 
       {step === 1 && (
@@ -109,7 +109,7 @@ export function ZabbixImportPage() {
         <>
           <div className="import-summary">
             <span>Zabbix {preview.version}</span>
-            <span><b>{request.sites.length}</b> unidade(s)</span>
+            <span><b>{request.sites.length}</b> loja(s)</span>
             <span><b>{request.devices.length}</b> equipamento(s) a importar</span>
           </div>
           {preview.groups.map((g) => {
@@ -120,7 +120,7 @@ export function ZabbixImportPage() {
                 <div className="import-group-head">
                   <input type="checkbox" checked={sel.selected} onChange={(e) => setGroup(g.groupId, { selected: e.target.checked })} aria-label={`Importar ${g.name}`} />
                   <div className="import-group-name">
-                    <small className="muted">Grupo "{g.name}" → unidade</small>
+                    <small className="muted">Grupo "{g.name}" → loja</small>
                     <input value={sel.name} disabled={!sel.selected || !!g.existingSiteId} onChange={(e) => setGroup(g.groupId, { name: e.target.value })} />
                   </div>
                   {g.existingSiteId && <span className="tag tag-info">UNIDADE JÁ EXISTE</span>}
@@ -161,7 +161,7 @@ export function ZabbixImportPage() {
           <div className="sticky-actions">
             <button className="btn btn-secondary" onClick={() => setStep(1)}><Icon name="arrowLeft" size={16} /> Voltar</button>
             <button className="btn btn-primary" onClick={doImport} disabled={busy || (request.sites.length === 0 && request.devices.length === 0)}>
-              {busy ? 'Importando…' : `Importar ${request.sites.length} unidade(s) e ${request.devices.length} equipamento(s)`}
+              {busy ? 'Importando…' : `Importar ${request.sites.length} loja(s) e ${request.devices.length} equipamento(s)`}
             </button>
           </div>
         </>
@@ -171,15 +171,15 @@ export function ZabbixImportPage() {
         <section className="panel narrow-panel center">
           <div className="success-icon"><Icon name="checkCircle" size={48} /></div>
           <h2>Importação concluída</h2>
-          <p><b>{result.sitesCreated}</b> unidade(s) e <b>{result.devicesCreated}</b> equipamento(s) criados.</p>
+          <p><b>{result.sitesCreated}</b> loja(s) e <b>{result.devicesCreated}</b> equipamento(s) criados.</p>
           {request && request.sites.some((s) => s.latitude == null) && (
             <div className="alert alert-warn">
-              <Icon name="pin" size={16} /> Algumas unidades estão sem localização. Defina o endereço ou clique no mapa em <Link to="/cadastro/unidades">Unidades</Link> para que apareçam no painel.
+              <Icon name="pin" size={16} /> Algumas lojas estão sem localização. Defina o endereço ou clique no mapa em <Link to="/cadastro/unidades">Lojas</Link> para que apareçam no painel.
             </div>
           )}
-          <p className="muted small">Revise também qual equipamento é a <b>porta de entrada</b> (link/roteador) de cada unidade.</p>
+          <p className="muted small">Revise também qual equipamento é a <b>porta de entrada</b> (link/roteador) de cada loja.</p>
           <div className="btn-row center">
-            <Link className="btn btn-primary" to="/cadastro/unidades">Ir para Unidades</Link>
+            <Link className="btn btn-primary" to="/cadastro/unidades">Ir para Lojas</Link>
             <Link className="btn btn-secondary" to="/cadastro/equipamentos">Ver equipamentos</Link>
           </div>
         </section>

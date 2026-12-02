@@ -1,4 +1,4 @@
-// Mapa das unidades com linhas Matriz → Filial coloridas pelo status do link.
+// Mapa das lojas com linhas Matriz → Filial coloridas pelo status do link.
 import { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, GeoJSON, MapContainer, Pane, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { FeatureCollection } from 'geojson';
@@ -8,7 +8,7 @@ import { fmtAgo, fmtTime } from '../../lib/format';
 import { SITE_STATUS_LABELS, TONE_COLORS, deviceTone, siteTone } from '../../lib/labels';
 import { SiteLabels, markerRadius, useMapScale } from './SiteLabels';
 import { Icon } from '../Icon';
-import { DARK_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from '../map/tiles';
+import { LIGHT_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from '../map/tiles';
 
 interface Props {
   sites: SiteView[];
@@ -30,7 +30,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
         center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} zoomControl={false} attributionControl
         className="netmap-map" preferCanvas={false} zoomSnap={0.25}
       >
-        <TileLayer url={DARK_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <TileLayer url={LIGHT_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
         <StateOutlines />
         <FitToSites sites={located} topPad={linkDown.length > 0} />
 
@@ -46,7 +46,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
       <MapLegend />
       {missing > 0 && (
         <div className="map-note">
-          <Icon name="pin" size={13} /> {missing === 1 ? '1 unidade sem localização' : `${missing} unidades sem localização`} no mapa
+          <Icon name="pin" size={13} /> {missing === 1 ? '1 loja sem localização' : `${missing} lojas sem localização`} no mapa
         </div>
       )}
     </div>
@@ -61,7 +61,7 @@ function LinkDownAlert({ sites, now }: { sites: SiteView[]; now: number }) {
   const shown = sites.slice(0, 4);
   return (
     <div className="map-alert" role="alert">
-      <div className="map-alert-title"><Icon name="xCircle" size={20} /> {sites.length === 1 ? 'LINK FORA' : `${sites.length} UNIDADES COM LINK FORA`}</div>
+      <div className="map-alert-title"><Icon name="xCircle" size={20} /> {sites.length === 1 ? 'LINK FORA' : `${sites.length} LOJAS COM LINK FORA`}</div>
       {shown.map((s) => (
         <div key={s.id} className="map-alert-row">
           <b>{s.name}</b>
@@ -95,7 +95,7 @@ function Lines({ hq, sites }: { hq: Located; sites: Located[] }) {
 function lineStyle(status: DeviceStatus | null, k: number): L.PathOptions {
   const d = (...n: number[]) => n.map((x) => Math.round(x * k)).join(' ');
   switch (status) {
-    case 'Up': return { color: TONE_COLORS.ok, weight: 2.5 * k, opacity: 0.75 };
+    case 'Up': return { color: TONE_COLORS.ok, weight: 2.5 * k, opacity: 0.85 };
     case 'Degraded': return { color: TONE_COLORS.warn, weight: 3.5 * k, opacity: 0.95, dashArray: d(14, 5) };
     case 'Down': return { color: TONE_COLORS.down, weight: 3.5 * k, opacity: 0.95, dashArray: d(8, 8), className: 'line-down' };
     default: return { color: TONE_COLORS.unknown, weight: 2 * k, opacity: 0.6, dashArray: d(2, 6) };
@@ -120,13 +120,13 @@ function SiteMarker({ site, now, onClick }: { site: Located; now: number; onClic
       {site.isHq && (
         <CircleMarker
           center={[site.lat, site.lon]} radius={Math.round(radius * 1.45)} interactive={false}
-          pathOptions={{ color: '#e6edf7', weight: 1.5, opacity: 0.6, fill: false, dashArray: '3 4' }}
+          pathOptions={{ color: '#1d1d1f', weight: 1.5, opacity: 0.55, fill: false, dashArray: '3 4' }}
         />
       )}
       <CircleMarker
         center={[site.lat, site.lon]} radius={radius} eventHandlers={handlers}
         pathOptions={{
-          color: site.isHq ? '#e6edf7' : '#0b1220', weight: site.isHq ? 3 : 2,
+          color: site.isHq ? '#1d1d1f' : '#ffffff', weight: site.isHq ? 3 : 2,
           fillColor: color, fillOpacity: 1, className: onClick ? 'site-dot clickable' : 'site-dot',
         }}
       >
@@ -182,7 +182,7 @@ export function StateOutlines() {
       <GeoJSON
         data={data}
         interactive={false}
-        style={() => ({ color: '#33476b', weight: 1, fillColor: '#16213a', fillOpacity: 0.45 })}
+        style={() => ({ color: '#aeb4bd', weight: 1, fillColor: '#ffffff', fillOpacity: 0.55 })}
       />
     </Pane>
   );

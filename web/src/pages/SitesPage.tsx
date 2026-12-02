@@ -1,4 +1,4 @@
-// Cadastro de unidades (filiais/matriz) com geolocalização por endereço/CEP ou clique no mapa.
+// Cadastro de lojas (filiais/matriz) com geolocalização por endereço/CEP ou clique no mapa.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage, type DeviceDto, type GeocodeResult, type SiteDto, type SiteInput } from '../api';
@@ -15,7 +15,7 @@ export function SitesPage() {
   const gatewayName = (s: SiteDto) => devices.data?.find((d) => d.id === s.gatewayDeviceId || (d.siteId === s.id && d.isGateway))?.name;
 
   async function remove(s: SiteDto) {
-    if (!confirm(`Excluir a unidade "${s.name}"? Os equipamentos dela também serão removidos.`)) return;
+    if (!confirm(`Excluir a loja "${s.name}"? Os equipamentos dela também serão removidos.`)) return;
     try {
       await api.sites.remove(s.id);
       await reload();
@@ -27,18 +27,18 @@ export function SitesPage() {
   return (
     <div className="page">
       <PageHeader
-        title="Unidades"
+        title="Lojas"
         subtitle="Matriz e filiais que aparecem no mapa."
-        actions={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Nova unidade</button>}
+        actions={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Nova loja</button>}
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !sites && <Loading />}
       {created && (
         <div className="alert alert-ok" role="status">
-          <Icon name="checkCircle" size={16} /> Unidade <b>{created.name}</b> cadastrada.
+          <Icon name="checkCircle" size={16} /> Loja <b>{created.name}</b> cadastrada.
           <span>Próximo passo:</span>
           <Link className="btn btn-primary btn-sm" to={`/cadastro/equipamentos?unidade=${created.id}&novo=1`}>
-            <Icon name="plus" size={14} /> Cadastrar equipamentos desta unidade
+            <Icon name="plus" size={14} /> Cadastrar equipamentos desta loja
           </Link>
           <button className="icon-btn" aria-label="Fechar aviso" onClick={() => setCreated(null)}><Icon name="x" size={14} /></button>
         </div>
@@ -46,20 +46,20 @@ export function SitesPage() {
       {sites && sites.length === 0 && (
         <EmptyState
           icon="building"
-          title="Nenhuma unidade cadastrada"
+          title="Nenhuma loja cadastrada"
           action={<>
-            <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar a primeira unidade</button>
+            <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar a primeira loja</button>
             <Link className="btn btn-secondary" to="/cadastro/importar-zabbix"><Icon name="download" size={16} /> Importar do Zabbix</Link>
           </>}
         >
-          Comece pela <b>matriz</b> e depois cadastre as filiais. Cada unidade vira um ponto no mapa.
+          Comece pela <b>matriz</b> e depois cadastre as filiais. Cada loja vira um ponto no mapa.
         </EmptyState>
       )}
       {sites && sites.length > 0 && (
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Unidade</th><th>Cidade / UF</th><th>Localização</th><th>Porta de entrada</th><th className="num">Equipamentos</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th>Loja</th><th>Cidade / UF</th><th>Localização</th><th>Porta de entrada</th><th className="num">Equipamentos</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {[...sites].sort((a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.name.localeCompare(b.name)).map((s) => (
@@ -118,7 +118,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
     address: site?.address ?? '',
     latitude: site?.latitude ?? null,
     longitude: site?.longitude ?? null,
-    isHeadquarters: site?.isHeadquarters ?? isFirst, // a primeira unidade costuma ser a matriz
+    isHeadquarters: site?.isHeadquarters ?? isFirst, // a primeira loja costuma ser a matriz
     gatewayDeviceId: site?.gatewayDeviceId ?? null,
   }));
   const [query, setQuery] = useState(site?.address ?? '');
@@ -156,7 +156,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   }
 
   async function save() {
-    if (!form.name.trim()) { setError('Informe o nome da unidade (ex.: Filial Recife).'); return; }
+    if (!form.name.trim()) { setError('Informe o nome da loja (ex.: Loja Recife).'); return; }
     setSaving(true);
     setError(null);
     const body: SiteInput = {
@@ -177,7 +177,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
 
   return (
     <Drawer
-      title={site ? `Editar ${site.name}` : 'Nova unidade'}
+      title={site ? `Editar ${site.name}` : 'Nova loja'}
       onClose={onClose}
       error={error}
       footer={<>
@@ -185,8 +185,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
       </>}
     >
-      <Field label="Nome da unidade *">
-        <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Filial Recife" autoFocus />
+      <Field label="Nome da loja *">
+        <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Loja Recife" maxLength={40} autoFocus />
       </Field>
       <div className="grid-2">
         <Field label="Cidade"><input value={form.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>
@@ -195,7 +195,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       <Check label="É a matriz" help="As linhas do mapa saem da matriz para cada filial." checked={form.isHeadquarters} onChange={(v) => set('isHeadquarters', v)} />
 
       <h3 className="section-title">Localização no mapa</h3>
-      <p className="help section-help">Digite o CEP ou endereço e clique em <b>Localizar</b> — ou simplesmente <b>clique no mapa</b> no local da unidade.</p>
+      <p className="help section-help">Digite o CEP ou endereço e clique em <b>Localizar</b> — ou simplesmente <b>clique no mapa</b> no local da loja.</p>
       <Field label="Endereço ou CEP">
         <div className="input-row">
           <input
@@ -212,7 +212,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       {geoFail && (
         <div className="alert alert-warn" role="status">
           <Icon name="pin" size={16} />
-          <span>Não encontramos esse endereço automaticamente. <b>Sem problema: clique no mapa abaixo</b>, no ponto da cidade da unidade (dá para dar zoom com a roda do mouse). A posição não precisa ser exata.</span>
+          <span>Não encontramos esse endereço automaticamente. <b>Sem problema: clique no mapa abaixo</b>, no ponto da cidade da loja (dá para dar zoom com a roda do mouse). A posição não precisa ser exata.</span>
         </div>
       )}
       {results && (
@@ -229,18 +229,18 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       <div className="coords muted">
         {form.latitude != null && form.longitude != null
           ? <>Lat {form.latitude.toFixed(5)}, Lon {form.longitude.toFixed(5)} <button type="button" className="btn btn-link" onClick={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))}>limpar</button></>
-          : <span className="warn-text">Sem localização: a unidade não aparece no mapa até você marcar o ponto.</span>}
+          : <span className="warn-text">Sem localização: a loja não aparece no mapa até você marcar o ponto.</span>}
       </div>
 
       <h3 className="section-title">Porta de entrada</h3>
       <Field
         label="Porta de entrada (link/roteador)"
         help={site
-          ? 'Se este equipamento cair, a unidade aparece como LINK FORA e os demais ficam cinza (sem acesso), gerando um aviso só.'
-          : 'Depois de salvar, cadastre os equipamentos da unidade e volte aqui para escolher qual é o link/roteador (ou marque "Porta de entrada" no cadastro do equipamento).'}
+          ? 'Se este equipamento cair, a loja aparece como LINK FORA e os demais ficam cinza (sem acesso), gerando um aviso só.'
+          : 'Depois de salvar, cadastre os equipamentos da loja e volte aqui para escolher qual é o link/roteador (ou marque "Porta de entrada" no cadastro do equipamento).'}
       >
         <select value={form.gatewayDeviceId ?? ''} onChange={(e) => set('gatewayDeviceId', e.target.value || null)} disabled={!site}>
-          <option value="">{site ? (devices.data?.length ? '— Nenhum —' : '— Nenhum equipamento nesta unidade ainda —') : 'Disponível depois de salvar'}</option>
+          <option value="">{site ? (devices.data?.length ? '— Nenhum —' : '— Nenhum equipamento nesta loja ainda —') : 'Disponível depois de salvar'}</option>
           {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.ip})</option>)}
         </select>
       </Field>
