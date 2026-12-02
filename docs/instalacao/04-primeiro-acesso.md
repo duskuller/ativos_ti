@@ -100,6 +100,46 @@ e pode mandar vários avisos em vez de um.
 
 ---
 
+## Nome e logotipo da empresa
+
+**Configurações** → **Empresa**: altere o nome e envie o logotipo (PNG, JPG ou WebP, até 512 KB). Ele aparece no topo
+do painel, na TV e na tela de login.
+
+## Usuários
+
+**Configurações** → **Usuários** → **Novo usuário**: nome, e-mail, perfil e uma senha inicial (a pessoa troca no
+primeiro acesso).
+
+- **Administrador**: vê e altera tudo.
+- **Visualização**: só vê o painel.
+
+Desmarcar **Ativo** bloqueia a pessoa na hora (as sessões abertas caem). Sempre fica pelo menos um administrador ativo.
+
+## Entrar com o usuário da rede (Active Directory)
+
+**Configurações** → **Active Directory**:
+
+1. **Servidor**: um controlador de domínio (ex.: `dc01.empresa.local`). Porta **389** (ou **636** com "Usar LDAPS").
+2. **Domínio** (ex.: `empresa.local`) e **Nome NetBIOS** (ex.: `EMPRESA`).
+3. **Grupo dos administradores**: um grupo do AD (ex.: `TI-Admins`). Quem estiver nele entra como Administrador.
+4. **Grupo de visualização** (opcional): quem estiver nele entra só para ver o painel. Se ficar vazio, qualquer usuário
+   do domínio pode entrar para visualizar.
+5. Clique em **Testar conexão** com um usuário e senha do AD. Se der certo, **Ativar** e **Salvar**.
+
+Depois disso a pessoa entra no Ativos TI com `EMPRESA\joao` (ou `joao@empresa.local`) e a **mesma senha do Windows**.
+O perfil é conferido pelos grupos do AD a cada login. O servidor do Ativos TI precisa alcançar o controlador de
+domínio na porta 389 (ou 636).
+
+## Adicionar equipamentos pelo IP ou procurando na rede
+
+- **Adicionar por IP** (no topo de **Equipamentos**): escolha a loja, digite o IP e deixe o tipo em
+  **Detectar automaticamente**. O agente testa o IP e sugere o tipo e o nome; confirme e pronto.
+- **Procurar na rede**: escolha a loja e a faixa (ex.: `10.2.1.0/24`, até `/22`). O agente varre a faixa, testa ping e
+  algumas portas (impressão 9100, telefone 5060, câmera 554, área remota 3389…) e lista o que encontrou com o tipo
+  sugerido. Marque os que quer acompanhar e clique em **Adicionar**. Os que já estão cadastrados aparecem desmarcados.
+  A varredura é feita pelo agente, então ele precisa estar online e alcançar essa rede.
+- Na lista de **Equipamentos**, a chave **Monitorar** liga/desliga a verificação de cada equipamento.
+
 ## O que monitorar
 
 Menu **Configurações** → **O que monitorar**. Marque os tipos de equipamento que a empresa quer acompanhar:
