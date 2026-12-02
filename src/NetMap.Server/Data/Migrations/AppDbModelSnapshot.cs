@@ -271,8 +271,18 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.PrimitiveCollection<string[]>("Levels")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("NotifyRecovery")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SecretProtected")
                         .HasColumnType("text");
 
                     b.Property<string>("Target")
@@ -446,6 +456,24 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpFrom")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpHost")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpPasswordProtected")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SmtpPort")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("SmtpUseStartTls")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SmtpUser")
                         .HasColumnType("text");
 
                     b.Property<string>("TvToken")

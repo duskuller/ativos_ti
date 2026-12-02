@@ -16,7 +16,8 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
   (rótulos: Links, Firewalls / Roteadores, Switches, Impressoras, Telefones IP, Antenas / Wi-Fi, Câmeras IP, Servidores, Outros,
   Desktops, Balanças, Leitores de código de barras, TVs). Agentes recebem os 4 últimos como `Other` (compatibilidade).
 - `CheckMethod`: `Auto | Icmp | Tcp`
-- `ChannelType`: `Email | Teams`
+- `ChannelType`: `Email | Teams | Telegram`
+- `AlertLevel` (níveis de aviso): `Critical` (link fora, equipamento crítico fora, monitoramento parado) | `High` (qualquer outro equipamento fora) | `Warning` (impressora sem papel/toner, link lento ou com perda)
 - `UserRole`: `Admin | Viewer`
 
 ## Autenticação
@@ -139,10 +140,21 @@ Desligado = os equipamentos não são verificados pelo agente e não aparecem no
 
 ## Avisos (canais)
 - `GET /api/channels` → `ChannelDto[]`; `POST`, `PUT /{id}`, `DELETE /{id}`
-- `POST /api/channels/{id}/test` → `{ ok: boolean; error: string|null }`
+- `POST /api/channels/{id}/test` → `{ ok: boolean; error: string|null }` (envia uma mensagem de teste, sem filtro de nível)
 ```ts
-ChannelDto { id; type: ChannelType; name; target; enabled }   // Email: destinatários separados por vírgula; Teams: URL do webhook
+ChannelDto { id; type: ChannelType; name; target; enabled; levels: AlertLevel[]; notifyRecovery: boolean; hasSecret: boolean }
+ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["Critical"] */; notifyRecovery?: boolean /* padrão true */;
+  secret?: string /* Telegram: token do bot; só escrita, vazio mantém o atual */ }
 ```
+- `target`: Email = destinatários separados por vírgula (até 20); Teams = URL do webhook do Workflow; Telegram = chat id
+  (ex.: `-1001234567890`) ou `@canal`. Telegram exige `secret` (token do @BotFather, `123456789:ABC…`) ao criar.
+- Cada canal recebe só os níveis marcados; "voltou" (normalização) chega se `notifyRecovery` e se o nível do problema estiver marcado.
+  Quedas simultâneas continuam agrupadas (20 s) e equipamentos atrás de um link fora não geram aviso próprio.
+
+## Servidor de e-mail (Configurações → E-mail) — Admin
+- `GET /api/settings/email` → `{ host; port; user; from; useStartTls; hasPassword; usingServerDefault }`
+- `PUT /api/settings/email` `{host, port, user, password?, from, useStartTls}` → `204` | `400 {error}` (senha só escrita; host vazio = usar o do appsettings)
+- `POST /api/settings/email/test` `{to}` → `{ ok; error }`
 
 ## Agentes
 - `GET /api/agents` → `{ id; name; keyPrefix; lastSeen: string|null; version: string|null; online: boolean }[]`

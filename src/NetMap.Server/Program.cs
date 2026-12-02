@@ -70,6 +70,8 @@ services.AddSignalR().AddJsonProtocol(o =>
 // Zabbix e Teams chamam URLs informadas pelo admin: protegidos contra SSRF (ver Security:AllowPrivateOutbound).
 services.AddHttpClient("teams", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 1 << 20; })
     .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
+services.AddHttpClient("telegram", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 1 << 20; })
+    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
 services.AddHttpClient("zabbix", c => { c.Timeout = TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize = 64 << 20; })
     .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
 services.AddHttpClient("geo", c =>
@@ -84,6 +86,9 @@ services.AddSingleton<StatusBroadcaster>();
 services.AddSingleton<NotificationQueue>();
 services.AddSingleton<INotificationSender, EmailSender>();
 services.AddSingleton<INotificationSender, TeamsSender>();
+services.AddSingleton<INotificationSender, TelegramSender>();
+services.AddSingleton<SecretBox>();
+services.AddSingleton(sp => (EmailSender)sp.GetServices<INotificationSender>().First(x => x is EmailSender));
 services.AddSingleton<ZabbixClient>();
 services.AddSingleton<Geocoder>();
 services.AddSingleton<IDirectoryAuthenticator, LdapDirectoryAuthenticator>();

@@ -16,6 +16,13 @@ public class Tenant
     public byte[]? LogoBytes { get; set; }
     public string? LogoContentType { get; set; }
     public DateTimeOffset? LogoUpdatedAt { get; set; }
+    /// <summary>Servidor de e-mail configurado na tela (vazio = usa o do appsettings).</summary>
+    public string? SmtpHost { get; set; }
+    public int SmtpPort { get; set; } = 587;
+    public string? SmtpUser { get; set; }
+    public string? SmtpPasswordProtected { get; set; }
+    public string? SmtpFrom { get; set; }
+    public bool SmtpUseStartTls { get; set; } = true;
 }
 
 /// <summary>Login pelo Active Directory (LDAP). Uma configuração por empresa.</summary>
@@ -194,7 +201,7 @@ public class Agent : ITenantOwned
     public bool MarkedOffline { get; set; }
 }
 
-public enum ChannelType { Email = 0, Teams = 1 }
+public enum ChannelType { Email = 0, Teams = 1, Telegram = 2 }
 
 public class NotificationChannel : ITenantOwned
 {
@@ -202,7 +209,13 @@ public class NotificationChannel : ITenantOwned
     public Guid TenantId { get; set; }
     public ChannelType Type { get; set; }
     public string Name { get; set; } = "";
-    /// <summary>E-mail: destinatários separados por vírgula. Teams: URL do webhook do Workflow.</summary>
+    /// <summary>E-mail: destinatários separados por vírgula. Teams: URL do webhook do Workflow. Telegram: chat id.</summary>
     public string Target { get; set; } = "";
     public bool Enabled { get; set; } = true;
+    /// <summary>Níveis que o canal recebe (Critical, High, Warning). Padrão: só Crítico.</summary>
+    public string[] Levels { get; set; } = ["Critical"];
+    /// <summary>Também avisar quando o problema é resolvido ("voltou").</summary>
+    public bool NotifyRecovery { get; set; } = true;
+    /// <summary>Segredo criptografado (Telegram: token do bot).</summary>
+    public string? SecretProtected { get; set; }
 }

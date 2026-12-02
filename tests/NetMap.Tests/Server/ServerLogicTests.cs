@@ -138,3 +138,44 @@ public class MonitoringAndNamesTests
     public void Zabbix_guesses_new_categories(string name, DeviceCategory expected) =>
         Assert.Equal(expected, ZabbixClient.GuessCategory(name, [], null));
 }
+
+public class AlertLevelTests
+{
+    private static readonly Guid T = Guid.NewGuid();
+    private static NotifyEvent Ev(NotifyKind k, AlertLevel l, string subject = "d1") =>
+        new(T, k, "Loja X", "t", "d", DateTimeOffset.UtcNow, subject, Guid.NewGuid(), l);
+
+    [Fact]
+    public void Channel_receives_only_chosen_levels_and_optionally_recoveries()
+    {
+        var critOnly = new NetMap.Server.Data.NotificationChannel { Levels = ["Critical"], NotifyRecovery = true };
+        var warnNoRecovery = new NetMap.Server.Data.NotificationChannel { Levels = ["Warning", "High"], NotifyRecovery = false };
+
+        Assert.True(Ev(NotifyKind.LinkDown, AlertLevel.Critical).WantedBy(critOnly));
+        Assert.True(Ev(NotifyKind.LinkUp, AlertLevel.Critical).WantedBy(critOnly));
+        Assert.False(Ev(NotifyKind.DeviceDown, AlertLevel.High).WantedBy(critOnly));
+        Assert.False(Ev(NotifyKind.DeviceDegraded, AlertLevel.Warning).WantedBy(critOnly));
+
+        Assert.True(Ev(NotifyKind.DeviceDegraded, AlertLevel.Warning).WantedBy(warnNoRecovery));
+        Assert.True(Ev(NotifyKind.DeviceDown, AlertLevel.High).WantedBy(warnNoRecovery));
+        Assert.False(Ev(NotifyKind.DeviceUp, AlertLevel.Warning).WantedBy(warnNoRecovery));
+    }
+
+    [Fact]
+    public void Icons_follow_level()
+    {
+        Assert.Equal("🔴", Ev(NotifyKind.LinkDown, AlertLevel.Critical).Icon);
+        Assert.Equal("🟠", Ev(NotifyKind.DeviceDown, AlertLevel.High).Icon);
+        Assert.Equal("🟡", Ev(NotifyKind.DeviceDegraded, AlertLevel.Warning).Icon);
+        Assert.Equal("✅", Ev(NotifyKind.DeviceUp, AlertLevel.Warning).Icon);
+    }
+
+    [Fact]
+    public void Degraded_then_down_keeps_only_latest_for_same_device()
+    {
+        var events = new List<NotifyEvent> { Ev(NotifyKind.DeviceDegraded, AlertLevel.Warning), Ev(NotifyKind.DeviceDown, AlertLevel.High) };
+        var r = NotificationDispatcher.Collapse(events);
+        Assert.Single(r);
+        Assert.Equal(NotifyKind.DeviceDown, r[0].Kind);
+    }
+}

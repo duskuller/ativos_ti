@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Threading.Channels;
@@ -10,12 +11,30 @@ using NetMap.Server.Data;
 
 namespace NetMap.Server.Services;
 
-public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline }
+public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline, DeviceDegraded }
+
+/// <summary>Nível do problema. Cada canal escolhe quais níveis recebe.</summary>
+public enum AlertLevel
+{
+    /// <summary>Link de loja fora, equipamento marcado como crítico fora, monitoramento parado.</summary>
+    Critical = 0,
+    /// <summary>Qualquer outro equipamento fora.</summary>
+    High = 1,
+    /// <summary>Problema leve: impressora sem papel/toner, link lento ou com perda.</summary>
+    Warning = 2,
+}
 
 public sealed record NotifyEvent(Guid TenantId, NotifyKind Kind, string SiteName, string Title, string Detail, DateTimeOffset At,
-    string? Subject = null, Guid? SiteId = null)
+    string? Subject = null, Guid? SiteId = null, AlertLevel Level = AlertLevel.Critical)
 {
-    public bool IsBad => Kind is NotifyKind.LinkDown or NotifyKind.DeviceDown or NotifyKind.AgentOffline;
+    public bool IsBad => Kind is NotifyKind.LinkDown or NotifyKind.DeviceDown or NotifyKind.AgentOffline or NotifyKind.DeviceDegraded;
+    public bool IsRecovery => !IsBad;
+
+    /// <summary>O canal recebe este aviso? (nível escolhido e, para "voltou", se aceita normalizações)</summary>
+    public bool WantedBy(NotificationChannel ch) =>
+        (ch.Levels ?? []).Contains(Level.ToString()) && (!IsRecovery || ch.NotifyRecovery);
+
+    public string Icon => IsRecovery ? "✅" : Level switch { AlertLevel.Critical => "🔴", AlertLevel.High => "🟠", _ => "🟡" };
 }
 
 public sealed class NotificationQueue
@@ -72,11 +91,14 @@ public sealed class NotificationDispatcher(
             var db = scope.ServiceProvider.GetRequiredService<AppDb>();
             var channels = await db.Channels.AsNoTracking()
                 .Where(c => c.TenantId == tenantId && c.Enabled).ToListAsync(ct);
-            var msg = new OutgoingMessage(BuildSubject(events), events);
             foreach (var ch in channels)
             {
                 var sender = senders.FirstOrDefault(s => s.Type == ch.Type);
                 if (sender is null) continue;
+                // Cada canal recebe só os níveis que escolheu.
+                var mine = events.Where(e => e.WantedBy(ch)).ToList();
+                if (mine.Count == 0) continue;
+                var msg = new OutgoingMessage(BuildSubject(mine), mine);
                 try { await sender.SendAsync(ch, msg, ct); }
                 catch (Exception ex) { log.LogWarning(ex, "Falha ao enviar aviso pelo canal {Canal}", ch.Name); }
             }
@@ -105,13 +127,13 @@ public sealed class NotificationDispatcher(
         var linkSites = latest.Where(e => e.Kind is NotifyKind.LinkDown or NotifyKind.LinkUp)
             .Select(SiteKey).ToHashSet();
         return latest
-            .Where(e => e.Kind is not (NotifyKind.DeviceDown or NotifyKind.DeviceUp) || !linkSites.Contains(SiteKey(e)))
+            .Where(e => e.Kind is not (NotifyKind.DeviceDown or NotifyKind.DeviceUp or NotifyKind.DeviceDegraded) || !linkSites.Contains(SiteKey(e)))
             .OrderByDescending(e => e.IsBad).ThenBy(e => e.At).ToList();
     }
 
     internal static string BuildSubject(IReadOnlyList<NotifyEvent> events)
     {
-        if (events.Count == 1) return (events[0].IsBad ? "🔴 " : "✅ ") + events[0].Title;
+        if (events.Count == 1) return events[0].Icon + " " + events[0].Title;
         var bad = events.Count(e => e.IsBad);
         return bad > 0 ? $"🔴 {bad} problema(s) e {events.Count - bad} normalização(ões)" : $"✅ {events.Count} normalizações";
     }
@@ -127,24 +149,44 @@ public sealed class SmtpOptions
     public bool UseStartTls { get; set; } = true;
 }
 
-public sealed class EmailSender(IConfiguration config) : INotificationSender
+public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scopes, SecretBox secrets) : INotificationSender
 {
     public ChannelType Type => ChannelType.Email;
 
+    /// <summary>SMTP configurado na tela (Configurações → E-mail); se vazio, o do appsettings.</summary>
+    public async Task<SmtpOptions> ResolveAsync(Guid tenantId, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var t = await db.Tenants.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tenantId, ct);
+        if (t is not null && !string.IsNullOrWhiteSpace(t.SmtpHost))
+            return new SmtpOptions
+            {
+                Host = t.SmtpHost, Port = t.SmtpPort, User = t.SmtpUser, From = t.SmtpFrom, UseStartTls = t.SmtpUseStartTls,
+                Password = secrets.Unprotect(t.SmtpPasswordProtected),
+            };
+        return config.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
+    }
+
     public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
     {
-        var opt = config.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
+        var opt = await ResolveAsync(channel.TenantId, ct);
+        await SendWithAsync(opt, channel.Target, message, ct);
+    }
+
+    public async Task SendWithAsync(SmtpOptions opt, string recipients, OutgoingMessage message, CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(opt.Host))
-            throw new InvalidOperationException("SMTP não configurado (Smtp:Host no appsettings).");
+            throw new InvalidOperationException("Servidor de e-mail não configurado (Configurações → E-mail).");
 
         var mail = new MimeMessage();
         mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "ativosti@localhost"));
-        foreach (var to in channel.Target.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var to in recipients.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             mail.To.Add(MailboxAddress.Parse(to));
         mail.Subject = "[Ativos TI] " + message.Subject;
 
         var html = string.Join("", message.Events.Select(e =>
-            $"<tr><td style='padding:6px 10px;font-size:18px'>{(e.IsBad ? "🔴" : "✅")}</td>" +
+            $"<tr><td style='padding:6px 10px;font-size:18px'>{e.Icon}</td>" +
             $"<td style='padding:6px 10px'><b>{Esc(e.Title)}</b><br><span style='color:#555'>{Esc(e.Detail)}</span><br>" +
             $"<small style='color:#888'>{e.At.ToOffset(TimeSpan.FromHours(-3)):dd/MM HH:mm}</small></td></tr>"));
         mail.Body = new BodyBuilder
@@ -185,8 +227,8 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
                 type = "Container", separator = true, spacing = "Medium",
                 items = new object[]
                 {
-                    new { type = "TextBlock", text = (e.IsBad ? "🔴 " : "✅ ") + e.Title, weight = "Bolder",
-                          color = e.IsBad ? "Attention" : "Good", wrap = true },
+                    new { type = "TextBlock", text = e.Icon + " " + e.Title, weight = "Bolder",
+                          color = e.IsRecovery ? "Good" : e.Level == AlertLevel.Warning ? "Warning" : "Attention", wrap = true },
                     new { type = "TextBlock", text = e.Detail, wrap = true, spacing = "None" },
                     new { type = "TextBlock", text = e.At.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM HH:mm"),
                           isSubtle = true, size = "Small", spacing = "None" },
@@ -221,5 +263,47 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
             if (text.Length > 200) text = text[..200] + "…";
             throw new InvalidOperationException($"Teams respondeu {(int)res.StatusCode}: {text}");
         }
+    }
+}
+
+/// <summary>Telegram: um bot (token do BotFather) manda mensagem para um grupo ou pessoa (chat id).</summary>
+public sealed class TelegramSender(IHttpClientFactory http, SecretBox secrets) : INotificationSender
+{
+    public ChannelType Type => ChannelType.Telegram;
+
+    public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
+    {
+        var token = secrets.Unprotect(channel.SecretProtected);
+        if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException("Informe o token do bot do Telegram.");
+        static string H(string s) => System.Net.WebUtility.HtmlEncode(s);
+        var sb = new System.Text.StringBuilder();
+        sb.Append("<b>").Append(H(message.Subject)).Append("</b>\n");
+        foreach (var e in message.Events)
+            sb.Append('\n').Append(e.Icon).Append(" <b>").Append(H(e.Title)).Append("</b>\n").Append(H(e.Detail))
+              .Append("\n<i>").Append(e.At.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM HH:mm")).Append("</i>\n");
+        var text = sb.ToString();
+        if (text.Length > 4000) text = text[..3990] + "…";
+        using var client = http.CreateClient("telegram");
+        using var res = await client.PostAsJsonAsync($"https://api.telegram.org/bot{token}/sendMessage",
+            new { chat_id = channel.Target, text, parse_mode = "HTML", disable_web_page_preview = true }, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            var body = await res.Content.ReadAsStringAsync(ct);
+            // Nunca devolve o token: só a descrição do erro do Telegram.
+            var desc = System.Text.Json.Nodes.JsonNode.Parse(body)?["description"]?.ToString() ?? $"HTTP {(int)res.StatusCode}";
+            throw new InvalidOperationException("Telegram recusou: " + (desc.Length > 200 ? desc[..200] : desc));
+        }
+    }
+}
+
+/// <summary>Guarda segredos (senha do SMTP, token do Telegram) criptografados no banco.</summary>
+public sealed class SecretBox(Microsoft.AspNetCore.DataProtection.IDataProtectionProvider provider)
+{
+    private readonly Microsoft.AspNetCore.DataProtection.IDataProtector _p = provider.CreateProtector("AtivosTI.Secrets.v1");
+    public string? Protect(string? plain) => string.IsNullOrEmpty(plain) ? null : _p.Protect(plain);
+    public string? Unprotect(string? cipher)
+    {
+        if (string.IsNullOrEmpty(cipher)) return null;
+        try { return _p.Unprotect(cipher); } catch (System.Security.Cryptography.CryptographicException) { return null; }
     }
 }

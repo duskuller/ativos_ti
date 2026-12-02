@@ -30,8 +30,11 @@ public static class ManagementEndpoints
     public sealed record CategoryToggleInput(bool Monitored);
     public sealed record GroupInput(string Name, string? Icon, bool Monitored = true);
 
-    public sealed record ChannelDto(Guid Id, ChannelType Type, string Name, string Target, bool Enabled);
-    public sealed record ChannelInput(ChannelType Type, string Name, string Target, bool Enabled);
+    public sealed record ChannelDto(Guid Id, ChannelType Type, string Name, string Target, bool Enabled,
+        IReadOnlyList<string> Levels, bool NotifyRecovery, bool HasSecret);
+    /// <summary>Secret: token do bot do Telegram (só escrita; vazio mantém o atual).</summary>
+    public sealed record ChannelInput(ChannelType Type, string Name, string Target, bool Enabled,
+        IReadOnlyList<string>? Levels = null, bool NotifyRecovery = true, string? Secret = null);
     public sealed record AgentInput(string Name);
     public sealed record SettingsInput(string TenantName);
     public sealed record ZabbixPreviewInput(string Url, string Token);
@@ -233,21 +236,23 @@ public static class ManagementEndpoints
         admin.MapGet("/channels", async (AppDb db) =>
             (await db.Channels.AsNoTracking().OrderBy(c => c.Name).ToListAsync()).Select(ToDto));
 
-        admin.MapPost("/channels", async (ChannelInput input, AppDb db, ClaimsPrincipal u, IOptions<SecurityOptions> sec) =>
+        admin.MapPost("/channels", async (ChannelInput input, AppDb db, ClaimsPrincipal u, IOptions<SecurityOptions> sec, SecretBox secrets) =>
         {
-            if (Validate(input, sec.Value) is { } err) return err;
+            if (Validate(input, sec.Value, isNew: true) is { } err) return err;
             var ch = new NotificationChannel { TenantId = Tenant(u), Type = input.Type, Name = input.Name.Trim(), Target = input.Target.Trim(), Enabled = input.Enabled };
+            ApplyChannelOptions(ch, input, secrets);
             db.Channels.Add(ch);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(ch));
         });
 
-        admin.MapPut("/channels/{id:guid}", async (Guid id, ChannelInput input, AppDb db, IOptions<SecurityOptions> sec) =>
+        admin.MapPut("/channels/{id:guid}", async (Guid id, ChannelInput input, AppDb db, IOptions<SecurityOptions> sec, SecretBox secrets) =>
         {
-            if (Validate(input, sec.Value) is { } err) return err;
             var ch = await db.Channels.FirstOrDefaultAsync(c => c.Id == id);
             if (ch is null) return Results.NotFound();
+            if (Validate(input, sec.Value, isNew: ch.Type != input.Type || ch.SecretProtected is null) is { } err) return err;
             (ch.Type, ch.Name, ch.Target, ch.Enabled) = (input.Type, input.Name.Trim(), input.Target.Trim(), input.Enabled);
+            ApplyChannelOptions(ch, input, secrets);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(ch));
         });
@@ -436,8 +441,29 @@ public static class ManagementEndpoints
         return null;
     }
 
-    private static IResult? Validate(ChannelInput i, SecurityOptions sec)
+    private static readonly string[] AllLevels = [nameof(AlertLevel.Critical), nameof(AlertLevel.High), nameof(AlertLevel.Warning)];
+
+    private static void ApplyChannelOptions(NotificationChannel ch, ChannelInput i, SecretBox secrets)
     {
+        ch.Levels = (i.Levels ?? [nameof(AlertLevel.Critical)]).Where(AllLevels.Contains).Distinct().ToArray();
+        ch.NotifyRecovery = i.NotifyRecovery;
+        if (i.Type == ChannelType.Telegram && !string.IsNullOrWhiteSpace(i.Secret)) ch.SecretProtected = secrets.Protect(i.Secret.Trim());
+        if (i.Type != ChannelType.Telegram) ch.SecretProtected = null;
+    }
+
+    private static IResult? Validate(ChannelInput i, SecurityOptions sec, bool isNew = false)
+    {
+        if (i.Levels is { } lv && !lv.Any(AllLevels.Contains)) return Problem("Escolha pelo menos um nível de aviso.");
+        if (i.Type == ChannelType.Telegram)
+        {
+            if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe um nome para o canal.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(i.Target?.Trim() ?? "", @"^(-?\d{3,20}|@[A-Za-z0-9_]{5,32})$"))
+                return Problem("Informe o chat id do Telegram (ex.: -1001234567890) ou o @canal.");
+            if (isNew && string.IsNullOrWhiteSpace(i.Secret)) return Problem("Informe o token do bot do Telegram.");
+            if (!string.IsNullOrWhiteSpace(i.Secret) && !System.Text.RegularExpressions.Regex.IsMatch(i.Secret.Trim(), @"^\d{5,15}:[A-Za-z0-9_-]{30,64}$"))
+                return Problem("Token do bot inválido. Ele tem o formato 123456789:ABC... (fornecido pelo @BotFather).");
+            return null;
+        }
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe um nome para o canal.");
         if (i.Target is null || i.Target.Length > 2000) return Problem("Destino do aviso inválido.");
         if (i.Type == ChannelType.Teams && OutboundGuard.ValidateTeamsUrl(i.Target, sec.TeamsAllowedHosts) is { } teamsErr)
@@ -524,5 +550,6 @@ public static class ManagementEndpoints
             d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled);
     }
 
-    private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled);
+    private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled,
+        c.Levels ?? [], c.NotifyRecovery, c.SecretProtected is not null);
 }

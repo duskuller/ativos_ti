@@ -18,6 +18,9 @@ public static class AdminEndpoints
         string? BaseDn, string? AdminGroup, string? ViewerGroup);
     public sealed record DirectoryTestInput(string Username, string Password);
     public sealed record EnabledInput(bool Enabled);
+    /// <summary>Password: só escrita; vazio mantém a atual. Host vazio = usar o servidor do appsettings.</summary>
+    public sealed record EmailSettingsInput(string? Host, int Port, string? User, string? Password, string? From, bool UseStartTls);
+    public sealed record EmailTestInput(string To);
     public sealed record ScanInput(Guid SiteId, string Target);
     public sealed record BulkDevice(string Ip, string Name, DeviceCategory Category, Guid? GroupId, string? Sector);
     public sealed record BulkInput(Guid SiteId, IReadOnlyList<BulkDevice> Devices);
@@ -149,6 +152,52 @@ public static class AdminEndpoints
                 DirectoryResult.InvalidCredentials => Results.Ok(new { ok = false, message = "Usuário ou senha do AD incorretos." }),
                 _ => Results.Ok(new { ok = false, message = r.Message ?? "Falha ao consultar o AD." }),
             };
+        }).RequireRateLimiting("outbound");
+
+        // ---------- Servidor de e-mail (SMTP) ----------
+        admin.MapGet("/settings/email", async (AppDb db, ClaimsPrincipal u, IConfiguration config) =>
+        {
+            var t = await db.Tenants.AsNoTracking().FirstAsync(x => x.Id == Tenant(u));
+            var fallback = !string.IsNullOrWhiteSpace(config["Smtp:Host"]);
+            return Results.Ok(new
+            {
+                host = t.SmtpHost, port = t.SmtpPort, user = t.SmtpUser, from = t.SmtpFrom, useStartTls = t.SmtpUseStartTls,
+                hasPassword = t.SmtpPasswordProtected is not null,
+                usingServerDefault = string.IsNullOrWhiteSpace(t.SmtpHost) && fallback,
+            });
+        });
+
+        admin.MapPut("/settings/email", async (EmailSettingsInput input, AppDb db, ClaimsPrincipal u, SecretBox secrets) =>
+        {
+            var host = input.Host?.Trim();
+            if (!string.IsNullOrEmpty(host) && !HostValidation.IsValidTarget(host)) return Problem("Servidor de e-mail inválido (ex.: smtp.office365.com).");
+            if (input.Port is < 1 or > 65535) return Problem("Porta inválida (587 ou 465).");
+            var from = input.From?.Trim();
+            if (!string.IsNullOrEmpty(from) && (!MimeKit.MailboxAddress.TryParse(from, out _) || !from.Contains('@'))) return Problem("Remetente inválido.");
+            var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
+            t.SmtpHost = string.IsNullOrEmpty(host) ? null : host;
+            t.SmtpPort = input.Port;
+            t.SmtpUser = string.IsNullOrWhiteSpace(input.User) ? null : input.User.Trim();
+            t.SmtpFrom = string.IsNullOrEmpty(from) ? null : from;
+            t.SmtpUseStartTls = input.UseStartTls;
+            if (!string.IsNullOrEmpty(input.Password)) t.SmtpPasswordProtected = secrets.Protect(input.Password);
+            if (t.SmtpHost is null) t.SmtpPasswordProtected = null;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/settings/email/test", async (EmailTestInput input, ClaimsPrincipal u, EmailSender email, CancellationToken ct) =>
+        {
+            var to = (input.To ?? "").Trim();
+            if (!MimeKit.MailboxAddress.TryParse(to, out _) || !to.Contains('@')) return Results.Ok(new { ok = false, error = "Informe um e-mail válido." });
+            var evt = new NotifyEvent(Tenant(u), NotifyKind.LinkUp, "Teste", "Teste de e-mail do Ativos TI",
+                "Se você está lendo isto, o servidor de e-mail está configurado corretamente.", DateTimeOffset.UtcNow);
+            try
+            {
+                await email.SendWithAsync(await email.ResolveAsync(Tenant(u), ct), to, new OutgoingMessage("✅ Teste de e-mail do Ativos TI", [evt]), ct);
+                return Results.Ok(new { ok = true, error = (string?)null });
+            }
+            catch (Exception ex) { return Results.Ok(new { ok = false, error = (string?)ex.Message }); }
         }).RequireRateLimiting("outbound");
 
         // ---------- Logotipo ----------

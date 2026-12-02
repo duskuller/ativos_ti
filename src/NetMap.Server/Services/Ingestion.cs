@@ -87,6 +87,8 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         var isGateway = site?.GatewayDeviceId == d.Id;
         var wentDown = c.New == DeviceStatus.Down;
         var cameBack = c.Old == DeviceStatus.Down && c.New is DeviceStatus.Up or DeviceStatus.Degraded;
+        var degraded = c.New == DeviceStatus.Degraded && c.Old is DeviceStatus.Up or DeviceStatus.Unknown;
+        var degradeCleared = c.Old == DeviceStatus.Degraded && c.New == DeviceStatus.Up;
         var duration = now - c.OldSince;
 
         if (isGateway)
@@ -97,10 +99,15 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             else if (cameBack)
                 notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkUp, siteName,
                     $"Link normalizado – {siteName}", $"Fora por {Format.Duration(duration)}.", now, SiteId: d.SiteId));
+            else if (degraded)
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDegraded, siteName,
+                    $"Link instável – {siteName}", $"{d.Name} ({d.Ip}). {c.Reason}".Trim(), now, d.Id.ToString(), d.SiteId, AlertLevel.Warning));
+            else if (degradeCleared)
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
+                    $"Link estável de novo – {siteName}", $"{d.Name} ({d.Ip}) – instável por {Format.Duration(duration)}.", now,
+                    d.Id.ToString(), d.SiteId, AlertLevel.Warning));
             return;
         }
-
-        if (!d.IsCritical) return;
 
         // Equipamento atrás de um link fora não gera aviso próprio (o aviso do link já cobre).
         var gwDown = site?.GatewayDeviceId is { } gid &&
@@ -109,12 +116,21 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         if (gwDown) return;
 
         var label = $"{siteName}{(string.IsNullOrWhiteSpace(d.Sector) ? "" : " – " + d.Sector)} · {d.Name} ({d.Ip})";
+        // Crítico = equipamento marcado como crítico; Alto = qualquer outro fora; Atenção = problema leve.
+        var downLevel = d.IsCritical ? AlertLevel.Critical : AlertLevel.High;
         if (wentDown)
             notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDown, siteName,
-                $"Equipamento crítico fora", $"{label}. {c.Reason}".Trim(), now, d.Id.ToString(), d.SiteId));
+                d.IsCritical ? "Equipamento crítico fora" : "Equipamento fora", $"{label}. {c.Reason}".Trim(), now,
+                d.Id.ToString(), d.SiteId, downLevel));
         else if (cameBack)
             notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
-                $"Equipamento normalizado", $"{label} – fora por {Format.Duration(duration)}.", now, d.Id.ToString(), d.SiteId));
+                "Equipamento normalizado", $"{label} – fora por {Format.Duration(duration)}.", now, d.Id.ToString(), d.SiteId, downLevel));
+        else if (degraded)
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDegraded, siteName,
+                "Atenção", $"{label}. {c.Reason}".Trim(), now, d.Id.ToString(), d.SiteId, AlertLevel.Warning));
+        else if (degradeCleared)
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
+                "Problema resolvido", $"{label} – por {Format.Duration(duration)}.", now, d.Id.ToString(), d.SiteId, AlertLevel.Warning));
     }
 }
 
