@@ -67,3 +67,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (me?.mustChangePassword && location.pathname !== PASSWORD_PATH) return <Navigate to={PASSWORD_PATH} replace />;
   return <>{children}</>;
 }
+
+/** Rotas só de administrador: quem tem perfil de visualização volta para o painel. */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { me } = useAuth();
+  if (me && me.role !== 'Admin') return <Navigate to="/" replace />;
+  return <>{children}</>;
+}

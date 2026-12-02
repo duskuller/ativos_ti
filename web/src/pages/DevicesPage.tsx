@@ -5,7 +5,8 @@ import { api, errorMessage, type DeviceDto, type DeviceStatus } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
-import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui';
+import { EmptyState, ErrorBox, Loading, PageHeader, Switch } from '../components/ui';
+import { QuickAddDevice } from '../components/QuickAddDevice';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
@@ -49,6 +50,19 @@ export function DevicesPage() {
       .sort((a, b) => a.siteName.localeCompare(b.siteName) || a.name.localeCompare(b.name));
   }, [devices.data, siteId, category, status, text]);
 
+  const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(null);
+  /** Liga/desliga o monitoramento do equipamento (otimista; volta atrás se der erro). */
+  async function toggleEnabled(d: DeviceDto, enabled: boolean) {
+    setRowError(null);
+    devices.setData((list) => list && list.map((x) => (x.id === d.id ? { ...x, enabled } : x)));
+    try {
+      await api.devices.setEnabled(d.id, enabled);
+    } catch (e) {
+      devices.setData((list) => list && list.map((x) => (x.id === d.id ? { ...x, enabled: d.enabled } : x)));
+      setRowError({ id: d.id, msg: errorMessage(e) });
+    }
+  }
+
   async function remove(d: DeviceDto) {
     if (!confirm(`Excluir o equipamento "${d.name}" (${d.ip})?`)) return;
     try {
@@ -66,8 +80,14 @@ export function DevicesPage() {
       <PageHeader
         title="Equipamentos"
         subtitle="Tudo o que o agente verifica a cada 5 segundos."
-        actions={<button className="btn btn-primary" onClick={() => setEditing('new')} disabled={!!noSites}><Icon name="plus" size={16} /> Novo equipamento</button>}
+        actions={<>
+          <Link className={`btn btn-secondary${noSites ? ' disabled' : ''}`} to={`/cadastro/equipamentos/procurar${siteId ? `?loja=${siteId}` : ''}`}><Icon name="radar" size={16} /> Procurar na rede</Link>
+          <button className="btn btn-primary" onClick={() => setEditing('new')} disabled={!!noSites}><Icon name="plus" size={16} /> Novo equipamento</button>
+        </>}
       />
+      {sites.data && sites.data.length > 0 && (
+        <QuickAddDevice sites={sites.data} defaultSiteId={siteId || undefined} onAdded={() => void devices.reload()} />
+      )}
 
       <div className="filters">
         <select value={siteId} onChange={(e) => setFilter('unidade', e.target.value)} aria-label="Loja">
@@ -114,17 +134,18 @@ export function DevicesPage() {
         <div className="table-wrap">
           <table className="table cards-sm">
             <thead>
-              <tr><th>Status</th><th>Equipamento</th><th>IP</th><th>Loja / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Loja / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
                 <tr key={d.id} className={d.enabled && d.monitored !== false ? '' : 'row-disabled'}>
-                  <td><StatusBadge status={d.status} /></td>
+                  <td data-label="Monitorar" className="cell-switch"><Switch checked={d.enabled} label={`Monitorar ${d.name}`} onChange={(v) => toggleEnabled(d, v)} /></td>
+                  <td>{d.enabled ? <StatusBadge status={d.status} /> : <span className="badge tone-unknown">Pausado</span>}</td>
                   <td>
                     <span className="strong">{d.name}</span>
                     {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
                     {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
-                    {!d.enabled && <span className="tag">INATIVO</span>}
+                    {rowError?.id === d.id && <div className="inline-error" role="alert">{rowError.msg}</div>}
                     {d.enabled && d.monitored === false && <span className="tag tag-muted" title="Tipo ou grupo desligado em Configurações → O que monitorar">não monitorado</span>}
                   </td>
                   <td className="mono" data-label="IP">{d.ip}</td>
@@ -133,8 +154,8 @@ export function DevicesPage() {
                     {groupName(d.groupId) ?? CATEGORY_LABELS[d.category]}
                     {groupName(d.groupId) && <span className="muted small"> · {CATEGORY_LABELS[d.category]}</span>}
                   </td>
-                  <td className={d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
-                    {d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
+                  <td className={d.enabled && d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
+                    {!d.enabled ? 'Monitoramento pausado' : d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
                   </td>
                   <td className="row-actions">
                     <button className="icon-btn" title="Editar" aria-label={`Editar ${d.name}`} onClick={() => setEditing(d)}><Icon name="edit" size={16} /></button>
@@ -143,7 +164,7 @@ export function DevicesPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="muted center">
+                <tr><td colSpan={8} className="muted center">
                   Nenhum equipamento com esses filtros.{' '}
                   <button className="btn-link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Limpar filtros</button>
                 </td></tr>

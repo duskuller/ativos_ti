@@ -6,11 +6,15 @@ import { Icon } from '../components/Icon';
 import { CopyButton, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
 import { TV_DONE_KEY, setFlag } from '../components/GettingStarted';
 import { MonitoringSection } from '../components/MonitoringSection';
+import { LogoUpload } from '../components/LogoUpload';
+import { useBranding } from '../lib/branding';
+import { Link } from 'react-router-dom';
 import { useAsync } from '../lib/useAsync';
 
 export function SettingsPage() {
   const { data, error, loading, reload, setData } = useAsync(() => api.settings.get());
   const { refresh } = useAuth();
+  const brand = useBranding();
   const [name, setName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +28,7 @@ export function SettingsPage() {
       await api.settings.update(name.trim());
       setMsg('Salvo.');
       void refresh();
+      void brand.refresh();
     } catch (e) {
       setMsg(errorMessage(e));
     } finally {
@@ -57,6 +62,12 @@ export function SettingsPage() {
               </div>
             </Field>
             {msg && <div className="small muted">{msg}</div>}
+            <LogoUpload />
+          </section>
+
+          <section className="panel settings-links">
+            <Link to="/configuracoes/usuarios" className="list-link"><Icon name="users" size={18} /><span><b>Usuários</b><small>Quem entra no Ativos TI e com qual perfil</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/active-directory" className="list-link"><Icon name="network" size={18} /><span><b>Active Directory</b><small>Entrar com o usuário e a senha da rede</small></span><Icon name="chevronRight" size={16} /></Link>
           </section>
 
           <MonitoringSection />

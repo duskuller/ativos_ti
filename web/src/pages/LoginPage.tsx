@@ -2,10 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
-import { Logo } from '../components/dashboard/DashboardHeader';
+import { BrandMark, useBranding } from '../lib/branding';
 
 export function LoginPage() {
   const { me, login } = useAuth();
+  const brand = useBranding();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -27,7 +28,7 @@ export function LoginPage() {
       navigate(safeNext, { replace: true });
     } catch (err) {
       const msg = errorMessage(err);
-      setError(msg.includes('Sessão') ? 'E-mail ou senha incorretos.' : msg);
+      setError(msg.includes('Sessão') ? 'Usuário ou senha incorretos.' : msg);
     } finally {
       setBusy(false);
     }
@@ -37,21 +38,23 @@ export function LoginPage() {
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
-          <Logo size={44} />
+          <BrandMark size={48} />
           <div>
-            <h1>Ativos TI</h1>
-            <p>Monitoramento de lojas e equipamentos</p>
+            <h1>{brand.name || 'Ativos TI'}</h1>
+            <p>{brand.name ? 'Ativos TI · monitoramento de lojas e equipamentos' : 'Monitoramento de lojas e equipamentos'}</p>
           </div>
         </div>
         <label className="field">
-          <span>E-mail</span>
-          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          <span>E-mail ou usuário</span>
+          <input type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email}
+            onChange={(e) => setEmail(e.target.value)} autoFocus aria-describedby="login-user-help" />
+          <small className="help" id="login-user-help">Usuário da rede: EMPRESA\joao ou joao@empresa.local</small>
         </label>
         <label className="field">
           <span>Senha</span>
           <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
-        {error && <div className="alert alert-down">{error}</div>}
+        {error && <div className="alert alert-down" role="alert">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
       </form>
     </div>

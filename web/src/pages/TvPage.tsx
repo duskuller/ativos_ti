@@ -1,7 +1,7 @@
 // Painel em tela cheia para a TV do NOC (sem menu). Acesso por link com chave (?k=).
 import { useEffect, type ReactNode } from 'react';
 import { DashboardView } from '../components/dashboard/DashboardView';
-import { Logo } from '../components/dashboard/DashboardHeader';
+import { BrandMark } from '../lib/branding';
 import { useDashboard } from '../lib/useDashboard';
 import { useIdleCursor } from '../lib/useIdleCursor';
 
@@ -33,7 +33,7 @@ export function TvPage() {
 function TvMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="tv-message">
-      <Logo size={56} />
+      <BrandMark size={56} />
       <h1>{title}</h1>
       {children && <p>{children}</p>}
     </div>

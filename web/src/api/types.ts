@@ -11,7 +11,7 @@ export type ChannelType = 'Email' | 'Teams';
 export type UserRole = 'Admin' | 'Viewer';
 
 // ---- Autenticação ----
-export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean }
+export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean; source?: 'Local' | 'Directory' }
 
 // ---- Painel ----
 export interface DashboardSnapshot {
@@ -157,3 +157,37 @@ export interface OutagesResponse {
 
 // ---- Configurações ----
 export interface Settings { tenantName: string; tvUrl: string }
+
+// ---- Logotipo / marca ----
+export interface Branding { name: string | null; logoVersion: number | null }
+
+// ---- Usuários ----
+export type UserSource = 'Local' | 'Directory';
+export interface UserDto {
+  id: string; name: string; email: string; role: UserRole; source: UserSource; username: string | null;
+  active: boolean; lastLoginAt: string | null; mustChangePassword: boolean; isMe: boolean;
+}
+export interface UserCreate { name: string; email: string; role: UserRole; password: string }
+export interface UserUpdate { name: string; role: UserRole; active: boolean }
+
+// ---- Active Directory ----
+export interface DirectorySettings {
+  enabled: boolean; host: string; port: number; useSsl: boolean; domain: string;
+  netbiosName: string | null; baseDn: string | null; adminGroup: string | null; viewerGroup: string | null;
+}
+export interface DirectorySettingsView extends DirectorySettings { effectiveBaseDn: string | null }
+export interface DirectoryTestResult { ok: boolean; message: string; groups?: string[] | null }
+
+// ---- Varredura de rede ----
+export type ScanStatus = 'Pending' | 'Running' | 'Done' | 'Failed';
+export interface ScanHost {
+  ip: string; hostname: string | null; latencyMs: number | null; openPorts: number[];
+  snmpSysName: string | null; snmpSysDescr: string | null;
+  suggestedCategory: DeviceCategory; suggestedName: string; existingName: string | null;
+}
+export interface ScanView {
+  id: string; siteId: string; target: string; status: ScanStatus; scanned: number; total: number; error: string | null;
+  createdAt: string; startedAt: string | null; finishedAt: string | null; hosts: ScanHost[];
+}
+export interface BulkDevice { ip: string; name: string; category: DeviceCategory; groupId?: string | null; sector?: string | null }
+export interface BulkResult { created: number; skipped: number }

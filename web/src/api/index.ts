@@ -1,6 +1,8 @@
 // Endpoints da API (ver docs/api-contract.md).
 import { request } from './client';
 import type {
+  Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
+  UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   ZabbixImportResult, ZabbixPreview,
@@ -46,6 +48,42 @@ export const api = {
     update: (id: string, input: DeviceInput) =>
       request<DeviceDto>(`/api/devices/${id}`, { method: 'PUT', body: input }),
     remove: (id: string) => request<void>(`/api/devices/${id}`, { method: 'DELETE' }),
+    setEnabled: (id: string, enabled: boolean) =>
+      request<{ id: string; enabled: boolean }>(`/api/devices/${id}/enabled`, { method: 'PATCH', body: { enabled } }),
+    bulk: (siteId: string, devices: BulkDevice[]) =>
+      request<BulkResult>('/api/devices/bulk', { method: 'POST', body: { siteId, devices } }),
+  },
+
+  scans: {
+    start: (siteId: string, target: string) => request<ScanView>('/api/scans', { method: 'POST', body: { siteId, target } }),
+    get: (id: string) => request<ScanView>(`/api/scans/${id}`),
+  },
+
+  users: {
+    list: () => request<UserDto[]>('/api/users'),
+    create: (input: UserCreate) => request<UserDto>('/api/users', { method: 'POST', body: input }),
+    update: (id: string, input: UserUpdate) => request<UserDto>(`/api/users/${id}`, { method: 'PUT', body: input }),
+    resetPassword: (id: string, password: string) =>
+      request<void>(`/api/users/${id}/password`, { method: 'POST', body: { password } }),
+    remove: (id: string) => request<void>(`/api/users/${id}`, { method: 'DELETE' }),
+  },
+
+  directory: {
+    get: () => request<DirectorySettingsView>('/api/settings/directory'),
+    save: (s: DirectorySettings) => request<void>('/api/settings/directory', { method: 'PUT', body: s }),
+    test: (settings: DirectorySettings, username: string, password: string) =>
+      request<DirectoryTestResult>('/api/settings/directory/test', { method: 'POST', body: { settings, username, password } }),
+  },
+
+  branding: {
+    get: () => request<Branding>('/api/branding', { silent401: true }),
+    logoUrl: (v: number) => `/api/branding/logo?v=${v}`,
+    upload: (file: File) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return request<{ logoVersion: number }>('/api/settings/logo', { method: 'POST', body: fd });
+    },
+    removeLogo: () => request<void>('/api/settings/logo', { method: 'DELETE' }),
   },
 
   channels: {

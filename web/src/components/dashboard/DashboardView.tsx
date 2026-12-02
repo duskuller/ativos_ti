@@ -11,6 +11,7 @@ import { MapView } from './MapView';
 import { RenameProvider, useRename } from './StoreRename';
 import { groupIndex, isProblem, useStableOrder } from './siteModel';
 import { Icon } from '../Icon';
+import { useBranding } from '../../lib/branding';
 
 interface Props {
   snapshot: DashboardSnapshot;
@@ -91,6 +92,14 @@ export function DashboardView({ snapshot, connection, tv, canRename = false, onS
       window.history.replaceState(null, '', url);
     }
   }
+
+  // Logotipo/nome podem mudar em Configurações: confere de novo quando o nome muda e a cada minuto.
+  const { refresh: refreshBranding } = useBranding();
+  useEffect(() => { void refreshBranding(); }, [snapshot.tenantName, refreshBranding]);
+  useEffect(() => {
+    const id = window.setInterval(() => void refreshBranding(), 60_000);
+    return () => window.clearInterval(id);
+  }, [refreshBranding]);
 
   const siteNames = useMemo(() => Object.fromEntries(snapshot.sites.map((s) => [s.id, s.name])), [snapshot.sites]);
 

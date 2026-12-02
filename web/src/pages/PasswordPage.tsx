@@ -1,7 +1,7 @@
 // Minha senha: troca da senha do usuário logado (obrigatória no primeiro acesso).
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, errorMessage } from '../api';
+import { api, ApiError, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
 import { Field, PageHeader } from '../components/ui';
@@ -19,6 +19,9 @@ export function PasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  /** Usuário do AD: a senha é a da rede (o servidor responde 400 na troca). */
+  const [directory, setDirectory] = useState<string | null>(
+    me?.source === 'Directory' ? 'Sua senha é a da rede (AD). Troque-a no Windows.' : null);
 
   const longEnough = next.length >= MIN;
   const matches = next.length > 0 && next === confirm;
@@ -37,7 +40,9 @@ export function PasswordPage() {
       await refresh();
       if (forced) navigate('/', { replace: true });
     } catch (err) {
-      setError(errorMessage(err));
+      const msg = errorMessage(err);
+      if (err instanceof ApiError && err.status === 400 && /\bAD\b|rede|Active Directory/i.test(msg)) setDirectory(msg);
+      else setError(msg);
     } finally {
       setBusy(false);
     }
@@ -53,8 +58,8 @@ export function PasswordPage() {
         <div className="alert alert-warn" role="status">
           <Icon name="lock" size={18} />
           <span>
-            <b>Troque a senha inicial para continuar.</b> Ela foi definida na instalação e fica gravada no arquivo de
-            configuração do servidor. Depois de trocar, peça para apagar a senha desse arquivo.
+            <b>Troque a senha inicial para continuar.</b> Ela foi definida por um administrador (ou na instalação).
+            Escolha uma senha só sua.
           </span>
         </div>
       )}
@@ -65,6 +70,13 @@ export function PasswordPage() {
         </div>
       )}
 
+      {directory ? (
+        <section className="panel">
+          <h2 className="panel-title"><Icon name="network" size={18} /> Sua senha é a da rede (AD)</h2>
+          <p className="muted">{directory}</p>
+          <p className="muted">Para trocar, use o Windows (Ctrl+Alt+Del → Alterar uma senha) ou peça à equipe de TI.</p>
+        </section>
+      ) : (
       <form className="panel password-form" onSubmit={submit} noValidate>
         <Field label="Senha atual">
           <input type={type} value={current} onChange={(e) => { setCurrent(e.target.value); setError(null); }}
@@ -101,6 +113,8 @@ export function PasswordPage() {
           <button className="btn btn-primary" disabled={!canSubmit}>{busy ? 'Salvando…' : 'Trocar senha'}</button>
         </div>
       </form>
+      )}
+      <p className="muted small">Entrou com o usuário da rede (AD)? Sua senha é a da rede e não é trocada aqui.</p>
     </div>
   );
 }

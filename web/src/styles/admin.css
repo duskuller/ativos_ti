@@ -123,7 +123,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .row-actions { text-align: right; white-space: nowrap; display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
 .table td.row-actions { display: table-cell; } /* flex numa célula quebra as linhas da tabela */
 .table td.row-actions .icon-btn { margin-left: 4px; }
-.row-disabled { opacity: 0.5; }
+.row-disabled > td:not(.cell-switch) { opacity: 0.5; }
 .strong-link { color: var(--text); font-weight: 600; }
 
 .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
@@ -300,7 +300,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 
 /* Interruptor (liga/desliga) */
 .switch { position: relative; display: inline-flex; flex: none; width: 46px; height: 28px; cursor: pointer; }
-.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; z-index: 1; }
 .switch-track { width: 100%; height: 100%; border-radius: 999px; background: rgba(120, 120, 128, 0.32); transition: background .2s; }
 .switch-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.04); transition: transform .2s; }
 .switch input:checked + .switch-track { background: var(--ok); }
@@ -329,3 +329,58 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .panel-help { margin: -6px 0 14px; color: var(--muted); }
 .subhead { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 20px 0 8px; }
 .inline-error { color: var(--down-ink); font-size: 13px; font-weight: 600; margin-top: 6px; }
+.nav-item.nav-sub { padding-left: 40px; font-size: 13.5px; }
+.nav-item.nav-sub svg { width: 16px; height: 16px; }
+.sidebar-role { color: var(--muted); }
+
+/* Logotipo (Configurações → Empresa) */
+.logo-upload { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.logo-upload-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); display: block; margin-bottom: 8px; }
+.logo-upload-row { display: flex; gap: 16px; align-items: flex-start; }
+.logo-preview { min-width: 84px; height: 84px; padding: 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--border); display: grid; place-items: center; }
+.logo-upload-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.settings-links { padding: 6px; }
+.list-link { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--text); }
+.list-link:hover { background: var(--panel-2); text-decoration: none; }
+.list-link > svg:first-child { color: var(--accent); flex: none; }
+.list-link > svg:last-child { color: var(--ink-3); margin-left: auto; }
+.list-link span { display: flex; flex-direction: column; }
+.list-link small { color: var(--muted); font-size: 12.5px; }
+.role-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--border-2); color: var(--text-2); white-space: nowrap; }
+.role-badge.role-admin { background: var(--accent-bg); border-color: rgba(0,122,255,.25); color: var(--accent); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0 8px; }
+.switch-row > span { display: flex; flex-direction: column; }
+.grid-host { grid-template-columns: 1fr 140px; }
+.group-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-sm { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border-2); color: var(--text-2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.chip-sm.accent { background: var(--accent-bg); border-color: rgba(0,122,255,.25); color: var(--accent); }
+@media (max-width: 900px) { .grid-host { grid-template-columns: 1fr; } }
+
+/* Equipamentos: adicionar por IP */
+.quick-add { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; margin-bottom: 14px; }
+.quick-add-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+.quick-add-title svg { color: var(--accent); }
+.quick-add-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.quick-add-row select { width: auto; min-width: 170px; flex: 0 1 220px; }
+.quick-add-row .qa-ip { flex: 0 1 180px; }
+.quick-add-row .qa-name { flex: 1 1 200px; }
+.quick-add-msg { margin-top: 8px; font-size: 13px; font-weight: 500; }
+.cell-switch { width: 1%; }
+.btn.disabled { opacity: .5; pointer-events: none; }
+
+/* Procurar na rede */
+.scan-form-row { display: grid; grid-template-columns: minmax(180px, 280px) minmax(220px, 1fr) auto; gap: 12px; align-items: start; }
+.scan-form-action { padding-top: 23px; }
+.scan-form .field { margin-bottom: 4px; }
+.scan-status { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
+.scan-bar { height: 8px; margin-bottom: 14px; }
+.scan-fill { background: var(--accent); }
+.scan-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.scan-table td { vertical-align: top; }
+.scan-table input:not([type=checkbox]), .scan-table select { padding: 6px 9px; }
+.scan-table .cell-check { width: 1%; padding-top: 16px; }
+.scan-existing td { background: var(--panel-2); }
+.scan-existing-note { color: var(--warn-ink); font-weight: 600; margin-top: 4px; }
+.scan-secondary { margin-top: 4px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.port-chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+@media (max-width: 900px) { .scan-form-row { grid-template-columns: 1fr; } .scan-form-action { padding-top: 0; } }

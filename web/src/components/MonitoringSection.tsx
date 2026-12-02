@@ -3,18 +3,9 @@ import { useState } from 'react';
 import { api, errorMessage, type CustomGroup, type DeviceCategory, type GroupsResponse } from '../api';
 import { useAsync } from '../lib/useAsync';
 import { GroupIcon, Icon } from './Icon';
-import { ErrorBox, Loading } from './ui';
+import { ErrorBox, Loading, Switch } from './ui';
 
 const count = (n: number) => (n === 1 ? '1 equipamento' : `${n} equipamentos`);
-
-function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <span className="switch">
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
-      <span className="switch-track" aria-hidden />
-    </span>
-  );
-}
 
 function IconPicker({ icons, value, onChange, label }: { icons: string[]; value: string; onChange: (v: string) => void; label: string }) {
   return (

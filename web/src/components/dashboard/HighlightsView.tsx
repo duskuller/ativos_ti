@@ -47,8 +47,9 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
       {attention.length > 0 && (
         <>
           <h2 className="section-h">Precisam de atenção <span className="count">{attention.length}</span></h2>
-          <section className="attention" aria-label="Lojas que precisam de atenção">
-            {attention.map((s) => <AttentionCard key={s.id} site={s} groups={groups} now={now} max={attention.length > 5 ? 2 : 3} />)}
+          {/* Muitas lojas ao mesmo tempo (ex.: queda geral da operadora): cartões compactos, sem a lista de itens. */}
+          <section className={`attention${attention.length > 10 ? ' compact' : ''}`} aria-label="Lojas que precisam de atenção">
+            {attention.map((s) => <AttentionCard key={s.id} site={s} groups={groups} now={now} max={attention.length > 10 ? 0 : attention.length > 5 ? 2 : 3} />)}
           </section>
         </>
       )}
@@ -95,12 +96,20 @@ function AttentionCard({ site, groups, now, max }: { site: SiteView; groups: Map
           <div className={`store-sub ${tone}`}>{cardSubtitle(site, now)}</div>
         </div>
       </div>
+      {max === 0 && site.status === 'LinkDown' && (
+        <div className="store-line down"><b>{(gatewayItem(site) ?? items[0])?.name ?? 'Link'}</b> · sem resposta · {plural(site.unreachable, 'sem acesso', 'sem acesso')}</div>
+      )}
+      {max === 0 && items[0] && site.status !== 'LinkDown' && (
+        <div className={`store-line ${itemTone(items[0])}`} title={`${items[0].name} · ${itemReason(items[0])}`}>
+          <b>{items[0].name}</b> · {itemReason(items[0])}{items.length > 1 ? ` · +${items.length - 1}` : ''}
+        </div>
+      )}
       {shown.length > 0 && (
         <div className="items">
           {shown.map((i) => <ItemRow key={i.deviceId} item={i} group={groups.get(i.groupKey)} now={now} linkDown={site.status === 'LinkDown'} unreachable={site.unreachable} />)}
         </div>
       )}
-      {items.length > max && <div className="more">+{plural(items.length - max, 'item', 'itens')}</div>}
+      {max > 0 && items.length > max && <div className="more">+{plural(items.length - max, 'item', 'itens')}</div>}
     </article>
   );
 }

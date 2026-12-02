@@ -12,7 +12,8 @@ namespace NetMap.Server.Endpoints;
 public static class AuthEndpoints
 {
     public sealed record LoginInput(string Email, string Password);
-    public sealed record MeDto(string Name, string Email, UserRole Role, string TenantName, bool MustChangePassword = false);
+    public sealed record MeDto(string Name, string Email, UserRole Role, string TenantName, bool MustChangePassword = false,
+        UserSource Source = UserSource.Local);
     public sealed record ChangePasswordInput(string CurrentPassword, string NewPassword);
 
     // Hash de uma senha qualquer: usado quando o e-mail não existe, para a resposta levar o mesmo tempo
@@ -142,11 +143,14 @@ public static class AuthEndpoints
         {
             var tenantId = Guid.Parse(user.FindFirstValue(Claims.Tenant)!);
             var tenant = await db.Tenants.FirstAsync(t => t.Id == tenantId);
-            var mustChange = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) &&
-                await db.Users.Where(u => u.Id == uid).Select(u => u.MustChangePassword).FirstOrDefaultAsync();
+            var info = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)
+                ? await db.Users.Where(u => u.Id == uid).Select(u => new { u.MustChangePassword, u.Source }).FirstOrDefaultAsync()
+                : null;
+            var mustChange = info?.MustChangePassword ?? false;
             return Results.Ok(new MeDto(user.FindFirstValue(ClaimTypes.Name) ?? "",
                 user.FindFirstValue(ClaimTypes.Email) ?? "",
-                Enum.Parse<UserRole>(user.FindFirstValue(ClaimTypes.Role) ?? nameof(UserRole.Viewer)), tenant.Name, mustChange));
+                Enum.Parse<UserRole>(user.FindFirstValue(ClaimTypes.Role) ?? nameof(UserRole.Viewer)), tenant.Name, mustChange,
+                info?.Source ?? UserSource.Local));
         }).RequireAuthorization();
 
         // Modo TV: o link com a chave cria uma sessão somente leitura e abre o painel.
@@ -177,7 +181,7 @@ public static class AuthEndpoints
         var tenant = await db.Tenants.FirstAsync(t => t.Id == user.TenantId);
         await SignInAsync(http, user.Id.ToString(), user.Name, user.Email, user.Role, tenant.Id,
             stamp: SessionValidation.StampOf(user.SecurityStamp));
-        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword));
+        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword, user.Source));
     }
 
     private static Task SignInAsync(HttpContext http, string id, string name, string email, UserRole role, Guid tenantId,

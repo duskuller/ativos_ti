@@ -21,8 +21,8 @@ export function DashboardPage() {
         connection={connection}
         tv={false}
         canRename={me?.role === 'Admin'}
-        siteLink={(id) => `/unidades/${id}`}
-        onSiteClick={(s) => navigate(`/unidades/${s.id}`)}
+        siteLink={me?.role === 'Admin' ? (id) => `/unidades/${id}` : undefined}
+        onSiteClick={me?.role === 'Admin' ? (s) => navigate(`/unidades/${s.id}`) : undefined}
       />
     </div>
   );

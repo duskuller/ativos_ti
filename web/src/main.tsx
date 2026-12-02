@@ -6,13 +6,21 @@ import './styles/base.css';
 import './styles/dashboard.css';
 import './styles/admin.css';
 import { App } from './App';
-import { AuthProvider } from './auth';
+import { AuthProvider, useAuth } from './auth';
+import { BrandingProvider } from './lib/branding';
+
+function WithBranding({ children }: { children: React.ReactNode }) {
+  const { me } = useAuth();
+  return <BrandingProvider userKey={me ? `${me.email}|${me.tenantName}` : ''}>{children}</BrandingProvider>;
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <WithBranding>
+          <App />
+        </WithBranding>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>,

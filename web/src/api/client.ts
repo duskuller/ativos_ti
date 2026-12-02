@@ -22,11 +22,13 @@ interface RequestOptions {
 }
 
 export async function request<T>(url: string, opts: RequestOptions = {}): Promise<T> {
+  // FormData (upload): o navegador define o Content-Type multipart sozinho.
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const res = await fetch(url, {
     method: opts.method ?? 'GET',
     credentials: 'include',
-    headers: opts.body !== undefined ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
-    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    headers: opts.body !== undefined && !isForm ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
   });
 
   if (res.status === 401) {

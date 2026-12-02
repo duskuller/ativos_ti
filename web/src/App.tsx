@@ -1,11 +1,14 @@
 // Rotas da aplicação.
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAuth } from './auth';
+import { RequireAdmin, RequireAuth } from './auth';
 import { AdminLayout } from './components/AdminLayout';
 import { AgentsPage } from './pages/AgentsPage';
 import { ChannelsPage } from './pages/ChannelsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DevicesPage } from './pages/DevicesPage';
+import { DirectoryPage } from './pages/DirectoryPage';
+import { NetworkScanPage } from './pages/NetworkScanPage';
+import { UsersPage } from './pages/UsersPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { PasswordPage } from './pages/PasswordPage';
@@ -22,14 +25,17 @@ export function App() {
       <Route path="/tv" element={<TvPage />} />
       <Route element={<RequireAuth><AdminLayout /></RequireAuth>}>
         <Route index element={<DashboardPage />} />
-        <Route path="/unidades/:id" element={<SiteDetailPage />} />
-        <Route path="/cadastro/unidades" element={<SitesPage />} />
-        <Route path="/cadastro/equipamentos" element={<DevicesPage />} />
-        <Route path="/historico" element={<HistoryPage />} />
-        <Route path="/cadastro/importar-zabbix" element={<ZabbixImportPage />} />
-        <Route path="/cadastro/avisos" element={<ChannelsPage />} />
-        <Route path="/cadastro/agentes" element={<AgentsPage />} />
-        <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/unidades/:id" element={<RequireAdmin><SiteDetailPage /></RequireAdmin>} />
+        <Route path="/cadastro/unidades" element={<RequireAdmin><SitesPage /></RequireAdmin>} />
+        <Route path="/cadastro/equipamentos" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
+        <Route path="/historico" element={<RequireAdmin><HistoryPage /></RequireAdmin>} />
+        <Route path="/cadastro/importar-zabbix" element={<RequireAdmin><ZabbixImportPage /></RequireAdmin>} />
+        <Route path="/cadastro/avisos" element={<RequireAdmin><ChannelsPage /></RequireAdmin>} />
+        <Route path="/cadastro/agentes" element={<RequireAdmin><AgentsPage /></RequireAdmin>} />
+        <Route path="/configuracoes" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
+        <Route path="/cadastro/equipamentos/procurar" element={<RequireAdmin><NetworkScanPage /></RequireAdmin>} />
+        <Route path="/configuracoes/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
+        <Route path="/configuracoes/active-directory" element={<RequireAdmin><DirectoryPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

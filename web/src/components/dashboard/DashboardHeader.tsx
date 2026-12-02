@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { RealtimeState } from '../../realtime';
 import { Icon } from '../Icon';
+import { BrandMark } from '../../lib/branding';
 
 export type DashView = 'destaques' | 'completa' | 'mapa';
 
@@ -25,7 +26,7 @@ export function TopBar({ tenantName, storeCount, headline, calm, view, onView, c
   return (
     <header className="topbar">
       <div className="brand">
-        <Logo size={40} />
+        <BrandMark size={40} className="logo" />
         <div className="brand-text">
           <div className="brand-name">Ativos TI</div>
           <div className="brand-sub">{tenantName} · {storeCount} {storeCount === 1 ? 'loja' : 'lojas'}</div>

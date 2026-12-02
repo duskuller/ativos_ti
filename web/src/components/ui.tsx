@@ -127,3 +127,13 @@ export function PercentBar({ percent, tone }: { percent: number | null; tone?: '
     </div>
   );
 }
+
+/** Interruptor liga/desliga (role="switch"); o texto vai no aria-label. */
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <span className="switch">
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />
+      <span className="switch-track" aria-hidden />
+    </span>
+  );
+}

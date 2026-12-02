@@ -22,7 +22,7 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Autenticação
 - `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
 - `POST /api/auth/logout` → `204`
-- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory"}` | `401`
 - `POST /api/auth/password` `{currentPassword, newPassword}` → `204` | `400 {error}` (senha atual errada, nova senha fraca
   ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
   Troca o carimbo de segurança do usuário: as outras sessões dele são encerradas (em até 30 s).
