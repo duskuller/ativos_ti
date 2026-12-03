@@ -32,7 +32,17 @@ por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volt
 - **Histórico** de quedas com duração e **disponibilidade (%)**.
 - Faixa **"Monitoramento parado"** se o agente parar — nunca um verde enganoso.
 - **Importação do Zabbix 6.0** (lojas e equipamentos) com prévia e revisão.
+- **Servidores**: serviços de cada servidor (portas), uso de **CPU, memória e disco** por SNMP com limites, e
+  destaque próprio na TV (com problema = cartão grande; OK = quadradinho verde, cabem dezenas).
+- **Nobreaks** (na bateria, carga e autonomia pelo UPS-MIB/APC) e **sensores de temperatura** (OID e limites
+  de atenção/crítico) — avisa quando falta energia ou o data center esquenta.
+- **23 tipos de equipamento**, incluindo PDVs, SAT/NFC-e, DVR/NVR, relógios de ponto, controle de acesso,
+  rádios/enlaces, PABX e storage/NAS.
 - Pronto para **várias empresas** (multi-tenant) — base para o SaaS.
+
+Apresentação: [PDF](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
+[vídeo com música](docs/apresentacao/Ativos-TI-apresentacao.mp4) ·
+[vídeo sem áudio](docs/apresentacao/Ativos-TI-apresentacao-sem-audio.mp4).
 
 ## Como funciona
 
@@ -83,6 +93,32 @@ powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
 ./deploy/publish.sh                                                # Linux
 ```
 
+## Como usar
+
+1. **Entre** no endereço do servidor com o administrador criado na instalação (o sistema pede para trocar a
+   senha no primeiro acesso).
+2. **Lojas**: cadastre a matriz e as filiais (ou importe do Zabbix em *Importar do Zabbix*).
+3. **Agentes**: crie a chave do agente e instale o agente numa máquina dentro da rede
+   ([guia 3](docs/instalacao/03-instalar-agente.md)).
+4. **Equipamentos**: use **Adicionar por IP** ou **Procurar na rede**; marque o roteador de cada loja como
+   *porta de entrada* (é ele que define "LINK FORA").
+5. **Configurações → O que monitorar**: deixe ligados só os tipos que interessam.
+6. **Avisos**: crie os canais (e-mail, Teams, Telegram) e escolha os níveis de cada um. Configure o servidor de
+   e-mail em *Configurações → E-mail*.
+7. **TV**: copie o *link da TV* em *Configurações* e abra no navegador da TV em tela cheia
+   ([guia 6](docs/instalacao/06-tv-modo-painel.md)).
+
+## Segurança
+
+- **Nenhum segredo fica no repositório.** Os arquivos `appsettings.json` e `.env.example` trazem só valores de
+  exemplo (`TROQUE-ESTA-SENHA`); as senhas reais são pedidas pelos instaladores e gravadas em
+  `appsettings.Production.json` (IIS) ou `deploy/docker/.env` (VPS), que estão no `.gitignore`.
+- `appsettings.Development.json` tem apenas credenciais de **desenvolvimento local** (`admin123`, banco
+  `netmap/netmap`) — nunca use em produção.
+- Chaves de agente são guardadas com *hash*; senha do e-mail e tokens do Telegram/Teams ficam cifrados no banco.
+- Os nomes de lojas, IPs e equipamentos que aparecem nas imagens e no modo demonstração são **fictícios**.
+- Encontrou uma falha de segurança? Avise o mantenedor em particular (não abra uma *issue* pública).
+
 ## Para desenvolvedores
 
 Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+. Os projetos de código mantêm o nome interno `NetMap.*`.
@@ -112,3 +148,10 @@ Documentos de projeto:
 - [Desenho da fase 1](docs/superpowers/specs/2026-11-30-netmap-monitoramento-design.md)
 - [Contrato da API](docs/api-contract.md)
 - [CLAUDE.md](CLAUDE.md) — guia para quem mantém o código (o Claude).
+
+## Licença
+
+Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE). Você pode usar, copiar, modificar e distribuir,
+mantendo o aviso de copyright. O software é fornecido "como está", sem garantia.
+
+A trilha sonora do vídeo de apresentação pertence aos seus autores e **não** está coberta pela licença MIT.

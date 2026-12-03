@@ -53,7 +53,7 @@ Menu **Configurações → E-mail** (servidor SMTP):
 | Servidor (host) | `smtp.office365.com` | `smtp.gmail.com` | ex.: `smtp.empresa.local` |
 | Porta | `587` | `587` | `25` (ou o que o relay usar) |
 | Criptografia | STARTTLS (587) | STARTTLS (587) | STARTTLS se o relay aceitar; senão "Sem criptografia" |
-| Usuário | `ativosti@empresa.com.br` | `ativosti@gmail.com` | (vazio) |
+| Usuário | `ativosti@empresa.com.br` | `seu.email@gmail.com` | (vazio) |
 | Senha | senha da caixa | **senha de app** (abaixo) | (vazio) |
 | Remetente (From) | o mesmo endereço do usuário | o mesmo endereço do usuário | ex.: `ativosti@empresa.com.br` |
 
