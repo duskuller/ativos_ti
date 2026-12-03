@@ -51,6 +51,7 @@ public static class AdminEndpoints
         {
             var email = (input.Email ?? "").Trim().ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(input.Name)) return Problem("Informe o nome.");
+            if (!Enum.IsDefined(input.Role)) return Problem("Perfil inválido.");
             if (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@')) return Problem("Informe um e-mail válido.");
             if (await db.Users.IgnoreQueryFilters().AnyAsync(x => x.Email == email)) return Problem("Já existe um usuário com esse e-mail.");
             if (PasswordRules.Validate(input.Password, email) is { } pw) return Problem(pw);
@@ -70,6 +71,7 @@ public static class AdminEndpoints
             var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id);
             if (user is null) return Results.NotFound();
             if (string.IsNullOrWhiteSpace(input.Name)) return Problem("Informe o nome.");
+            if (!Enum.IsDefined(input.Role)) return Problem("Perfil inválido.");
             var losingAdmin = user.Role == UserRole.Admin && user.Active && (input.Role != UserRole.Admin || !input.Active);
             if (losingAdmin && user.Id == UserId(u)) return Problem("Você não pode tirar o seu próprio acesso de administrador.");
             if (losingAdmin && await db.Users.CountAsync(x => x.Role == UserRole.Admin && x.Active) <= 1)
@@ -124,6 +126,10 @@ public static class AdminEndpoints
             var d = await db.DirectorySettings.FirstOrDefaultAsync();
             if (d is null) { d = new DirectorySettings { TenantId = Tenant(u) }; db.DirectorySettings.Add(d); }
             Apply(d, input);
+            // O login escolhe o AD pelo domínio digitado (joao@empresa.local, EMPRESA\joao). Com várias empresas no
+            // mesmo servidor (SaaS), um domínio já usado por outra empresa desviaria logins e senhas para o AD errado.
+            if (d.Enabled && await DirectoryDomainTakenAsync(db, d))
+                return Problem("Esse domínio do AD já está em uso por outra empresa neste servidor.");
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
@@ -367,6 +373,15 @@ public static class AdminEndpoints
         if (b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P')
             return "image/webp";
         return null;
+    }
+
+    /// <summary>Outra empresa já usa este domínio (DNS ou NetBIOS) num AD ativo? Busca sem filtro só para comparar.</summary>
+    internal static async Task<bool> DirectoryDomainTakenAsync(AppDb db, DirectorySettings mine)
+    {
+        var others = await db.DirectorySettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.TenantId != mine.TenantId && x.Enabled).ToListAsync();
+        return others.Any(o => DirectoryRules.Matches(o, mine.Domain) ||
+                               (mine.NetbiosName is { } nb && DirectoryRules.Matches(o, nb)));
     }
 
     private static string? ValidateDirectory(DirectoryInput i)

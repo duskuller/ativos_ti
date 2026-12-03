@@ -115,6 +115,34 @@ public static class OutboundGuard
         return handler;
     }
 
+    /// <summary>
+    /// Para conexões que não passam pelo HttpClient (SMTP/MailKit, LDAP): resolve o host e devolve os IPs
+    /// permitidos, ou null se algum for proibido pela política (Security:AllowPrivateOutbound).
+    /// </summary>
+    public static async Task<IPAddress[]?> ResolveAllowedAsync(string host, bool allowPrivate, CancellationToken ct)
+    {
+        IPAddress[] addresses;
+        try { addresses = await ResolveAsync(host, ct); }
+        catch (SocketException) { return []; } // nome não existe: quem chamou trata como "inacessível"
+        return addresses.Any(a => IsBlocked(a, allowPrivate)) ? null : addresses;
+    }
+
+    /// <summary>Abre um socket TCP já conectado a um dos IPs verificados (evita DNS rebinding entre a checagem e a conexão).</summary>
+    public static async Task<Socket> ConnectSocketAsync(IPAddress[] addresses, int port, CancellationToken ct)
+    {
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(addresses, port, ct);
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
     private static async Task<IPAddress[]> ResolveAsync(string host, CancellationToken ct)
     {
         var h = host.Trim('[', ']');
@@ -297,6 +325,41 @@ public static class SessionValidation
         // Sessão aberta antes de uma troca de senha (carimbo diferente) é encerrada.
         return user is not null && user.Active && user.TenantId == tenantId && user.Role.ToString() == role &&
                stamp is not null && StampOf(user.SecurityStamp) == stamp;
+    }
+}
+
+/// <summary>
+/// Troca de senha obrigatória (senha inicial ou redefinida pelo admin) garantida no servidor, não só na tela:
+/// enquanto <see cref="User.MustChangePassword"/> estiver marcado, a sessão só acessa /api/auth/* (me, troca de senha,
+/// sair) e a marca da empresa; o resto da API e o tempo real respondem 403.
+/// </summary>
+public static class PasswordChangeGate
+{
+    public const string Message = "Troque a sua senha antes de continuar (Minha senha).";
+    private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(30);
+
+    /// <summary>Caminhos que exigem a senha já trocada.</summary>
+    public static bool AppliesTo(PathString path) =>
+        (path.StartsWithSegments("/api") || path.StartsWithSegments("/hubs")) &&
+        !path.StartsWithSegments("/api/auth") && !path.StartsWithSegments("/api/branding") &&
+        !path.StartsWithSegments("/api/tv") && !path.StartsWithSegments("/api/agent");
+
+    public static async Task<bool> MustChangeAsync(AppDb db, Guid userId, CancellationToken ct = default) =>
+        await db.Users.IgnoreQueryFilters().Where(u => u.Id == userId).Select(u => u.MustChangePassword).FirstOrDefaultAsync(ct);
+
+    public static async Task<bool> IsBlockedAsync(HttpContext ctx)
+    {
+        if (ctx.User.Identity?.IsAuthenticated != true || !AppliesTo(ctx.Request.Path)) return false;
+        if (!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return false; // TV
+        // O carimbo muda ao trocar a senha: a chave nova força uma consulta nova (libera na hora).
+        var key = $"mustpw|{userId}|{ctx.User.FindFirstValue(SessionValidation.StampClaim)}";
+        var cache = ctx.RequestServices.GetRequiredService<IMemoryCache>();
+        if (!cache.TryGetValue(key, out bool must))
+        {
+            must = await MustChangeAsync(ctx.RequestServices.GetRequiredService<AppDb>(), userId, ctx.RequestAborted);
+            cache.Set(key, must, CacheFor);
+        }
+        return must;
     }
 }
 

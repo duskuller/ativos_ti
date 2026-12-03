@@ -34,6 +34,7 @@ Esta página trata de **levar uma instalação que já roda no IIS** para a VPS 
    - **Active Directory**: a VPS normalmente não alcança o AD → use usuários locais (ou uma VPN).
    - **Relay SMTP interno**: troque por Microsoft 365 / Gmail / provedor em **Configurações → E-mail**.
    - **Importar do Zabbix** interno: só com VPN e `ALLOW_PRIVATE_OUTBOUND=true` no `.env`.
+   - **Login pelo AD** e **servidor de e-mail** internos (IP privado): idem — só com VPN e `ALLOW_PRIVATE_OUTBOUND=true`.
 8. Desligue o site antigo no IIS (para não haver dois servidores ativos): **Gerenciador do IIS** → **Sites** →
    **AtivosTI** → **Parar**.
 

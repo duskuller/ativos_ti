@@ -74,10 +74,18 @@ public static class DirectoryRules
 }
 
 /// <summary>Login no AD por LDAP: faz o bind com o próprio usuário e lê nome, e-mail e grupos.</summary>
-public sealed class LdapDirectoryAuthenticator(ILogger<LdapDirectoryAuthenticator> log) : IDirectoryAuthenticator
+public sealed class LdapDirectoryAuthenticator(ILogger<LdapDirectoryAuthenticator> log,
+    Microsoft.Extensions.Options.IOptions<SecurityOptions> security) : IDirectoryAuthenticator
 {
-    public Task<DirectoryLogin> AuthenticateAsync(DirectorySettings d, string username, string password, CancellationToken ct) =>
-        Task.Run(() => Authenticate(d, username, password), ct);
+    public async Task<DirectoryLogin> AuthenticateAsync(DirectorySettings d, string username, string password, CancellationToken ct)
+    {
+        // O servidor do AD é digitado na tela: mesma proteção contra SSRF do Zabbix/Teams (no SaaS, sem rede interna).
+        var allowed = await OutboundGuard.ResolveAllowedAsync(d.Host, security.Value.AllowPrivateOutbound, ct);
+        if (allowed is null)
+            return new(DirectoryResult.Error, null,
+                "Servidor do AD não permitido pela política de segurança do servidor (Security:AllowPrivateOutbound).");
+        return await Task.Run(() => Authenticate(d, username, password), ct);
+    }
 
     private DirectoryLogin Authenticate(DirectorySettings d, string username, string password)
     {

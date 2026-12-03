@@ -28,6 +28,8 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
   ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
   Troca o carimbo de segurança do usuário: as outras sessões dele são encerradas (em até 30 s).
   Se `mustChangePassword` for true, o frontend leva o usuário para `/minha-senha` antes de qualquer outra tela.
+  O servidor também garante isso: enquanto `mustChangePassword` for true, qualquer rota de `/api` fora de `/api/auth/*`
+  e `/api/branding*` (e o hub `/hubs/status`) responde `403 {error}`.
 - `GET /api/tv/enter?k=TOKEN[&visao=destaques|completa|mapa]` → define cookie de visualização (papel Viewer) e redireciona para `/tv`.
   A rota `/tv` do frontend mostra o painel em tela cheia, sem menu. Se `/api/dashboard` der 401 e a URL tiver `?k=`,
   o frontend redireciona para `/api/tv/enter?k=...`.
@@ -100,6 +102,8 @@ Usuários do AD aparecem com `source: "Directory"` depois do primeiro login; o p
 ## Login pelo Active Directory (Configurações → Active Directory) — Admin
 - `GET /api/settings/directory` → `{ enabled; host; port; useSsl; domain; netbiosName; baseDn; adminGroup; viewerGroup; effectiveBaseDn }`
 - `PUT /api/settings/directory` `{enabled, host, port, useSsl, domain, netbiosName?, baseDn?, adminGroup?, viewerGroup?}` → `204` | `400 {error}`
+  (`400` também se o domínio/NetBIOS já estiver num AD ativo de outra empresa do mesmo servidor, ou, no login e no teste,
+  se o host do AD for proibido por `Security:AllowPrivateOutbound`; o mesmo vale para o servidor SMTP da tela).
 - `POST /api/settings/directory/test` `{ settings: <mesmo corpo do PUT>, username, password }` → `{ ok: boolean; message: string; groups?: string[] }`
 Login (`POST /api/auth/login`, campo `email` = "e-mail ou usuário"): usuário local pelo e-mail; senão AD com `EMPRESA\joao`,
 `joao@empresa.local` ou `joao`. Grupo de administradores → Admin; grupo de visualização (ou qualquer usuário, se vazio) → Viewer;

@@ -192,7 +192,7 @@ backup do banco já leva tudo.
 | `DB_PASSWORD` | Senha do banco (gerada). **Não troque** depois de instalado (o banco já foi criado com ela). |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `TENANT_NAME` | Primeiro administrador e empresa. Só valem no **primeiro início** (banco vazio). Mudar aqui depois **não** muda a senha de ninguém — troque pelo sistema (**Minha senha** / **Configurações → Usuários**). |
 | `SMTP_*` | Opcional. O normal é configurar o e-mail na tela (**Configurações → E-mail**). |
-| `ALLOW_PRIVATE_OUTBOUND` | `false` (padrão na VPS): o servidor não acessa endereços de rede privada — protege a VPS. Só coloque `true` se a VPS tiver VPN com a empresa e você precisar importar de um Zabbix interno. |
+| `ALLOW_PRIVATE_OUTBOUND` | `false` (padrão na VPS): o servidor não acessa endereços de rede privada — protege a VPS. Vale também para o servidor de e-mail (SMTP) e o Active Directory digitados na tela: com `false`, eles precisam ter endereço público. Só coloque `true` se a VPS tiver VPN com a empresa e você precisar de um Zabbix, SMTP ou AD interno. |
 | `DEMO_ENABLED` | Sempre `false` (o `true` cria lojas falsas de demonstração). |
 
 Depois de editar: `cd /opt/ativosti/deploy/docker && docker compose up -d`.

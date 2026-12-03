@@ -23,8 +23,9 @@ public static class Discovery
         {
             var parts = t.Split('-', 2, StringSplitOptions.TrimEntries);
             if (!TryV4(parts[0], out var a) || !TryV4(parts[1], out var b) || b < a) { error = "Faixa inválida. Use 10.2.1.10-10.2.1.50."; return false; }
-            if (b - a + 1 > MaxHosts) { error = $"Faixa grande demais (máximo {MaxHosts} endereços)."; return false; }
-            for (var x = a; x <= b; x++) ips.Add(ToIp(x));
+            // Contas em long: com uint, "x.x.x.250-255.255.255.255" estourava (x++ voltava a 0) e o laço não terminava.
+            if ((long)b - a + 1 > MaxHosts) { error = $"Faixa grande demais (máximo {MaxHosts} endereços)."; return false; }
+            for (long x = a; x <= b; x++) ips.Add(ToIp((uint)x));
             return true;
         }
 
@@ -35,9 +36,9 @@ public static class Discovery
         var size = 1L << (32 - prefix);
         if (size > MaxHosts + 2) { error = $"Faixa grande demais (máximo /22, {MaxHosts} endereços)."; return false; }
         var net = baseIp & (uint)(0xFFFFFFFFL << (32 - prefix));
-        var first = size > 2 ? net + 1 : net;
-        var last = size > 2 ? net + (uint)size - 2 : net + (uint)size - 1;
-        for (var x = first; x <= last; x++) ips.Add(ToIp(x));
+        long first = size > 2 ? net + 1L : net;
+        long last = size > 2 ? net + size - 2 : net + size - 1;
+        for (var x = first; x <= last; x++) ips.Add(ToIp((uint)x));
         return true;
     }
 

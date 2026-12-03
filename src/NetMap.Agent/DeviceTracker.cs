@@ -34,12 +34,28 @@ public sealed class DeviceTracker
     private bool _qualityBad;
     private string? _warning;
     private bool _preferTcp;
+    private readonly Dictionary<(string Name, int Port), ServiceState> _services = [];
+    private ResourceUsage? _resources;
+    private int _resourceFailures;
+    private int _resourceBusy;
+    private ResourceEvaluation _resourceEval = ResourceEvaluation.None;
+
+    /// <summary>Leituras de recursos seguidas sem resposta até descartar a última leitura boa.</summary>
+    public const int ResourceFailuresToDrop = 3;
+
+    private sealed class ServiceState(ServiceCheck check, AgentConfig config)
+    {
+        public ServiceCheck Check { get; } = check;
+        public Hysteresis Hysteresis { get; } = new(config.FailuresToDown, config.SuccessesToUp);
+        public double? LatencyMs { get; set; }
+    }
 
     public DeviceTracker(AgentDevice device, AgentConfig config, DateTimeOffset now)
     {
         Device = device;
         _config = config;
         _hysteresis = new Hysteresis(config.FailuresToDown, config.SuccessesToUp);
+        SyncServices(device.Services, config, false);
         Since = now;
         Recompute(now);
     }
@@ -64,6 +80,10 @@ public sealed class DeviceTracker
     // Agendamento das consultas SNMP (controlado pelo MonitorEngine).
     public DateTimeOffset? LastPrinterPoll { get; set; }
     public DateTimeOffset? LastPortDiagnosis { get; set; }
+    public DateTimeOffset? LastResourcePoll { get; set; }
+
+    public bool TryBeginResourcePoll() => Interlocked.CompareExchange(ref _resourceBusy, 1, 0) == 0;
+    public void EndResourcePoll() => Volatile.Write(ref _resourceBusy, 0);
 
     /// <summary>Marca a consulta SNMP da impressora como em andamento. False se já estava.</summary>
     public bool TryBeginPrinterPoll() => Interlocked.CompareExchange(ref _snmpBusy, 1, 0) == 0;
@@ -88,14 +108,18 @@ public sealed class DeviceTracker
             if (device.Ip != Device.Ip || device.Method != Device.Method || device.TcpPort != Device.TcpPort)
                 return false;
 
-            if (config.FailuresToDown != _config.FailuresToDown || config.SuccessesToUp != _config.SuccessesToUp)
-                _hysteresis = Seed(config, _hysteresis.IsUp);
+            var limitsChanged = config.FailuresToDown != _config.FailuresToDown || config.SuccessesToUp != _config.SuccessesToUp;
+            if (limitsChanged) _hysteresis = Seed(config, _hysteresis.IsUp);
+            SyncServices(device.Services, config, limitsChanged);
+            if (device.Resources is null || device.Snmp is null || device.Snmp != Device.Snmp)
+                ClearResources();
 
             if (device.Uplink != Device.Uplink) { _portDiagnosis = null; LastPortDiagnosis = null; }
             if (device.Snmp != Device.Snmp || device.Category != Device.Category) { _printer = null; LastPrinterPoll = null; }
 
             Device = device;
             _config = config;
+            _resourceEval = ResourceRules.Evaluate(_resources, device.Resources, _resourceEval.Bad);
             Recompute(now);
             return true;
         }
@@ -123,17 +147,89 @@ public sealed class DeviceTracker
                 _printer = null;
                 LastPrinterPoll = null;
                 LastPortDiagnosis = null;
+                ClearResources();
+                SyncServices(Device.Services, _config, reset: true); // serviços recomeçam do zero quando voltar
             }
             else if (changed && _hysteresis.IsUp == true)
             {
                 _portDiagnosis = null;
                 LastPortDiagnosis = null;
                 LastPrinterPoll = null; // voltou: lê a impressora na próxima oportunidade
+                LastResourcePoll = null;
             }
             Recompute(now);
             return changed && _hysteresis.IsUp == false;
         }
     }
+
+    /// <summary>
+    /// Resultado dos testes de serviço (porta TCP) deste ciclo; null = sucesso (conectou) com a latência.
+    /// Cada serviço tem histerese própria (mesmos limites do equipamento). Ignorado se o equipamento não está no ar.
+    /// </summary>
+    public void RecordServices(IReadOnlyList<(ServiceCheck Check, bool Up, double? LatencyMs)> results, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_hysteresis.IsUp != true) return;
+            foreach (var (check, up, ms) in results)
+            {
+                if (!_services.TryGetValue((check.Name, check.Port), out var st)) continue; // saiu da configuração
+                st.Hysteresis.Record(up);
+                st.LatencyMs = up ? ms : null;
+            }
+            Recompute(now);
+        }
+    }
+
+    /// <summary>Nova leitura de CPU/memória/disco.</summary>
+    public void SetResources(ResourceUsage usage, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_hysteresis.IsUp != true || Device.Resources is null) return;
+            _resources = usage;
+            _resourceFailures = 0;
+            _resourceEval = ResourceRules.Evaluate(usage, Device.Resources, _resourceEval.Bad);
+            Recompute(now);
+        }
+    }
+
+    /// <summary>Leitura de recursos falhou: mantém a última boa por até <see cref="ResourceFailuresToDrop"/> leituras. Nunca derruba.</summary>
+    public void ResourcePollFailed(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_resources is null || ++_resourceFailures < ResourceFailuresToDrop) return;
+            ClearResources();
+            Recompute(now);
+        }
+    }
+
+    private void ClearResources()
+    {
+        _resources = null;
+        _resourceFailures = 0;
+        _resourceEval = ResourceEvaluation.None;
+        LastResourcePoll = null;
+    }
+
+    /// <summary>Mantém o estado dos serviços que continuam na configuração; adiciona os novos, remove os que saíram.</summary>
+    private void SyncServices(IReadOnlyList<ServiceCheck>? checks, AgentConfig config, bool reset)
+    {
+        var wanted = (checks ?? []).Where(c => c is not null && c.Port is > 0 and <= 65535)
+            .GroupBy(c => (c.Name, c.Port)).ToDictionary(g => g.Key, g => g.First());
+        foreach (var key in _services.Keys.Where(k => reset || !wanted.ContainsKey(k)).ToList()) _services.Remove(key);
+        foreach (var (key, check) in wanted)
+            if (!_services.ContainsKey(key)) _services[key] = new ServiceState(check, config);
+    }
+
+    /// <summary>Serviços já decididos (a histerese ainda sem estado não aparece), na ordem da configuração.</summary>
+    private List<ServiceStatus> ServiceList() => (Device.Services ?? [])
+        .Select(c => c is null ? null : _services.GetValueOrDefault((c.Name, c.Port)))
+        .OfType<ServiceState>().Distinct()
+        .Where(s => s.Hysteresis.IsUp is not null)
+        .Select(s => new ServiceStatus(s.Check.Name, s.Check.Port, s.Hysteresis.IsUp == true, s.LatencyMs))
+        .ToList();
 
     public void SetPrinterState(PrinterState state, DateTimeOffset now)
     {
@@ -191,11 +287,28 @@ public sealed class DeviceTracker
                 break;
             default:
                 status = DeviceStatus.Up;
-                if (QualityDegraded(out var qReason, out var qKey))
+                var servicesDown = ServiceList().Where(s => !s.Up).ToList();
+                var degradedByQuality = QualityDegraded(out var qReason, out var qKey);
+                if (servicesDown.Count > 0)
+                {
+                    // Servidor responde, mas um serviço essencial não: para quem usa, está fora.
+                    status = DeviceStatus.Down;
+                    reason = servicesDown.Count == 1
+                        ? $"Serviço {servicesDown[0].Name} (porta {servicesDown[0].Port}) não responde"
+                        : $"Serviços {string.Join(", ", servicesDown.Select(s => s.Name))} não respondem";
+                    reasonKey = reason;
+                }
+                else if (degradedByQuality)
                 {
                     status = DeviceStatus.Degraded;
                     reason = qReason;
                     reasonKey = qKey; // sem números: variação de latência sozinha não gera envio
+                }
+                else if (_resourceEval.Reason is not null)
+                {
+                    status = DeviceStatus.Degraded;
+                    reason = _resourceEval.Reason;
+                    reasonKey = "res:" + _resourceEval.Key; // sem números: variação de % sozinha não gera envio
                 }
                 else if (_warning is not null)
                 {
@@ -263,18 +376,26 @@ public sealed class DeviceTracker
 
     private DeviceDetails? BuildDetails(DeviceStatus status)
     {
-        if (status == DeviceStatus.Down)
-            return _portDiagnosis is null ? null : new DeviceDetails(PortDiagnosis: _portDiagnosis);
-        if (_printer is null || (_printer.Alerts.Count == 0 && _printer.Supplies.Count == 0)) return null;
+        if (_hysteresis.IsUp != true)
+            return status == DeviceStatus.Down && _portDiagnosis is not null ? new DeviceDetails(PortDiagnosis: _portDiagnosis) : null;
+        var services = ServiceList();
+        var hasPrinter = _printer is not null && (_printer.Alerts.Count > 0 || _printer.Supplies.Count > 0);
+        if (!hasPrinter && services.Count == 0 && _resources is null) return null;
         return new DeviceDetails(
-            PrinterAlerts: _printer.Alerts.Count > 0 ? _printer.Alerts : null,
-            Supplies: _printer.Supplies.Count > 0 ? _printer.Supplies : null);
+            PrinterAlerts: hasPrinter && _printer!.Alerts.Count > 0 ? _printer.Alerts : null,
+            Supplies: hasPrinter && _printer!.Supplies.Count > 0 ? _printer.Supplies : null,
+            Services: services.Count > 0 ? services : null,
+            Resources: _resources);
     }
 
+    /// <summary>O que, nos detalhes, justifica um envio. Latência de serviço e % de recursos ficam de fora
+    /// (vão no snapshot a cada 30 s); só a presença da leitura de recursos conta.</summary>
     private static string DetailsKey(DeviceDetails? d) => d is null
         ? ""
         : string.Join(";", d.PrinterAlerts ?? []) + "|" +
-          string.Join(";", (d.Supplies ?? []).Select(s => $"{s.Name}={s.Percent}")) + "|" + d.PortDiagnosis;
+          string.Join(";", (d.Supplies ?? []).Select(s => $"{s.Name}={s.Percent}")) + "|" + d.PortDiagnosis + "|" +
+          string.Join(";", (d.Services ?? []).Select(s => $"{s.Name}:{s.Port}={(s.Up ? 1 : 0)}")) + "|" +
+          (d.Resources is null ? "" : "r");
 
     /// <summary>Cria histerese com novos limites já no estado atual.</summary>
     private static Hysteresis Seed(AgentConfig c, bool? isUp)

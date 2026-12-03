@@ -34,6 +34,20 @@ public class DiscoveryTests
         Assert.False(string.IsNullOrEmpty(error));
     }
 
+    [Theory]
+    [InlineData("0.0.0.0-255.255.255.255")]
+    [InlineData("255.255.255.0-255.255.255.255", 256)]
+    [InlineData("255.255.255.255/32", 1)]
+    [InlineData("255.255.255.254/31", 2)]
+    [InlineData("255.255.252.0/22", 1022)]
+    public void Top_of_address_space_does_not_overflow(string target, int expected = -1)
+    {
+        // Antes: o contador uint estourava em 255.255.255.255 e o laço nunca terminava (servidor/agente travado).
+        var ok = Discovery.TryExpand(target, out var ips, out _);
+        if (expected < 0) Assert.False(ok);
+        else { Assert.True(ok); Assert.Equal(expected, ips.Count); }
+    }
+
     [Fact]
     public void Accepts_up_to_slash_22() => Assert.True(Discovery.TryExpand("10.2.0.0/22", out var ips, out _) && ips.Count == 1022);
 

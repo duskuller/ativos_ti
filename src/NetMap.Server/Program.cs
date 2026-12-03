@@ -70,8 +70,11 @@ services.AddSignalR().AddJsonProtocol(o =>
 // Zabbix e Teams chamam URLs informadas pelo admin: protegidos contra SSRF (ver Security:AllowPrivateOutbound).
 services.AddHttpClient("teams", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 1 << 20; })
     .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
+// O token do bot vai no caminho da URL (api.telegram.org/bot<token>/...): sem os logs padrão do HttpClient,
+// que registram a URL completa em nível Information (o token iria parar no log do servidor).
 services.AddHttpClient("telegram", c => { c.Timeout = TimeSpan.FromSeconds(15); c.MaxResponseContentBufferSize = 1 << 20; })
-    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
+    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound))
+    .RemoveAllLoggers();
 services.AddHttpClient("zabbix", c => { c.Timeout = TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize = 64 << 20; })
     .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
 services.AddHttpClient("geo", c =>
@@ -151,6 +154,17 @@ app.Use(async (ctx, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
+// Senha inicial/redefinida: até trocar, a API (fora de /api/auth) recusa a sessão — não depende só da tela.
+app.Use(async (ctx, next) =>
+{
+    if (await PasswordChangeGate.IsBlockedAsync(ctx))
+    {
+        ctx.Response.StatusCode = 403;
+        await ctx.Response.WriteAsJsonAsync(new { error = PasswordChangeGate.Message });
+        return;
+    }
+    await next();
+});
 app.UseRateLimiter(); // depois da autenticação: a política "outbound" separa por empresa
 app.UseAuthorization();
 

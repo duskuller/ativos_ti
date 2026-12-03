@@ -16,10 +16,17 @@ public sealed record PendingReport(AgentReport Report, IReadOnlyList<(DeviceTrac
 public sealed class MonitorEngine
 {
     private const int MaxParallelSnmp = 16;
+    private const int MaxParallelServiceChecks = 64;
+
+    /// <summary>Intervalo da leitura de CPU/memória/disco por SNMP.</summary>
+    public static readonly TimeSpan ResourceInterval = TimeSpan.FromSeconds(60);
 
     private readonly IReachabilityChecker _checker;
     private readonly IPrinterProbe _printerProbe;
     private readonly IPortDiagnoser _portDiagnoser;
+    private readonly ITcpChecker _tcp;
+    private readonly IResourceProbe _resourceProbe;
+    private readonly SemaphoreSlim _serviceGate = new(MaxParallelServiceChecks);
     private readonly AgentOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger<MonitorEngine> _log;
@@ -34,8 +41,11 @@ public sealed class MonitorEngine
     private int _inFlight;
 
     public MonitorEngine(IReachabilityChecker checker, IPrinterProbe printerProbe, IPortDiagnoser portDiagnoser,
+        ITcpChecker tcp, IResourceProbe resourceProbe,
         IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log)
     {
+        _tcp = tcp;
+        _resourceProbe = resourceProbe;
         _checker = checker;
         _printerProbe = printerProbe;
         _portDiagnoser = portDiagnoser;
@@ -142,6 +152,8 @@ public sealed class MonitorEngine
 
             var before = t.Status;
             t.Record(r, _time.GetUtcNow());
+            if (t.IsReachable && t.Device.Services is { Count: > 0 } services)
+                t.RecordServices(await CheckServicesAsync(t.Device, services, ct), _time.GetUtcNow());
             if (t.Status != before && before != DeviceStatus.Unknown)
                 _log.LogInformation("{Name} ({Ip}): {Old} → {New} {Reason}", t.Device.Name, t.Device.Ip, before, t.Status, t.Reason);
         }
@@ -151,6 +163,29 @@ public sealed class MonitorEngine
             t.EndCheck();
             Interlocked.Decrement(ref _inFlight);
         }
+    }
+
+    /// <summary>
+    /// Conecta em cada porta de serviço (em paralelo, com limite próprio). Aqui "recusada" = serviço parado,
+    /// independentemente de <see cref="AgentOptions.TcpRefusedMeansUp"/> (o servidor está no ar; o que importa é o serviço).
+    /// </summary>
+    private async Task<IReadOnlyList<(ServiceCheck, bool, double?)>> CheckServicesAsync(
+        AgentDevice device, IReadOnlyList<ServiceCheck> services, CancellationToken ct)
+    {
+        var timeout = Math.Max(100, _options.TcpTimeoutMs);
+        var tasks = services.Where(s => s is not null && s.Port is > 0 and <= 65535).Select(async s =>
+        {
+            await _serviceGate.WaitAsync(ct);
+            try
+            {
+                var reply = await _tcp.ConnectAsync(device.Ip, s.Port, timeout, ct);
+                return (s, reply.Outcome == TcpOutcome.Open, reply.Ms);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception) { return (s, false, (double?)null); }
+            finally { _serviceGate.Release(); }
+        });
+        return await Task.WhenAll(tasks);
     }
 
     private void ScheduleSnmp(List<DeviceTracker> trackers, AgentConfig config, CancellationToken ct)
@@ -168,6 +203,14 @@ public sealed class MonitorEngine
             {
                 t.LastPrinterPoll = now;
                 Track(PollPrinterAsync(t, ct));
+            }
+
+            if (d.Resources is not null && d.Snmp is not null && t.IsReachable
+                && (t.LastResourcePoll is null || now - t.LastResourcePoll >= ResourceInterval)
+                && t.TryBeginResourcePoll())
+            {
+                t.LastResourcePoll = now;
+                Track(PollResourcesAsync(t, ct));
             }
 
             if (d.Uplink is not null && t.IsDown
@@ -200,6 +243,29 @@ public sealed class MonitorEngine
                 _log.LogWarning("SNMP da impressora {Name} ({Ip}) falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
         }
         finally { t.EndPrinterPoll(); }
+    }
+
+    private async Task PollResourcesAsync(DeviceTracker t, CancellationToken ct)
+    {
+        try
+        {
+            await _snmpGate.WaitAsync(ct);
+            try
+            {
+                var usage = await _resourceProbe.ReadAsync(t.Device, ct);
+                t.SetResources(usage, _time.GetUtcNow());
+            }
+            finally { _snmpGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // Falha de SNMP nunca derruba: só mantém a última leitura por mais algumas tentativas.
+            t.ResourcePollFailed(_time.GetUtcNow());
+            if (_throttle.ShouldLog("resources:" + t.Device.Id))
+                _log.LogWarning("Leitura de CPU/memória/disco de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
+        }
+        finally { t.EndResourcePoll(); }
     }
 
     private async Task DiagnosePortAsync(DeviceTracker t, UplinkPort uplink, CancellationToken ct)

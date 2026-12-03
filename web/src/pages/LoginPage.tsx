@@ -16,7 +16,9 @@ export function LoginPage() {
 
   const next = params.get('next') || '/';
   // Só caminhos internos (bloqueia //site.com e /\site.com, que o navegador trata como outro site).
-  const safeNext = /^\/(?![\/\\])/.test(next) ? next : '/';
+  // Também recusa barra invertida e caracteres de controle em qualquer posição ("/\t/site.com": o navegador
+  // remove TAB/quebras de linha e o caminho viraria //site.com).
+  const safeNext = /^\/(?![\/\\])[^\\\u0000-\u001f\u007f]*$/.test(next) ? next : '/';
   if (me) return <Navigate to={safeNext} replace />;
 
   async function submit(e: FormEvent) {

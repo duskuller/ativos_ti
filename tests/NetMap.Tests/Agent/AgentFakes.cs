@@ -119,10 +119,24 @@ internal sealed class FakeSnmp : ISnmpClient
     }
 }
 
+/// <summary>Leitura falsa de recursos: <see cref="Usage"/> null = SNMP sem resposta.</summary>
+internal sealed class FakeResourceProbe : IResourceProbe
+{
+    public ResourceUsage? Usage { get; set; }
+    public int Calls { get; private set; }
+    public Task<ResourceUsage> ReadAsync(AgentDevice device, CancellationToken ct)
+    {
+        Calls++;
+        return Usage is null ? throw new TimeoutException("SNMP sem resposta") : Task.FromResult(Usage);
+    }
+}
+
 internal static class EngineFactory
 {
     public static MonitorEngine Create(FakeChecker checker, ManualTime time,
-        FakePrinterProbe? printer = null, FakePortDiagnoser? port = null) =>
-        new(checker, printer ?? new FakePrinterProbe(), port ?? new FakePortDiagnoser(), A.Options(), time,
+        FakePrinterProbe? printer = null, FakePortDiagnoser? port = null,
+        ITcpChecker? tcp = null, IResourceProbe? resources = null) =>
+        new(checker, printer ?? new FakePrinterProbe(), port ?? new FakePortDiagnoser(),
+            tcp ?? new FakeTcp(), resources ?? new FakeResourceProbe(), A.Options(), time,
             NullLogger<MonitorEngine>.Instance);
 }

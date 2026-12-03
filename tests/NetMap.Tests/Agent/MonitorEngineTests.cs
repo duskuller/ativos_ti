@@ -148,7 +148,7 @@ public class MonitorEngineTests
         var slow = A.Device("lento", "10.9.9.9");
         var fast = A.Device("rapido", "10.0.0.1");
         var checker = new BlockingChecker("10.9.9.9");
-        var e = new MonitorEngine(checker, new FakePrinterProbe(), new FakePortDiagnoser(), A.Options(), _time,
+        var e = new MonitorEngine(checker, new FakePrinterProbe(), new FakePortDiagnoser(), new FakeTcp(), new FakeResourceProbe(), A.Options(), _time,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<MonitorEngine>.Instance);
         e.ApplyConfig(A.Config(slow, fast) with { CheckIntervalSeconds = 1 });
 

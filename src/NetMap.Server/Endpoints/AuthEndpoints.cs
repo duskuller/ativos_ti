@@ -70,8 +70,11 @@ public static class AuthEndpoints
             var dir = dirs[0];
             var result = await directory.AuthenticateAsync(dir, login, input.Password ?? "", http.RequestAborted);
             if (result.Result == DirectoryResult.InvalidCredentials) { Fail(); return Results.Unauthorized(); }
+            // Sem detalhes para quem ainda não entrou (endereço/porta do AD, mensagens do servidor LDAP):
+            // o motivo fica no log e aparece no "Testar" da tela Active Directory.
             if (result.Result != DirectoryResult.Ok || result.User is null)
-                return Results.Json(new { error = result.Message ?? "Não foi possível validar no AD." }, statusCode: 503);
+                return Results.Json(new { error = "Não foi possível validar no AD agora. Tente de novo ou fale com o administrador." },
+                    statusCode: 503);
 
             var role = DirectoryRules.RoleFor(dir, result.User.Groups);
             if (role is null)

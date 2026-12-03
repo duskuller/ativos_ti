@@ -147,9 +147,12 @@ public sealed class SmtpOptions
     public string? Password { get; set; }
     public string? From { get; set; }
     public bool UseStartTls { get; set; } = true;
+    /// <summary>Configurado na tela por um admin da empresa (passa pela proteção contra SSRF); false = appsettings do servidor.</summary>
+    internal bool FromTenant { get; init; }
 }
 
-public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scopes, SecretBox secrets) : INotificationSender
+public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scopes, SecretBox secrets,
+    IOptions<SecurityOptions> security) : INotificationSender
 {
     public ChannelType Type => ChannelType.Email;
 
@@ -163,7 +166,7 @@ public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scop
             return new SmtpOptions
             {
                 Host = t.SmtpHost, Port = t.SmtpPort, User = t.SmtpUser, From = t.SmtpFrom, UseStartTls = t.SmtpUseStartTls,
-                Password = secrets.Unprotect(t.SmtpPasswordProtected),
+                Password = secrets.Unprotect(t.SmtpPasswordProtected), FromTenant = true,
             };
         return config.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
     }
@@ -196,7 +199,20 @@ public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scop
         }.ToMessageBody();
 
         using var smtp = new SmtpClient();
-        await smtp.ConnectAsync(opt.Host, opt.Port, opt.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto, ct);
+        var tls = opt.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto;
+        if (opt.FromTenant)
+        {
+            // Servidor digitado na tela: o MailKit não passa pelo HttpClient protegido, então a checagem de destino
+            // (Security:AllowPrivateOutbound) é feita aqui e a conexão vai para o IP já verificado.
+            var addresses = await OutboundGuard.ResolveAllowedAsync(opt.Host, security.Value.AllowPrivateOutbound, ct)
+                ?? throw new InvalidOperationException(
+                    $"Servidor de e-mail '{opt.Host}' não permitido pela política de segurança do servidor (Security:AllowPrivateOutbound).");
+            if (addresses.Length == 0) throw new InvalidOperationException($"Servidor de e-mail '{opt.Host}' não encontrado.");
+            var socket = await OutboundGuard.ConnectSocketAsync(addresses, opt.Port, ct);
+            try { await smtp.ConnectAsync(socket, opt.Host, opt.Port, tls, ct); }
+            catch { socket.Dispose(); throw; }
+        }
+        else await smtp.ConnectAsync(opt.Host, opt.Port, tls, ct);
         if (!string.IsNullOrWhiteSpace(opt.User)) await smtp.AuthenticateAsync(opt.User, opt.Password ?? "", ct);
         await smtp.SendAsync(mail, ct);
         await smtp.DisconnectAsync(true, ct);
