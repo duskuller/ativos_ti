@@ -135,7 +135,7 @@ public static class AgentEndpoints
         });
 
         g.MapPost("/report", async (AgentReport report, AppDb db, HttpContext http, IngestionService ingestion,
-            NotificationQueue notifications, StatusBroadcaster broadcaster) =>
+            NotificationQueue notifications, StatusBroadcaster broadcaster, ILoggerFactory loggers) =>
         {
             var readings = report.Readings ?? [];
             if (readings.Count > MaxReadingsPerReport)
@@ -151,7 +151,16 @@ public static class AgentEndpoints
                     "Monitoramento retomado", $"O agente \"{agent.Name}\" voltou a enviar sinal.", DateTimeOffset.UtcNow));
             }
             await db.SaveChangesAsync();
-            if (wasOffline) await MonitoringGapRecorder.CloseAsync(db, agent.TenantId, DateTimeOffset.UtcNow, CancellationToken.None);
+            if (wasOffline)
+            {
+                // Caminho rápido; se falhar, o vigia fecha o intervalo no próximo ciclo.
+                try { await MonitoringGapRecorder.CloseAsync(db, agent.TenantId, DateTimeOffset.UtcNow, CancellationToken.None); }
+                catch (Exception ex)
+                {
+                    db.ChangeTracker.Clear();
+                    loggers.CreateLogger("AgentEndpoints").LogError(ex, "Falha ao fechar intervalo sem monitoramento (o vigia corrige)");
+                }
+            }
 
             await ingestion.IngestAsync(agent.TenantId, readings.Select(Sanitize).ToList());
             if (wasOffline) broadcaster.RequestUpdate(agent.TenantId);

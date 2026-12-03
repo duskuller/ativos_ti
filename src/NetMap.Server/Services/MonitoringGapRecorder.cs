@@ -34,4 +34,36 @@ public static class MonitoringGapRecorder
         foreach (var g in open) g.EndedAt = now < g.StartedAt ? g.StartedAt : now;
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>
+    /// Auto-correção (chamada a cada ciclo do vigia): para cada empresa com agente, abre o intervalo se
+    /// ninguém está online e não há intervalo aberto (início = último sinal mais recente), ou fecha se
+    /// algum agente está online e há intervalo aberto. Cada empresa tem seu próprio try/catch.
+    /// </summary>
+    public static async Task ReconcileAsync(AppDb db, DateTimeOffset now, CancellationToken ct, ILogger? log = null)
+    {
+        var tenants = (await db.Agents.IgnoreQueryFilters()
+                .Select(a => new { a.TenantId, Online = !a.MarkedOffline && a.LastSeen != null, a.LastSeen })
+                .ToListAsync(ct))
+            .GroupBy(a => a.TenantId)
+            .Select(g => (Tenant: g.Key, Online: g.Any(a => a.Online), Last: g.Max(a => a.LastSeen)))
+            .ToList();
+        var withOpen = (await db.MonitoringGaps.IgnoreQueryFilters().Where(g => g.EndedAt == null)
+            .Select(g => g.TenantId).Distinct().ToListAsync(ct)).ToHashSet();
+
+        foreach (var (tenant, online, last) in tenants)
+        {
+            try
+            {
+                if (online && withOpen.Contains(tenant)) await CloseAsync(db, tenant, now, ct);
+                else if (!online && !withOpen.Contains(tenant) && last is { } start)
+                    await OpenIfNeededAsync(db, tenant, start, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                db.ChangeTracker.Clear();
+                log?.LogError(ex, "Falha ao conciliar intervalos sem monitoramento da empresa {Tenant}", tenant);
+            }
+        }
+    }
 }

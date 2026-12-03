@@ -380,4 +380,52 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         await OpenAsync(tenant, DateTimeOffset.UtcNow);
         Assert.Empty(await GapsAsync(tenant));
     }
+
+    private async Task ReconcileAsync()
+    {
+        using var scope = fx.Services!.CreateScope();
+        await MonitoringGapRecorder.ReconcileAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), DateTimeOffset.UtcNow, default);
+    }
+
+    [Fact]
+    public async Task Reconcile_opens_gap_for_tenant_with_all_agents_offline()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAgentsAsync();
+        var ok = await SeedAgentsAsync(1);
+        var seen = DateTimeOffset.UtcNow.AddMinutes(-5);
+        await UpdateAsync(async db =>
+        {
+            foreach (var a in await db.Agents.Where(a => a.TenantId == w.Tenant).ToListAsync())
+            { a.MarkedOffline = true; a.LastSeen = a.Id == w.A2 ? seen : seen.AddMinutes(-3); }
+        });
+        await ReconcileAsync();
+        await ReconcileAsync();
+
+        var gap = Assert.Single(await GapsAsync(w.Tenant));
+        Assert.Equal(seen.ToUnixTimeMilliseconds(), gap.StartedAt.ToUnixTimeMilliseconds());
+        Assert.Null(gap.EndedAt);
+        Assert.Empty(await GapsAsync(ok.Tenant));
+    }
+
+    [Fact]
+    public async Task Reconcile_closes_stale_open_gap_when_agent_is_online()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAgentsAsync();
+        var other = await SeedAgentsAsync(1);
+        var start = DateTimeOffset.UtcNow.AddMinutes(-20);
+        await UpdateAsync(async db =>
+        {
+            db.Add(new MonitoringGap { TenantId = w.Tenant, StartedAt = start });
+            db.Add(new MonitoringGap { TenantId = other.Tenant, StartedAt = start });
+            (await db.Agents.SingleAsync(a => a.Id == w.A2)).MarkedOffline = true;
+            (await db.Agents.SingleAsync(a => a.Id == other.A1)).MarkedOffline = true;
+        });
+        await ReconcileAsync();
+
+        Assert.NotNull(Assert.Single(await GapsAsync(w.Tenant)).EndedAt);
+        // Outra empresa segue sem agente online: seu intervalo continua aberto.
+        Assert.Null(Assert.Single(await GapsAsync(other.Tenant)).EndedAt);
+    }
 }
