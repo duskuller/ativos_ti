@@ -28,6 +28,8 @@ export interface DashboardSnapshot {
   groups: GroupDef[];
   /** Servidores em destaque (tipo Servidores ou com serviços), problemas primeiro. */
   servers?: ServerView[];
+  /** Quadro "SLA · prazos" (incidentes abertos, vencimento mais próximo primeiro); null = quadro desligado. */
+  sla?: SlaIncidentRow[] | null;
 }
 
 export interface ServiceStatus { name: string; port: number; up: boolean; latencyMs: number | null }
@@ -98,11 +100,15 @@ export interface SiteDto {
   id: string; name: string; city: string | null; state: string | null; address: string | null;
   latitude: number | null; longitude: number | null; isHeadquarters: boolean;
   gatewayDeviceId: string | null; deviceCount: number;
+  /** Operadora do link (relatório de SLA por operadora). */
+  linkProvider: string | null;
 }
 export interface SiteInput {
   name: string; city?: string | null; state?: string | null; address?: string | null;
   latitude?: number | null; longitude?: number | null; isHeadquarters: boolean;
   gatewayDeviceId?: string | null;
+  /** Sempre enviar: ausente/vazio apaga a operadora gravada. */
+  linkProvider: string | null;
 }
 
 // ---- Equipamentos ----
@@ -240,3 +246,46 @@ export interface ScanView {
 }
 export interface BulkDevice { ip: string; name: string; category: DeviceCategory; groupId?: string | null; sector?: string | null }
 export interface BulkResult { created: number; skipped: number }
+
+// ---- SLA de incidentes ----
+export type SlaLevel = 'Critical' | 'High' | 'Warning';
+export type SlaCause = 'Ti' | 'Operadora';
+export type SlaOutcome = 'OpenOnTime' | 'OpenLate' | 'OnTime' | 'Late';
+export interface SlaTotals {
+  onTimePercent: number | null; tiPercent: number | null; operadoraPercent: number | null;
+  onTime: number; late: number; openCount: number; openLate: number;
+  avgResolutionMinutes: number | null; availabilityPercent: number | null;
+}
+export interface SlaIncidentRow {
+  id: number; siteName: string; deviceName: string; level: SlaLevel; cause: SlaCause;
+  startedAt: string; endedAt: string | null; outcome: SlaOutcome;
+  /** Minutos contados no prazo (respeita horário comercial e pausas). */
+  countedMinutes: number;
+  /** Abertos no prazo: minutos de prazo que faltam. */
+  remainingMinutes: number | null;
+  dueAt: string | null;
+}
+export interface SlaSiteRow {
+  siteId: string; siteName: string; provider: string | null; availabilityPercent: number | null;
+  targetPercent: number; downMinutes: number; allowedMinutes: number;
+}
+export interface SlaProviderRow { provider: string; sites: number; availabilityPercent: number | null; outages: number; avgRepairMinutes: number | null; late: number }
+export interface SlaLevelRow { level: SlaLevel; targetMinutes: number; onTime: number; late: number }
+export interface SlaMonthRow { month: string; onTimePercent: number | null }
+export interface SlaTargets {
+  criticalMinutes: number; highMinutes: number; warningMinutes: number; businessHoursOnly: boolean;
+  businessStart: string; businessEnd: string; businessDays: number[]; timeZoneId: string; availabilityTargetPercent: number;
+}
+export interface SlaReport {
+  tenantName: string; from: string; to: string; measuredSince: string; totals: SlaTotals;
+  byLevel: SlaLevelRow[]; open: SlaIncidentRow[]; incidents: SlaIncidentRow[];
+  sites: SlaSiteRow[]; providers: SlaProviderRow[]; months: SlaMonthRow[];
+  unmonitoredHours: number; targets: SlaTargets;
+}
+/** Configurações de SLA (minutos; dias = 0 domingo … 6 sábado). measuredSince é só leitura. */
+export interface SlaSettings {
+  criticalMinutes: number; highMinutes: number; warningMinutes: number; businessHoursOnly: boolean;
+  businessStart: string; businessEnd: string; businessDays: number[]; timeZoneId: string;
+  availabilityTargetPercent: number; reportEnabled: boolean; reportRecipients: string | null; showOnTv: boolean;
+  measuredSince?: string | null;
+}

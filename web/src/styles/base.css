@@ -137,3 +137,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 
 /* Logotipo enviado pela empresa (pode ser retangular). */
 .brand-logo { display: block; width: auto; object-fit: contain; border-radius: 8px; flex: none; }
+
+/* Nível do incidente (SLA): etiqueta sólida, usada nas telas de SLA e no quadro da TV. */
+.sev { display: inline-block; font-size: 0.78em; font-weight: 700; letter-spacing: 0.03em; line-height: 1.5; padding: 0 0.55em; border-radius: 0.4em; color: #fff; white-space: nowrap; flex: none; }
+.sev-crit { background: var(--down-ink); }
+.sev-high { background: #b04e00; }
+.sev-warn { background: #8a6d00; }

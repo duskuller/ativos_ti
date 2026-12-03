@@ -7,7 +7,7 @@ import type {
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
-  DeviceInput, GeocodeResult, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
+  DeviceInput, GeocodeResult, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   ZabbixImportResult, ZabbixPreview,
 } from './types';
 
@@ -118,6 +118,15 @@ export const api = {
       request<ZabbixPreview>('/api/zabbix/preview', { method: 'POST', body: { url, token } }),
     import: (body: ZabbixImportRequest) =>
       request<ZabbixImportResult>('/api/zabbix/import', { method: 'POST', body }),
+  },
+
+  sla: {
+    report: (from: string, to: string) =>
+      request<SlaReport>(`/api/sla/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    settings: () => request<SlaSettings>('/api/sla/settings'),
+    saveSettings: (input: SlaSettings) => request<SlaSettings>('/api/sla/settings', { method: 'PUT', body: input }),
+    send: (from: string, to: string) =>
+      request<ChannelTestResult>('/api/sla/report/send', { method: 'POST', body: { from, to } }),
   },
 
   outages: (days: number) => request<OutagesResponse>(`/api/outages?days=${days}`),

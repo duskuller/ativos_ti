@@ -14,7 +14,8 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<EventView> RecentEvents,
     Totals Totals,
     IReadOnlyList<GroupDef> Groups,
-    IReadOnlyList<ServerView> Servers);
+    IReadOnlyList<ServerView> Servers,
+    IReadOnlyList<SlaIncidentRow>? Sla = null);
 
 /// <summary>Servidor em destaque na TV: estado, serviços e uso de recursos.</summary>
 public sealed record ServerView(Guid DeviceId, string Name, string Ip, Guid SiteId, string SiteName, DeviceStatus Status,
@@ -53,6 +54,8 @@ public sealed record EventView(
 public sealed class DashboardBuilder(AppDb db, IConfiguration config)
 {
     public static readonly TimeSpan AgentOfflineAfter = TimeSpan.FromSeconds(90);
+    /// <summary>Máximo de incidentes no quadro de SLA da TV.</summary>
+    public const int SlaTvMax = 5;
 
     public async Task<DashboardSnapshot> BuildAsync(Guid tenantId, CancellationToken ct = default)
     {
@@ -174,7 +177,11 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             .OrderBy(v => v.Status switch { DeviceStatus.Down => 0, DeviceStatus.Degraded => 1, DeviceStatus.Unreachable => 2, DeviceStatus.Unknown => 3, _ => 4 })
             .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
-        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers);
+        // Quadro "SLA · prazos" da TV: só quando a empresa ligou (sem configuração gravada = desligado; não cria a linha).
+        var showSla = await db.SlaSettings.AsNoTracking().Where(s => s.TenantId == tenantId).Select(s => s.ShowOnTv).FirstOrDefaultAsync(ct);
+        var sla = showSla ? await new SlaReportBuilder(db).OpenNowAsync(tenantId, now, SlaTvMax, scope, ct) : null;
+
+        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers, sla);
     }
 
     private static DeviceDetails? DetailsOf(Device d)

@@ -3,6 +3,7 @@ import type { DashboardSnapshot, GroupDef, SiteGroupView, SiteView } from '../..
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
 import { ServersSection } from '../ServerBits';
+import { SlaBox } from './SlaBox';
 import {
   cardSubtitle, fmtMinAgo, gatewayItem, isProblem, itemReason, itemTone, itemsOf, plural, siteTone,
 } from './siteModel';
@@ -30,7 +31,8 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
           </section>
         </>
       )}
-      <ServersSection servers={snapshot.servers ?? []} />
+      <SlaBox items={snapshot.sla} now={now} />
+        <ServersSection servers={snapshot.servers ?? []} />
       {rest.length > 0 && (
         <>
           <h2 className="section-h">{okCount > 0 ? 'Operando normalmente' : 'Sem dados'} <span className="count">{okCount > 0 ? okCount : rest.length}</span></h2>

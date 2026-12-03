@@ -120,6 +120,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
     longitude: site?.longitude ?? null,
     isHeadquarters: site?.isHeadquarters ?? isFirst, // a primeira filial costuma ser a matriz
     gatewayDeviceId: site?.gatewayDeviceId ?? null,
+    linkProvider: site?.linkProvider ?? '',
   }));
   const [query, setQuery] = useState(site?.address ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
@@ -165,6 +166,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       city: form.city?.trim() || null,
       state: form.state?.trim().toUpperCase() || null,
       address: form.address?.trim() || null,
+      linkProvider: form.linkProvider?.trim() || null,
     };
     try {
       const saved = site ? await api.sites.update(site.id, body) : await api.sites.create(body);
@@ -243,6 +245,9 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
           <option value="">{site ? (devices.data?.length ? '— Nenhum —' : '— Nenhum equipamento nesta filial ainda —') : 'Disponível depois de salvar'}</option>
           {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.ip})</option>)}
         </select>
+      </Field>
+      <Field label="Operadora do link" help="Opcional. Ex.: Claro, Vivo, Oi. Usado no relatório de SLA para mostrar a disponibilidade de cada operadora.">
+        <input value={form.linkProvider ?? ''} onChange={(e) => set('linkProvider', e.target.value)} placeholder="Ex.: Claro" maxLength={60} />
       </Field>
 
     </Drawer>

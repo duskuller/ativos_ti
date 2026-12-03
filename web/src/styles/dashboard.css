@@ -519,3 +519,22 @@ html.dash-scale-admin { font-size: clamp(12px, calc((100vw - 236px) / 100), 22px
 .srv-mini-site { font-size: 0.72rem; color: var(--ok-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srv-mini.nodata .srv-mini-site { color: var(--muted); }
 .srv-card.nodata { border: 1px dashed rgba(60, 60, 67, 0.35); box-shadow: none; }
+
+/* ---------- Quadro "SLA · prazos" ---------- */
+.sla-tv {
+  background: var(--panel); border-radius: var(--r); box-shadow: var(--shadow); border: 2px solid #ffd9a8;
+  padding: 0.9rem 1.2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 0.7rem 2.2rem;
+}
+.sla-tv.late { border-color: var(--down-line); }
+.sla-tv-row { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.sla-tv-line { display: flex; align-items: center; gap: 0.6rem; min-width: 0; font-size: 1rem; }
+.sla-tv-what { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sla-tv-due { font-weight: 800; font-size: 1.1rem; white-space: nowrap; letter-spacing: -0.01em; }
+.sla-tv-due.ok { color: var(--ok-ink); }
+.sla-tv-due.warn { color: var(--warn-ink); }
+.sla-tv-due.down { color: var(--down-ink); }
+.sla-tv-bar { height: 0.4rem; border-radius: 99px; background: var(--track); overflow: hidden; }
+.sla-tv-bar i { display: block; height: 100%; border-radius: 99px; }
+.sla-tv-bar i.ok { background: var(--ok); }
+.sla-tv-bar i.warn { background: var(--warn); }
+.sla-tv-bar i.down { background: var(--down); }

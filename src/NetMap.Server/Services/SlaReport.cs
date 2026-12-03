@@ -210,6 +210,56 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
             siteRows, providers, monthRows, Math.Round(unmonitored.TotalHours, 1), targets);
     }
 
+    /// <summary>
+    /// Incidentes abertos agora, do vencimento mais próximo ao mais distante (quadro "SLA · prazos" da TV).
+    /// Mesmas regras do relatório (cancelados fora, pausas por falta de monitoramento). Só leitura: não cria
+    /// a configuração de SLA. <paramref name="scope"/> evita recarregar o escopo quando quem chama já o tem.
+    /// </summary>
+    public async Task<IReadOnlyList<SlaIncidentRow>> OpenNowAsync(Guid tenantId, DateTimeOffset now, int max,
+        MonitoringScope? scope = null, CancellationToken ct = default)
+    {
+        now = now.ToUniversalTime();
+        var open = await db.SlaIncidents.AsNoTracking()
+            .Where(i => i.TenantId == tenantId && i.State == SlaIncidentState.Open).ToListAsync(ct);
+        if (open.Count == 0) return [];
+
+        var deviceIds = open.Select(i => i.DeviceId).Distinct().ToList();
+        var devices = await db.Devices.AsNoTracking()
+            .Where(d => d.TenantId == tenantId && deviceIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
+        scope ??= await MonitoringScope.LoadAsync(db, tenantId, ct);
+        open.RemoveAll(i => !devices.TryGetValue(i.DeviceId, out var d) || !scope.IsMonitored(d));
+        if (open.Count == 0) return [];
+
+        var earliest = open.Min(i => i.StartedAt);
+        var gaps = await db.MonitoringGaps.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && (g.EndedAt == null || g.EndedAt > earliest)).ToListAsync(ct);
+        var pauses = Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
+
+        var siteIds = open.Select(i => i.SiteId).Distinct().ToList();
+        var siteNames = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId && siteIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+
+        var rows = new List<SlaIncidentRow>(open.Count);
+        foreach (var i in open)
+        {
+            try
+            {
+                var facts = i.ToFacts() with { EndedAt = null };
+                var p = pauses.Where(x => x.End > i.StartedAt).ToList();
+                var due = SlaRules.DueAt(facts, p);
+                var e = SlaRules.Evaluate(facts, now, p, due);
+                rows.Add(new SlaIncidentRow(i.Id, siteNames.GetValueOrDefault(i.SiteId, "(removida)"), i.DeviceName, i.Level,
+                    i.Cause, i.StartedAt, null, e.Outcome, Minutes(e.Counted), e.Remaining is { } r ? Minutes(r) : null,
+                    due.ToUniversalTime()));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                log?.LogWarning(ex, "SLA: incidente {IncidentId} ignorado no quadro da TV (dados inválidos)", i.Id);
+            }
+        }
+        return rows.OrderBy(r => r.DueAt).ThenBy(r => r.Id).Take(max).ToList();
+    }
+
     /// <summary>Fuso do SLA; se o configurado não existir neste servidor, usa o padrão (com aviso no log).</summary>
     public static TimeZoneInfo ResolveZone(string? id, ILogger? log = null)
     {

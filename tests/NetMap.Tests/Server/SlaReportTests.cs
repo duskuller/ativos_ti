@@ -499,4 +499,53 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal("2026-11", month);
         Assert.False(SlaMonthlySchedule.IsDue(Local(2026, 12, 5, 10), tz, "2026-11", out _));
     }
+    [Fact]
+    public async Task Open_now_for_tv_is_sorted_by_due_and_skips_canceled()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(disabledCategories: [nameof(DeviceCategory.Printer)]);
+        var soon = Inc(w, w.Gateway, Now.AddHours(-3), null, 240, SlaCause.Operadora, SlaLevel.Critical);
+        var later = Inc(w, w.Pc, Now.AddMinutes(-10), null, 480);
+        await AddAsync(later, soon,
+            Inc(w, w.Printer, Now.AddHours(-1), null, 60),          // tipo não monitorado
+            Inc(w, Guid.NewGuid(), Now.AddHours(-1), null, 60),     // equipamento excluído
+            Inc(w, w.Pc, Now.AddHours(-2), Now.AddHours(-1), 60));  // resolvido
+
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var rows = await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 5);
+        Assert.Equal([soon.Id, later.Id], rows.Select(r => r.Id));
+        Assert.Equal("Filial Centro", rows[0].SiteName);
+        Assert.Equal(Now.AddHours(1), rows[0].DueAt);
+        Assert.Equal(60, rows[0].RemainingMinutes);
+        Assert.Single(await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 1));
+    }
+
+    [Fact]
+    public async Task Dashboard_sla_box_only_when_show_on_tv_and_never_creates_settings()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        await AddAsync(Inc(w, w.Pc, DateTimeOffset.UtcNow.AddMinutes(-10), null, 480));
+        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            Assert.Null((await new DashboardBuilder(db, config).BuildAsync(w.Tenant)).Sla); // ShowOnTv = false (padrão)
+
+            var settings = await db.SlaSettings.FirstAsync(s => s.TenantId == w.Tenant);
+            settings.ShowOnTv = true;
+            await db.SaveChangesAsync();
+            var sla = (await new DashboardBuilder(db, config).BuildAsync(w.Tenant)).Sla;
+            Assert.NotNull(sla);
+            Assert.Equal(SlaOutcome.OpenOnTime, Assert.Single(sla).Outcome);
+
+            // Sem configuração gravada: desligado, e o painel não cria a linha.
+            db.SlaSettings.Remove(settings);
+            await db.SaveChangesAsync();
+            Assert.Null((await new DashboardBuilder(db, config).BuildAsync(w.Tenant)).Sla);
+            Assert.False(await db.SlaSettings.AnyAsync(s => s.TenantId == w.Tenant));
+        }
+    }
 }

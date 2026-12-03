@@ -17,6 +17,8 @@ import { PasswordPage } from './pages/PasswordPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SiteDetailPage } from './pages/SiteDetailPage';
 import { SitesPage } from './pages/SitesPage';
+import { SlaPage } from './pages/SlaPage';
+import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
 import { ZabbixImportPage } from './pages/ZabbixImportPage';
 
@@ -31,6 +33,7 @@ export function App() {
         <Route path="/cadastro/unidades" element={<RequireAdmin><SitesPage /></RequireAdmin>} />
         <Route path="/cadastro/equipamentos" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
         <Route path="/servidores" element={<RequireAdmin><ServersPage /></RequireAdmin>} />
+        <Route path="/sla" element={<SlaPage />} />
         <Route path="/historico" element={<RequireAdmin><HistoryPage /></RequireAdmin>} />
         <Route path="/cadastro/importar-zabbix" element={<RequireAdmin><ZabbixImportPage /></RequireAdmin>} />
         <Route path="/cadastro/avisos" element={<RequireAdmin><ChannelsPage /></RequireAdmin>} />
@@ -40,6 +43,7 @@ export function App() {
         <Route path="/configuracoes/usuarios" element={<RequireAdmin><UsersPage /></RequireAdmin>} />
         <Route path="/configuracoes/email" element={<RequireAdmin><EmailSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/active-directory" element={<RequireAdmin><DirectoryPage /></RequireAdmin>} />
+        <Route path="/configuracoes/sla" element={<RequireAdmin><SlaSettingsPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
