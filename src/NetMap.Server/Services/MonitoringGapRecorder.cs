@@ -1,0 +1,37 @@
+using Microsoft.EntityFrameworkCore;
+using NetMap.Server.Data;
+
+namespace NetMap.Server.Services;
+
+/// <summary>
+/// Registra os períodos em que a empresa ficou sem nenhum agente online (o relógio do SLA pausa).
+/// Usado pelo vigia (abre) e pelo /api/agent/report (fecha). Sempre filtra pela empresa de forma
+/// explícita, porque o vigia roda sem contexto de empresa (sem filtro global).
+/// </summary>
+public static class MonitoringGapRecorder
+{
+    /// <summary>
+    /// Abre um intervalo se a empresa já teve agente, nenhum está online (MarkedOffline = false e
+    /// LastSeen != null) e não há intervalo aberto. Chamar DEPOIS de salvar o MarkedOffline do agente.
+    /// </summary>
+    public static async Task OpenIfNeededAsync(AppDb db, Guid tenantId, DateTimeOffset startedAt, CancellationToken ct)
+    {
+        var agents = db.Agents.IgnoreQueryFilters().Where(a => a.TenantId == tenantId);
+        if (!await agents.AnyAsync(ct)) return;
+        if (await agents.AnyAsync(a => !a.MarkedOffline && a.LastSeen != null, ct)) return;
+        var gaps = db.MonitoringGaps.IgnoreQueryFilters().Where(g => g.TenantId == tenantId);
+        if (await gaps.AnyAsync(g => g.EndedAt == null, ct)) return;
+        db.MonitoringGaps.Add(new MonitoringGap { TenantId = tenantId, StartedAt = startedAt });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Fecha o(s) intervalo(s) aberto(s) da empresa (um agente voltou).</summary>
+    public static async Task CloseAsync(AppDb db, Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        var open = await db.MonitoringGaps.IgnoreQueryFilters()
+            .Where(g => g.TenantId == tenantId && g.EndedAt == null).ToListAsync(ct);
+        if (open.Count == 0) return;
+        foreach (var g in open) g.EndedAt = now < g.StartedAt ? g.StartedAt : now;
+        await db.SaveChangesAsync(ct);
+    }
+}

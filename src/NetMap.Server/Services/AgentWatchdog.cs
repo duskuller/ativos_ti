@@ -33,7 +33,13 @@ public sealed class AgentWatchdog(IServiceScopeFactory scopes, StatusBroadcaster
                         "Verifique o serviço \"Ativos TI - Agente\" e a rede do servidor.", now));
                     broadcaster.RequestUpdate(a.TenantId);
                 }
-                if (stale.Count > 0) await db.SaveChangesAsync(ct);
+                if (stale.Count > 0)
+                {
+                    await db.SaveChangesAsync(ct);
+                    // Depois de salvar, para a checagem "nenhum agente online" enxergar o MarkedOffline novo.
+                    foreach (var g in stale.GroupBy(a => a.TenantId))
+                        await MonitoringGapRecorder.OpenIfNeededAsync(db, g.Key, g.Max(a => a.LastSeen!.Value), ct);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

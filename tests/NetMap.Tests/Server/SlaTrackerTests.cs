@@ -298,4 +298,86 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         using var scope = fx.Services!.CreateScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.AnyAsync(s => s.TenantId == b.Tenant));
     }
+
+    // ---- Intervalos sem monitoramento ----
+
+    private async Task<(Guid Tenant, Guid A1, Guid A2)> SeedAgentsAsync(int agents = 2)
+    {
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var t = new Tenant { Name = "Gap " + Guid.NewGuid().ToString("N")[..6] };
+        var list = Enumerable.Range(0, agents).Select(i => new NetMap.Server.Data.Agent
+        {
+            TenantId = t.Id, Name = $"ag {i}", KeyHash = Guid.NewGuid().ToString("N"), LastSeen = DateTimeOffset.UtcNow,
+        }).ToList();
+        db.Add(t);
+        db.AddRange(list);
+        await db.SaveChangesAsync();
+        return (t.Id, list[0].Id, agents > 1 ? list[1].Id : Guid.Empty);
+    }
+
+    private async Task SetOfflineAsync(Guid agent, bool offline) =>
+        await UpdateAsync(async db => (await db.Agents.SingleAsync(a => a.Id == agent)).MarkedOffline = offline);
+
+    private async Task<List<MonitoringGap>> GapsAsync(Guid tenant)
+    {
+        using var scope = fx.Services!.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDb>().MonitoringGaps.AsNoTracking()
+            .Where(g => g.TenantId == tenant).OrderBy(g => g.Id).ToListAsync();
+    }
+
+    private async Task OpenAsync(Guid tenant, DateTimeOffset at)
+    {
+        using var scope = fx.Services!.CreateScope();
+        await MonitoringGapRecorder.OpenIfNeededAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), tenant, at, default);
+    }
+
+    private async Task CloseAsync(Guid tenant, DateTimeOffset at)
+    {
+        using var scope = fx.Services!.CreateScope();
+        await MonitoringGapRecorder.CloseAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), tenant, at, default);
+    }
+
+    [Fact]
+    public async Task Gap_opens_once_per_tenant_and_closes_on_return()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAgentsAsync();
+        var other = await SeedAgentsAsync(1);
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-10);
+
+        // Um dos dois cai: o outro ainda monitora, sem intervalo.
+        await SetOfflineAsync(w.A1, true);
+        await OpenAsync(w.Tenant, t0);
+        Assert.Empty(await GapsAsync(w.Tenant));
+
+        // Os dois caem: um único intervalo (chamar de novo não duplica).
+        await SetOfflineAsync(w.A2, true);
+        await OpenAsync(w.Tenant, t0);
+        await OpenAsync(w.Tenant, t0.AddSeconds(5));
+        var gap = Assert.Single(await GapsAsync(w.Tenant));
+        Assert.Equal(t0.ToUnixTimeMilliseconds(), gap.StartedAt.ToUnixTimeMilliseconds());
+        Assert.Null(gap.EndedAt);
+
+        // Outra empresa não é afetada.
+        Assert.Empty(await GapsAsync(other.Tenant));
+        await CloseAsync(other.Tenant, DateTimeOffset.UtcNow);
+        Assert.Single(await GapsAsync(w.Tenant), g => g.EndedAt == null);
+
+        // Um agente volta: intervalo fechado.
+        await SetOfflineAsync(w.A1, false);
+        var t1 = DateTimeOffset.UtcNow;
+        await CloseAsync(w.Tenant, t1);
+        gap = Assert.Single(await GapsAsync(w.Tenant));
+        Assert.Equal(t1.ToUnixTimeMilliseconds(), gap.EndedAt!.Value.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public async Task Gap_not_opened_for_tenant_without_agents()
+    {
+        if (fx.ConnectionString is null) return;
+        var tenant = Guid.NewGuid();
+        await OpenAsync(tenant, DateTimeOffset.UtcNow);
+        Assert.Empty(await GapsAsync(tenant));
+    }
 }

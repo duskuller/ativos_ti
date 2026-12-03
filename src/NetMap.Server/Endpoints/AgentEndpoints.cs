@@ -151,6 +151,7 @@ public static class AgentEndpoints
                     "Monitoramento retomado", $"O agente \"{agent.Name}\" voltou a enviar sinal.", DateTimeOffset.UtcNow));
             }
             await db.SaveChangesAsync();
+            if (wasOffline) await MonitoringGapRecorder.CloseAsync(db, agent.TenantId, DateTimeOffset.UtcNow, CancellationToken.None);
 
             await ingestion.IngestAsync(agent.TenantId, readings.Select(Sanitize).ToList());
             if (wasOffline) broadcaster.RequestUpdate(agent.TenantId);
