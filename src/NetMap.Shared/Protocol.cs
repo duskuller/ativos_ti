@@ -40,7 +40,17 @@ public sealed record AgentDevice(
     bool IsGateway,
     SnmpSettings? Snmp,
     /// <summary>Switch onde o equipamento está ligado (para diagnóstico de cabo/porta).</summary>
-    UplinkPort? Uplink);
+    UplinkPort? Uplink,
+    /// <summary>Serviços (portas TCP) a verificar além do ping — servidores (campo opcional).</summary>
+    IReadOnlyList<ServiceCheck>? Services = null,
+    /// <summary>Ler CPU, memória e disco por SNMP e comparar com os limites (campo opcional).</summary>
+    ResourceLimits? Resources = null);
+
+/// <summary>Serviço de um servidor: nome amigável e porta TCP (ex.: "SQL Server", 1433).</summary>
+public sealed record ServiceCheck(string Name, int Port);
+
+/// <summary>Limites (%) acima dos quais o servidor fica em atenção.</summary>
+public sealed record ResourceLimits(int CpuPercent = 90, int MemoryPercent = 90, int DiskPercent = 90);
 
 public sealed record SnmpSettings(string Community, int Version = 2, int Port = 161);
 
@@ -66,6 +76,15 @@ public sealed record DeviceReading(
 public sealed record DeviceDetails(
     IReadOnlyList<string>? PrinterAlerts = null,
     IReadOnlyList<SupplyLevel>? Supplies = null,
-    string? PortDiagnosis = null);
+    string? PortDiagnosis = null,
+    IReadOnlyList<ServiceStatus>? Services = null,
+    ResourceUsage? Resources = null);
+
+public sealed record ServiceStatus(string Name, int Port, bool Up, double? LatencyMs);
+
+/// <summary>Uso de recursos lido por SNMP (HOST-RESOURCES-MIB).</summary>
+public sealed record ResourceUsage(double? CpuPercent, double? MemoryPercent, IReadOnlyList<DiskUsage>? Disks, DateTimeOffset At);
+
+public sealed record DiskUsage(string Name, double Percent, double? TotalGb);
 
 public sealed record SupplyLevel(string Name, int? Percent);
