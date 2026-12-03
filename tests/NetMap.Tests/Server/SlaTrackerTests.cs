@@ -62,4 +62,240 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
             Assert.Equal(1, await s3.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.CountAsync(x => x.TenantId == tenantId));
         }
     }
+
+    // ---- SlaTracker (incidentes automáticos a partir da ingestão real) ----
+
+    private sealed record World(Guid Tenant, Guid Site, Guid Gateway, List<Guid> Devices);
+
+    private async Task<World> SeedAsync(int devices = 1, bool criticalFirst = false)
+    {
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var t = new Tenant { Name = "SLA " + Guid.NewGuid().ToString("N")[..6] };
+        var site = new Site { TenantId = t.Id, Name = "Filial" };
+        var gw = new Device { TenantId = t.Id, SiteId = site.Id, Name = "FW", Ip = "10.1.0.1", Category = DeviceCategory.Firewall };
+        site.GatewayDeviceId = gw.Id;
+        var list = Enumerable.Range(0, devices).Select(i => new Device
+        {
+            TenantId = t.Id, SiteId = site.Id, Name = $"PC {i}", Ip = $"10.1.0.{10 + i}",
+            Category = DeviceCategory.Desktop, IsCritical = criticalFirst && i == 0,
+        }).ToList();
+        db.AddRange(t, site, gw);
+        db.AddRange(list);
+        await db.SaveChangesAsync();
+        return new World(t.Id, site.Id, gw.Id, list.Select(d => d.Id).ToList());
+    }
+
+    private async Task IngestAsync(Guid tenant, params (Guid Id, DeviceStatus Status)[] readings)
+    {
+        using var scope = fx.Services!.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IngestionService>().IngestAsync(tenant,
+            readings.Select(r => new DeviceReading(r.Id, r.Status, null, null, null, DateTimeOffset.UtcNow, null)).ToList());
+    }
+
+    private async Task<List<SlaIncident>> IncidentsAsync(Guid tenant)
+    {
+        using var scope = fx.Services!.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDb>().SlaIncidents.AsNoTracking()
+            .Where(i => i.TenantId == tenant).OrderBy(i => i.Id).ToListAsync();
+    }
+
+    private async Task UpdateAsync(Func<AppDb, Task> change)
+    {
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        await change(db);
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Link_down_creates_one_incident_and_absorbs_devices()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(15);
+        await IngestAsync(w.Tenant, [(w.Gateway, DeviceStatus.Down), .. w.Devices.Select(d => (d, DeviceStatus.Down))]);
+
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(w.Gateway, inc.DeviceId);
+        Assert.Equal(SlaIncidentState.Open, inc.State);
+        Assert.Equal(SlaLevel.Critical, inc.Level);
+        Assert.Equal(SlaCause.Operadora, inc.Cause);
+        Assert.Equal(240, inc.TargetMinutes);
+        Assert.Equal(SlaCalendar.Default.Serialize(), inc.Calendar);
+        Assert.Equal("FW", inc.DeviceName);
+        Assert.Equal(w.Site, inc.SiteId);
+    }
+
+    [Fact]
+    public async Task Device_down_one_minute_before_link_is_absorbed()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down), (w.Devices[1], DeviceStatus.Down));
+        // Equipamento 0 caiu há 1 min (dentro da janela); equipamento 1 há 3 min (fora da janela de 2 min).
+        await UpdateAsync(async db =>
+        {
+            foreach (var i in await db.SlaIncidents.Where(i => i.TenantId == w.Tenant).ToListAsync())
+                i.StartedAt = i.StartedAt.AddSeconds(i.DeviceId == w.Devices[0] ? -60 : -180);
+        });
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down));
+
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(3, all.Count);
+        var d0 = all.Single(i => i.DeviceId == w.Devices[0]);
+        Assert.Equal(SlaIncidentState.Absorbed, d0.State);
+        Assert.NotNull(d0.EndedAt);
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Devices[1]).State);
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Gateway).State);
+    }
+
+    [Fact]
+    public async Task Device_still_down_after_link_returns_gets_own_incident()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down), (w.Devices[0], DeviceStatus.Down), (w.Devices[1], DeviceStatus.Down));
+        var before = DateTimeOffset.UtcNow;
+        // Link volta; equipamento 0 continua fora (sem mudança), equipamento 1 volta junto.
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Up), (w.Devices[1], DeviceStatus.Up));
+
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(2, all.Count);
+        Assert.Equal(SlaIncidentState.Resolved, all.Single(i => i.DeviceId == w.Gateway).State);
+        var own = all.Single(i => i.DeviceId == w.Devices[0]);
+        Assert.Equal(SlaIncidentState.Open, own.State);
+        Assert.Equal(SlaLevel.High, own.Level);
+        Assert.Equal(SlaCause.Ti, own.Cause);
+        Assert.Equal(480, own.TargetMinutes);
+        Assert.True(own.StartedAt >= before.AddSeconds(-1));
+    }
+
+    [Fact]
+    public async Task Degraded_gateway_does_not_absorb()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1);
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Degraded), (w.Devices[0], DeviceStatus.Down));
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(2, all.Count);
+        Assert.All(all, i => Assert.Equal(SlaIncidentState.Open, i.State));
+        Assert.Equal(SlaLevel.Warning, all.Single(i => i.DeviceId == w.Gateway).Level);
+    }
+
+    [Fact]
+    public async Task Degraded_then_down_is_one_escalated_incident()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Degraded));
+        var first = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(SlaLevel.Warning, first.Level);
+        Assert.Equal(1440, first.TargetMinutes);
+        Assert.Null(first.EscalatedAt);
+
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(first.Id, inc.Id);
+        Assert.Equal(SlaLevel.High, inc.Level);
+        Assert.NotNull(inc.EscalatedAt);
+        Assert.Equal(480, inc.EscalatedTargetMinutes);
+        Assert.Equal(1440, inc.TargetMinutes);
+        Assert.Equal(SlaCause.Ti, inc.Cause);
+
+        // Voltar a Degraded não rebaixa.
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Degraded));
+        Assert.Equal(SlaLevel.High, Assert.Single(await IncidentsAsync(w.Tenant)).Level);
+    }
+
+    [Fact]
+    public async Task Critical_device_down_is_critical()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1, criticalFirst: true);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(SlaLevel.Critical, inc.Level);
+        Assert.Equal(SlaCause.Ti, inc.Cause);
+    }
+
+    [Fact]
+    public async Task Unknown_keeps_incident_open()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Unknown));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Unreachable));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(SlaIncidentState.Open, inc.State);
+        Assert.Null(inc.EndedAt);
+    }
+
+    [Fact]
+    public async Task Up_resolves()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Up));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(SlaIncidentState.Resolved, inc.State);
+        Assert.NotNull(inc.EndedAt);
+        Assert.True(inc.EndedAt >= inc.StartedAt);
+    }
+
+    [Fact]
+    public async Task Disabled_or_unmonitored_devices_get_no_incident()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await UpdateAsync(async db =>
+        {
+            (await db.Devices.SingleAsync(d => d.Id == w.Devices[0])).Enabled = false;
+            (await db.Tenants.SingleAsync(t => t.Id == w.Tenant)).DisabledCategories = [nameof(DeviceCategory.Firewall)];
+        });
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down), (w.Gateway, DeviceStatus.Down));
+        Assert.Empty(await IncidentsAsync(w.Tenant));
+    }
+
+    [Fact]
+    public async Task Targets_frozen_when_settings_change()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        Assert.Equal(480, Assert.Single(await IncidentsAsync(w.Tenant)).TargetMinutes);
+
+        await UpdateAsync(async db =>
+        {
+            var s = await db.SlaSettings.SingleAsync(x => x.TenantId == w.Tenant);
+            s.HighMinutes = 60;
+            s.BusinessHoursOnly = true;
+        });
+        await IngestAsync(w.Tenant, (w.Devices[1], DeviceStatus.Down));
+
+        var all = await IncidentsAsync(w.Tenant);
+        var old = all.Single(i => i.DeviceId == w.Devices[0]);
+        Assert.Equal(480, old.TargetMinutes);
+        Assert.Equal(SlaCalendar.Default.Serialize(), old.Calendar);
+        var fresh = all.Single(i => i.DeviceId == w.Devices[1]);
+        Assert.Equal(60, fresh.TargetMinutes);
+        Assert.Contains("08:00-18:00", fresh.Calendar);
+    }
+
+    [Fact]
+    public async Task Tracker_scopes_by_tenant()
+    {
+        if (fx.ConnectionString is null) return;
+        var a = await SeedAsync(1);
+        var b = await SeedAsync(1);
+        await IngestAsync(a.Tenant, (a.Gateway, DeviceStatus.Down));
+        // Agente de A tentando mexer em equipamento de B: ignorado.
+        await IngestAsync(a.Tenant, (b.Devices[0], DeviceStatus.Down));
+
+        Assert.Single(await IncidentsAsync(a.Tenant));
+        Assert.Empty(await IncidentsAsync(b.Tenant));
+        using var scope = fx.Services!.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.AnyAsync(s => s.TenantId == b.Tenant));
+    }
 }

@@ -9,7 +9,7 @@ namespace NetMap.Server.Services;
 /// Recebe as leituras do agente: atualiza o estado atual, abre/fecha registros de queda,
 /// dispara avisos (link da unidade, equipamento crítico) e atualiza os painéis.
 /// </summary>
-public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, NotificationQueue notifications)
+public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, NotificationQueue notifications, SlaTracker sla)
 {
     public async Task IngestAsync(Guid tenantId, IReadOnlyList<DeviceReading> readings, CancellationToken ct = default)
     {
@@ -27,6 +27,12 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             .ToDictionaryAsync(s => s.DeviceId, s => s.Status, ct);
 
         var now = DateTimeOffset.UtcNow;
+
+        // Configuração de SLA garantida antes de mexer no estado: criá-la salva no banco, e isso não deve
+        // gravar pela metade as mudanças deste lote.
+        if (readings.Any(r => devices.TryGetValue(r.DeviceId, out var d) && (d.State?.Status ?? DeviceStatus.Unknown) != r.Status))
+            await SlaSettingsStore.GetOrCreateAsync(db, tenantId, now, ct);
+
         var changes = new List<(Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince)>();
 
         foreach (var r in readings)
@@ -55,6 +61,9 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         }
 
         foreach (var c in changes) await RecordOutageAsync(tenantId, c.Device, c.New, c.Reason, now, ct);
+        await sla.ApplyAsync(tenantId,
+            changes.Select(c => new SlaChange(c.Device, c.Old, c.New, sites.GetValueOrDefault(c.Device.SiteId)?.GatewayDeviceId == c.Device.Id)).ToList(),
+            now, ct);
         await db.SaveChangesAsync(ct);
 
         foreach (var c in changes) QueueNotification(tenantId, c, sites, gatewayStates, now);

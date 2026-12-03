@@ -94,6 +94,7 @@ services.AddHttpClient("geo", c =>
 
 services.AddScoped<DashboardBuilder>();
 services.AddScoped<IngestionService>();
+services.AddScoped<SlaTracker>();
 services.AddSingleton<StatusBroadcaster>();
 services.AddSingleton<NotificationQueue>();
 services.AddSingleton<INotificationSender, EmailSender>();
