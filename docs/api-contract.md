@@ -12,7 +12,9 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Enums
 - `DeviceStatus`: `Unknown | Up | Degraded | Down | Unreachable`
 - `SiteStatus`: `Unknown | Ok | Warning | LinkDown`
-- `DeviceCategory`: `Link | Firewall | Switch | Printer | IpPhone | AccessPoint | Camera | Server | Other | Desktop | Scale | BarcodeReader | Tv`
+- `DeviceCategory`: `Link | Firewall | Switch | Printer | IpPhone | AccessPoint | Camera | Server | Other | Desktop | Scale | BarcodeReader | Tv | Ups | FiscalSat | Pos | Recorder | TimeClock | AccessControl | TemperatureSensor | Radio | Pbx | Storage`
+  (novos rótulos: Nobreaks, SAT / NFC-e, PDVs / Caixas, DVR / NVR, Relógios de ponto, Controle de acesso, Sensores de temperatura,
+  Rádios / enlaces, Centrais telefônicas (PABX), Storage / NAS; ícones: battery, receipt, pos, recorder, clock, door, thermometer, antenna, pbx, database)
   (rótulos: Links, Firewalls / Roteadores, Switches, Impressoras, Telefones IP, Antenas / Wi-Fi, Câmeras IP, Servidores, Outros,
   Desktops, Balanças, Leitores de código de barras, TVs). Agentes recebem os 4 últimos como `Other` (compatibilidade).
 - `CheckMethod`: `Auto | Icmp | Tcp`
@@ -144,6 +146,14 @@ ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scan
 Serviço fora com o servidor respondendo → equipamento **Down** ("Serviço SQL Server (porta 1433) não responde").
 Recurso acima do limite → **Degraded** ("Disco E: 93% · CPU 95%"). Os dados vêm em `DeviceDetails.services/resources`
 (também em `DeviceDto.details`).
+
+## Nobreak e sensor de temperatura — Admin
+- `GET /api/devices/{id}/sensor` → `{ id; name; category; snmpEnabled; upsWarnBelowPercent; oid; divisor; warnAbove; criticalAbove }`
+- `PUT /api/devices/{id}/sensor` `{upsWarnBelowPercent, oid?, divisor, warnAbove, criticalAbove}` → `204` | `400 {error}`
+Nobreak (tipo `Ups`, SNMP ativo): na bateria ou bateria baixa → **Down** ("Nobreak na bateria (queda de energia) · 78% · 23 min");
+carga abaixo do mínimo → **Degraded**. Sensor (tipo `TemperatureSensor`, SNMP + OID): ≥ crítico → **Down**, ≥ atenção → **Degraded**.
+Leituras em `DeviceDetails.power` (`{onBattery, batteryStatus, chargePercent, minutesRemaining, secondsOnBattery}`) e `DeviceDetails.temperatureC`.
+Storage/NAS pode usar o mesmo "Configurar" dos servidores (serviços e disco).
 
 ## O que monitorar (Configurações)
 - `GET /api/groups` →
