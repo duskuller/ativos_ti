@@ -1,0 +1,50 @@
+/* Mostradores do SLA: velocímetro (Resumo) e relógio do prazo (Incidentes e quadro da TV). Cores pelos tokens do tema. */
+
+/* ---------- Velocímetro ---------- */
+.sla-gauge { display: grid; gap: 6px; justify-items: center; text-align: center; min-width: 0; }
+.sla-gauge-l { justify-self: start; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.sla-gauge svg { width: 100%; max-width: 210px; height: auto; display: block; }
+.sla-gauge .zone { fill: none; stroke-width: 14; }
+.sla-gauge .zone-bad { stroke: var(--down); opacity: 0.22; }
+.sla-gauge .zone-warn { stroke: var(--warn); opacity: 0.28; }
+.sla-gauge .zone-ok { stroke: var(--ok); opacity: 0.28; }
+.sla-gauge .zone-none { stroke: var(--track); opacity: 1; }
+.sla-gauge .progress { fill: none; stroke-width: 14; stroke-linecap: round; }
+.sla-gauge.z-ok .progress { stroke: var(--ok); }
+.sla-gauge.z-warn .progress { stroke: var(--warn); }
+.sla-gauge.z-bad .progress { stroke: var(--down); }
+.sla-gauge .mark { fill: var(--text); }
+.sla-gauge .tick { font-size: 10.5px; fill: var(--muted); }
+.sla-gauge-needle { transform-box: view-box; transform-origin: 100px 108px; }
+.sla-gauge-needle line { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.sla-gauge .hub { fill: var(--text); }
+.sla-gauge .hub-in { fill: var(--panel); }
+.sla-gauge-v { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; color: var(--muted); margin-top: -4px; }
+.sla-gauge.z-ok .sla-gauge-v { color: var(--ok-ink); }
+.sla-gauge.z-warn .sla-gauge-v { color: var(--warn-ink); }
+.sla-gauge.z-bad .sla-gauge-v { color: var(--down-ink); }
+.sla-gauge-d { font-size: 12.5px; color: var(--muted); }
+.sla-pill.p-none { color: var(--muted); background: var(--unknown-bg); }
+@keyframes sla-needle { from { transform: rotate(-120deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .sla-gauge-needle { animation: sla-needle 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+
+/* ---------- Relógio do prazo ---------- */
+.sla-clock { display: block; flex-shrink: 0; }
+.sla-clock .face { fill: var(--panel); }
+.sla-clock.z-bad .face { fill: var(--down-tint); }
+.sla-clock .track { fill: none; stroke: var(--track); stroke-width: 8; }
+.sla-clock .ring { fill: none; stroke-width: 8; stroke-linecap: round; }
+.sla-clock.z-ok .ring { stroke: var(--ok); }
+.sla-clock.z-warn .ring { stroke: var(--warn); }
+.sla-clock.z-bad .ring { stroke: var(--down); }
+.sla-clock .over { fill: none; stroke: var(--down); stroke-width: 5; stroke-linecap: round; opacity: 0.55; }
+.sla-clock .tick { stroke: var(--ink-3); stroke-width: 1; opacity: 0.7; }
+.sla-clock .tick.major { stroke-width: 2; }
+.sla-clock .hand { stroke: var(--text); stroke-width: 3.5; stroke-linecap: round; }
+.sla-clock .hub { fill: var(--text); }
+
+@media print {
+  .sla-gauge-needle { animation: none !important; }
+}

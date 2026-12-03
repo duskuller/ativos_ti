@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api, errorMessage, type ChannelTestResult, type SlaSettings } from '../api';
 import { Icon } from '../components/Icon';
 import { ErrorBox, Field, Loading, PageHeader, Switch } from '../components/ui';
-import { fmtDay, fmtMinutes, periodLabel, periodRange } from '../lib/sla';
+import { DEFAULT_ON_TIME_TARGET, fmtDay, fmtMinutes, fmtPct, periodLabel, periodRange } from '../lib/sla';
 import { useAsync } from '../lib/useAsync';
 import '../styles/sla.css';
 
@@ -38,7 +38,7 @@ const SEND_PERIODS: { key: SendPeriod; label: string }[] = [
 interface Form {
   critical: string; high: string; warning: string;
   businessHoursOnly: boolean; businessStart: string; businessEnd: string; businessDays: number[];
-  timeZoneId: string; availability: string; reportEnabled: boolean; reportRecipients: string; showOnTv: boolean;
+  timeZoneId: string; availability: string; onTime: string; reportEnabled: boolean; reportRecipients: string; showOnTv: boolean;
 }
 
 /** Minutos → horas para o campo ("240" → "4", "30" → "0,5"). */
@@ -52,6 +52,7 @@ function fromDto(d: SlaSettings): Form {
     businessHoursOnly: d.businessHoursOnly, businessStart: d.businessStart, businessEnd: d.businessEnd,
     businessDays: d.businessDays ?? [], timeZoneId: d.timeZoneId,
     availability: d.availabilityTargetPercent.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+    onTime: (d.onTimeTargetPercent ?? DEFAULT_ON_TIME_TARGET).toLocaleString('pt-BR', { maximumFractionDigits: 1 }),
     reportEnabled: d.reportEnabled, reportRecipients: d.reportRecipients ?? '', showOnTv: d.showOnTv,
   };
 }
@@ -90,11 +91,14 @@ export function SlaSettingsPage() {
     if (f.businessDays.length === 0) return 'Escolha pelo menos um dia de atendimento.';
     const avail = parseNum(f.availability);
     if (!Number.isFinite(avail) || avail < 90 || avail > 100) return 'Meta de disponibilidade: informe de 90 a 100 (ex.: 99,5).';
+    const onTime = parseNum(f.onTime);
+    if (!Number.isFinite(onTime) || onTime < 50 || onTime > 100) return 'Meta de % no prazo: informe de 50 a 100 (ex.: 90).';
     if (f.reportEnabled && !f.reportRecipients.trim()) return 'Informe pelo menos um destinatário para o relatório mensal.';
     return {
       criticalMinutes: mins[0], highMinutes: mins[1], warningMinutes: mins[2],
       businessHoursOnly: f.businessHoursOnly, businessStart: f.businessStart || '08:00', businessEnd: f.businessEnd || '18:00',
       businessDays: [...f.businessDays].sort((a, b) => a - b), timeZoneId: f.timeZoneId, availabilityTargetPercent: avail,
+      onTimeTargetPercent: onTime,
       reportEnabled: f.reportEnabled, reportRecipients: f.reportRecipients.trim() || null, showOnTv: f.showOnTv,
     };
   }
@@ -130,6 +134,8 @@ export function SlaSettingsPage() {
 
   const d = data.data;
   const availNum = form ? parseNum(form.availability) : NaN;
+  const onTimeNum = form ? parseNum(form.onTime) : NaN;
+  const onTimeOk = Number.isFinite(onTimeNum) && onTimeNum >= 50 && onTimeNum <= 100;
   const monthAllowed = Number.isFinite(availNum) && availNum >= 90 && availNum <= 100 ? (30 * 24 * 60 * (100 - availNum)) / 100 : null;
   const zones = form && !ZONES.some((z) => z.id === form.timeZoneId) ? [{ id: form.timeZoneId, label: form.timeZoneId }, ...ZONES] : ZONES;
 
@@ -193,11 +199,18 @@ export function SlaSettingsPage() {
           </section>
 
           <section className="panel">
-            <h2 className="panel-title"><Icon name="building" size={18} /> Disponibilidade das filiais</h2>
-            <Field label="Meta de disponibilidade por filial (%)"
-              help={monthAllowed != null ? <>= até <b>{fmtMinutes(monthAllowed)}</b> com o link fora num mês de 30 dias.</> : 'De 90 a 100.'}>
-              <input inputMode="decimal" value={form.availability} onChange={(e) => set('availability', e.target.value)} className="sla-num" />
-            </Field>
+            <h2 className="panel-title"><Icon name="checkCircle" size={18} /> Metas</h2>
+            <p className="muted sla-lead">Nos velocímetros da tela de SLA: verde na meta, laranja até 10 pontos abaixo, vermelho abaixo disso.</p>
+            <div className="grid-2">
+              <Field label="Meta de disponibilidade por filial (%)"
+                help={monthAllowed != null ? <>= até <b>{fmtMinutes(monthAllowed)}</b> com o link fora num mês de 30 dias.</> : 'De 90 a 100.'}>
+                <input inputMode="decimal" value={form.availability} onChange={(e) => set('availability', e.target.value)} className="sla-num" />
+              </Field>
+              <Field label="Meta de % no prazo (%)"
+                help={onTimeOk ? <>Pelo menos <b>{fmtPct(onTimeNum)}</b> dos incidentes resolvidos dentro do prazo. Padrão 90.</> : 'De 50 a 100. Padrão 90.'}>
+                <input inputMode="decimal" value={form.onTime} onChange={(e) => set('onTime', e.target.value)} className="sla-num" aria-label="Meta de % no prazo" />
+              </Field>
+            </div>
           </section>
 
           <section className="panel">

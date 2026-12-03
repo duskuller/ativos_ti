@@ -19,11 +19,13 @@ public sealed record SlaTotals(
 /// <summary>
 /// DueAt é calculado na leitura (pausas por falta de monitoramento podem empurrar o vencimento).
 /// LateMinutes = tempo de relógio depois do vencimento (fim − vencimento; aberto: agora − vencimento); null se no prazo.
+/// TargetMinutes (só abertos) = prazo efetivo em minutos contados, do início ao vencimento (já com escalada, horário
+/// comercial e pausas): uma volta do relógio do prazo. null nos encerrados e em servidores antigos.
 /// </summary>
 public sealed record SlaIncidentRow(
     long Id, string SiteName, string DeviceName, SlaLevel Level, SlaCause Cause, DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt, SlaOutcome Outcome, double CountedMinutes, double? RemainingMinutes, DateTimeOffset? DueAt,
-    double? LateMinutes = null);
+    double? LateMinutes = null, double? TargetMinutes = null);
 
 /// <summary>Quadro da TV: até N incidentes abertos (vencimento mais próximo primeiro) e os totais de todos os abertos.</summary>
 public sealed record SlaOpenNow(IReadOnlyList<SlaIncidentRow> Items, int Total, int Late);
@@ -40,10 +42,10 @@ public sealed record SlaLevelRow(SlaLevel Level, int TargetMinutes, int OnTime, 
 /// <summary>Month = "yyyy-MM"; só meses desde o início da medição, no máximo 6.</summary>
 public sealed record SlaMonthRow(string Month, double? OnTimePercent);
 
-/// <summary>Metas vigentes (as atuais; cada incidente guarda o prazo da sua abertura).</summary>
+/// <summary>Metas vigentes (as atuais; cada incidente guarda o prazo da sua abertura). OnTimeTargetPercent = meta de % no prazo.</summary>
 public sealed record SlaTargetsDto(
     int CriticalMinutes, int HighMinutes, int WarningMinutes, bool BusinessHoursOnly, string BusinessStart, string BusinessEnd,
-    IReadOnlyList<int> BusinessDays, string TimeZoneId, double AvailabilityTargetPercent);
+    IReadOnlyList<int> BusinessDays, string TimeZoneId, double AvailabilityTargetPercent, double OnTimeTargetPercent = 90);
 
 /// <summary>
 /// Monta o relatório de SLA de um período (datas no fuso da empresa, "até" inclusivo).
@@ -213,12 +215,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
             e.Incident.Id, siteNames.GetValueOrDefault(e.Incident.SiteId, "(removida)"), e.Incident.DeviceName,
             e.Incident.Level, e.Incident.Cause, e.Incident.StartedAt, e.Incident.EndedAt, e.Eval.Outcome,
             Minutes(e.Eval.Counted), e.Eval.Remaining is { } r ? Minutes(r) : null, e.Due.ToUniversalTime(),
-            LateMinutes(e.Eval.Outcome, e.Incident.State == SlaIncidentState.Open ? null : e.Incident.EndedAt, e.Due, now));
+            LateMinutes(e.Eval.Outcome, e.Incident.State == SlaIncidentState.Open ? null : e.Incident.EndedAt, e.Due, now),
+            e.Incident.State == SlaIncidentState.Open ? OpenTargetMinutes(e.Incident, e.Eval, e.Due, pauses) : null);
 
         var targets = new SlaTargetsDto(settings.CriticalMinutes, settings.HighMinutes, settings.WarningMinutes,
             settings.BusinessHoursOnly, settings.BusinessStart.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
             settings.BusinessEnd.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-            settings.BusinessDays, settings.TimeZoneId, settings.AvailabilityTargetPercent);
+            settings.BusinessDays, settings.TimeZoneId, settings.AvailabilityTargetPercent, settings.OnTimeTargetPercent);
 
         return new SlaReport(tenantName, from, to, settings.MeasuredSince, totals, byLevel,
             open.Select(Row).ToList(),
@@ -258,7 +261,7 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                 var e = SlaRules.Evaluate(facts, now, p, due);
                 rows.Add(new SlaIncidentRow(i.Id, siteNames.GetValueOrDefault(i.SiteId, "(removida)"), i.DeviceName, i.Level,
                     i.Cause, i.StartedAt, null, e.Outcome, Minutes(e.Counted), e.Remaining is { } r ? Minutes(r) : null,
-                    due.ToUniversalTime(), LateMinutes(e.Outcome, null, due, now)));
+                    due.ToUniversalTime(), LateMinutes(e.Outcome, null, due, now), OpenTargetMinutes(i, e, due, p)));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
@@ -306,6 +309,12 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
     private static List<Evaluated> Counted(IEnumerable<Evaluated> all, DateTimeOffset start, DateTimeOffset end) =>
         all.Where(e => e.Eval.Outcome is SlaOutcome.OnTime or SlaOutcome.Late or SlaOutcome.OpenLate
                        && e.Eval.DecidedAt is { } d && d >= start && d < end).ToList();
+
+    /// <summary>Prazo efetivo de um aberto em minutos contados (início → vencimento): uma volta do relógio do prazo.</summary>
+    private static double OpenTargetMinutes(SlaIncident i, SlaEvaluation e, DateTimeOffset due, IReadOnlyList<Interval> pauses) =>
+        e.Remaining is { } r
+            ? Minutes(e.Counted + r)
+            : Minutes(SlaRules.Counted(i.StartedAt, due, SlaCalendar.Parse(i.Calendar), pauses));
 
     private static double Minutes(TimeSpan t) => Math.Round(t.TotalMinutes, 1, MidpointRounding.AwayFromZero);
 

@@ -53,10 +53,14 @@ public static class SlaReportEmail
         var link = string.IsNullOrWhiteSpace(publicUrl) ? null : publicUrl.Trim().TrimEnd('/') + "/sla";
 
         const string td = "padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;color:#111827";
-        static string Card(string label, string value) =>
+        var goal = r.Targets.OnTimeTargetPercent;
+        var goalText = "meta " + Pct(goal);
+        // % no prazo com a cor do velocímetro da tela (verde na meta, laranja até 10 pontos abaixo, vermelho abaixo disso).
+        string Card(string label, double? value) =>
             $"<td style='padding:12px;background:#f3f4f6;border-radius:6px;text-align:center;width:33%'>" +
-            $"<div style='font-size:26px;font-weight:bold;color:#111827'>{E(value)}</div>" +
-            $"<div style='font-size:12px;color:#6b7280'>{E(label)}</div></td>";
+            $"<div style='font-size:26px;font-weight:bold;color:{ZoneColor(SlaRules.GoalZone(value, goal, SlaRules.OnTimeScaleMin))}'>{E(Pct(value))}</div>" +
+            $"<div style='font-size:12px;color:#6b7280'>{E(label)}</div>" +
+            $"<div style='font-size:11px;color:#6b7280;margin-top:2px'>{E(goalText)}</div></td>";
 
         var h = new StringBuilder();
         h.Append("<div style='font-family:Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;color:#111827'>");
@@ -74,9 +78,9 @@ public static class SlaReportEmail
         else
         {
             h.Append("<table role='presentation' width='100%' cellspacing='8' cellpadding='0'><tr>");
-            h.Append(Card("No prazo (geral)", Pct(t.OnTimePercent)));
-            h.Append(Card("No prazo (TI)", Pct(t.TiPercent)));
-            h.Append(Card("No prazo (Operadora)", Pct(t.OperadoraPercent)));
+            h.Append(Card("No prazo (geral)", t.OnTimePercent));
+            h.Append(Card("No prazo (TI)", t.TiPercent));
+            h.Append(Card("No prazo (Operadora)", t.OperadoraPercent));
             h.Append("</tr></table>");
             h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:12px;border-collapse:collapse'>");
             h.Append($"<tr><td style='{td}'>Incidentes no prazo</td><td style='{td};text-align:right'><b>{t.OnTime}</b></td></tr>");
@@ -122,9 +126,9 @@ public static class SlaReportEmail
         }
         else
         {
-            x.AppendLine($"No prazo (geral): {Pct(t.OnTimePercent)}");
-            x.AppendLine($"No prazo (TI): {Pct(t.TiPercent)}");
-            x.AppendLine($"No prazo (Operadora): {Pct(t.OperadoraPercent)}");
+            x.AppendLine($"No prazo (geral): {Pct(t.OnTimePercent)} ({goalText})");
+            x.AppendLine($"No prazo (TI): {Pct(t.TiPercent)} ({goalText})");
+            x.AppendLine($"No prazo (Operadora): {Pct(t.OperadoraPercent)} ({goalText})");
             x.AppendLine($"Incidentes no prazo: {t.OnTime}");
             x.AppendLine($"Incidentes fora do prazo: {t.Late}");
             x.AppendLine($"Tempo médio de solução: {Duration(t.AvgResolutionMinutes)}");
@@ -146,6 +150,15 @@ public static class SlaReportEmail
 
         return (subject, h.ToString(), x.ToString());
     }
+
+    /// <summary>Cor do % no prazo no e-mail; sem dados = cinza escuro (nunca verde).</summary>
+    internal static string ZoneColor(SlaGoalZone? zone) => zone switch
+    {
+        SlaGoalZone.Ok => "#1f8f3a",
+        SlaGoalZone.Warning => "#b45309",
+        SlaGoalZone.Bad => "#d70015",
+        _ => "#111827",
+    };
 
     private static string CauseName(SlaCause c) => c == SlaCause.Operadora ? "Operadora" : "TI";
 

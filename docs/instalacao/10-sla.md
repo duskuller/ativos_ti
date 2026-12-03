@@ -60,10 +60,29 @@ Cada incidente conta **uma vez só**: se foi resolvido no prazo, conta no perío
 
 As abas:
 
-- **Resumo**: % no prazo (geral, só TI, só Operadora), total de incidentes, tempo médio de solução, disponibilidade geral, gráfico dos últimos 6 meses e tabela por nível.
-- **Incidentes**: os **abertos agora**, com o cronômetro até o vencimento, e a lista do período.
+- **Resumo**: velocímetros do % no prazo (geral, só TI, só Operadora) e da disponibilidade geral, total de incidentes, tempo médio de solução, gráfico dos últimos 6 meses e tabela por nível.
+- **Incidentes**: os **abertos agora**, cada um com o **relógio do prazo**, e a lista do período.
 - **Filiais**: disponibilidade do link de cada filial contra a meta (padrão 99,5%) e quanto de queda ainda é permitido.
 - **Operadoras**: disponibilidade, número de quedas, tempo médio de reparo e a lista de quedas para **cobrar a operadora**.
+
+### Velocímetros (Resumo)
+
+O ponteiro mostra o resultado do período comparado com a **meta**, marcada com ▲:
+
+- **verde** — na meta ou acima (*Dentro da meta*);
+- **laranja** — até 10 pontos abaixo da meta (*Abaixo da meta*);
+- **vermelho** — mais de 10 pontos abaixo (*Muito abaixo da meta*).
+
+A escala do % no prazo vai de 50% a 100% e a da disponibilidade de 95% a 100% (valores menores ficam no começo da escala). As metas
+ficam em **Configurações → SLA → Metas**: **Meta de % no prazo** (padrão 90%, de 50 a 100) e **Meta de disponibilidade** (padrão
+99,5%). Sem incidentes contados (ou sem disponibilidade medida) o velocímetro fica cinza, sem ponteiro, com *Sem dados*.
+
+### Relógio do prazo (Incidentes e TV)
+
+Cada incidente aberto tem um relógio: **uma volta inteira é o prazo dele** (4 h, 8 h ou 24 h). O ponteiro sai do 12 e anda
+conforme o prazo é consumido; o anel fica **verde** até 75% do prazo e **laranja** até vencer. Depois do vencimento o relógio fica
+**vermelho** e um anel interno mostra quanto já passou (até mais uma volta). Ao lado aparece *"vence em …"* ou *"estourou há …"* e
+quanto do prazo já foi usado. O relógio se atualiza sozinho a cada 30 segundos.
 
 ## Versão para imprimir (PDF)
 
@@ -76,6 +95,8 @@ Em **Configurações → SLA**:
 1. Ligue **Enviar o relatório todo mês** e informe os e-mails dos destinatários (separe por vírgula).
 2. Salve. Na própria tela, em **Enviar o relatório agora**, escolha o período e clique em **Enviar agora** para testar (salve antes).
 
+O e-mail mostra o % no prazo com a **meta** ao lado e na mesma cor dos velocímetros.
+
 O envio automático acontece **todo dia 1º, a partir das 8h** (fuso da empresa), com o mês anterior. Se o envio falhar, o sistema tenta de novo até conseguir.
 Ao ligar o envio pela primeira vez, o primeiro e-mail automático é o do **mês corrente** (enviado no dia 1º do mês seguinte); o mês anterior, que não foi medido inteiro, não é enviado (use **Enviar agora** se quiser). Meses inteiros antes de *"SLA medido desde"* nunca são enviados. Se a medição começou no meio do mês, o e-mail avisa *"SLA medido desde dd/mm/aaaa"*. A disponibilidade aparece mesmo quando não houve incidente.
 
@@ -83,7 +104,7 @@ Ao ligar o envio pela primeira vez, o primeiro e-mail automático é o do **mês
 
 ## Quadro na TV
 
-Em **Configurações → SLA** ligue **Mostrar o quadro "SLA · prazos" na TV** (vem desligado). O painel da TV passa a mostrar o quadro com até 5 incidentes abertos (só aparece quando há incidente aberto), o que vence primeiro à frente, com o tempo que falta. O título mostra o **total** de abertos e de vencidos, mesmo quando há mais de 5. Quando o prazo está acabando a barra fica laranja/vermelha.
+Em **Configurações → SLA** ligue **Mostrar o quadro "SLA · prazos" na TV** (vem desligado). O painel da TV passa a mostrar o quadro com até 5 incidentes abertos (só aparece quando há incidente aberto), o que vence primeiro à frente, com o tempo que falta. O título mostra o **total** de abertos e de vencidos, mesmo quando há mais de 5. Cada incidente aparece com o mesmo relógio do prazo da tela de SLA (laranja quando está acabando, vermelho depois de vencer).
 
 ## Operadora do link
 

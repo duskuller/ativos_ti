@@ -278,6 +278,8 @@ public class SlaSettings : ITenantOwned
     public int[] BusinessDays { get; set; } = [1, 2, 3, 4, 5, 6];
     public string TimeZoneId { get; set; } = "America/Fortaleza";
     public double AvailabilityTargetPercent { get; set; } = 99.5;
+    /// <summary>Meta de % de incidentes resolvidos no prazo (velocímetros e e-mail mensal). De 50 a 100.</summary>
+    public double OnTimeTargetPercent { get; set; } = 90;
     public bool ReportEnabled { get; set; }
     public string? ReportRecipients { get; set; }
     /// <summary>Último mês cujo relatório foi enviado, "yyyy-MM".</summary>

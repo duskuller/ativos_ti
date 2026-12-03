@@ -8,11 +8,14 @@ namespace NetMap.Server.Endpoints;
 /// <summary>SLA de incidentes: relatório por período (qualquer usuário logado) e configurações (admin).</summary>
 public static class SlaEndpoints
 {
-    /// <summary>Campos editáveis de <see cref="SlaSettings"/>; MeasuredSince é só leitura (ignorado no PUT).</summary>
+    /// <summary>
+    /// Campos editáveis de <see cref="SlaSettings"/>; MeasuredSince é só leitura (ignorado no PUT).
+    /// OnTimeTargetPercent ausente no PUT (tela antiga em cache) = mantém o valor gravado.
+    /// </summary>
     public sealed record SlaSettingsDto(
         int CriticalMinutes, int HighMinutes, int WarningMinutes, bool BusinessHoursOnly, string BusinessStart,
         string BusinessEnd, int[]? BusinessDays, string TimeZoneId, double AvailabilityTargetPercent, bool ReportEnabled,
-        string? ReportRecipients, bool ShowOnTv, DateTimeOffset? MeasuredSince = null);
+        string? ReportRecipients, bool ShowOnTv, DateTimeOffset? MeasuredSince = null, double? OnTimeTargetPercent = null);
 
     public sealed record SendReportInput(string? From, string? To);
 
@@ -113,6 +116,8 @@ public static class SlaEndpoints
 
         if (double.IsNaN(s.AvailabilityTargetPercent) || s.AvailabilityTargetPercent is < 90 or > 100)
             return "Meta de disponibilidade inválida: informe de 90 a 100%.";
+        if (s.OnTimeTargetPercent is { } onTime && (double.IsNaN(onTime) || onTime is < 50 or > 100))
+            return "Meta de % no prazo inválida: informe de 50 a 100%.";
 
         var recipients = SplitRecipients(s.ReportRecipients);
         if (recipients.Count > MaxRecipients) return $"No máximo {MaxRecipients} destinatários para o relatório mensal.";
@@ -150,6 +155,7 @@ public static class SlaEndpoints
         s.BusinessDays = (i.BusinessDays ?? []).OrderBy(d => d).ToArray();
         s.TimeZoneId = i.TimeZoneId.Trim();
         s.AvailabilityTargetPercent = i.AvailabilityTargetPercent;
+        if (i.OnTimeTargetPercent is { } onTime) s.OnTimeTargetPercent = onTime;
         if (!s.ReportEnabled && i.ReportEnabled && s.LastReportMonth is null)
         {
             var local = TimeZoneInfo.ConvertTime(now, SlaReportBuilder.ResolveZone(s.TimeZoneId));
@@ -166,5 +172,6 @@ public static class SlaEndpoints
     private static SlaSettingsDto ToDto(SlaSettings s) => new(
         s.CriticalMinutes, s.HighMinutes, s.WarningMinutes, s.BusinessHoursOnly,
         s.BusinessStart.ToString("HH:mm", CultureInfo.InvariantCulture), s.BusinessEnd.ToString("HH:mm", CultureInfo.InvariantCulture),
-        s.BusinessDays, s.TimeZoneId, s.AvailabilityTargetPercent, s.ReportEnabled, s.ReportRecipients, s.ShowOnTv, s.MeasuredSince);
+        s.BusinessDays, s.TimeZoneId, s.AvailabilityTargetPercent, s.ReportEnabled, s.ReportRecipients, s.ShowOnTv, s.MeasuredSince,
+        s.OnTimeTargetPercent);
 }

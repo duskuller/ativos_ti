@@ -82,6 +82,9 @@ public sealed record SlaCalendar(
     }
 }
 
+/// <summary>Resultado comparado à meta: dentro, até 10 pontos abaixo, muito abaixo.</summary>
+public enum SlaGoalZone { Ok, Warning, Bad }
+
 public sealed record SlaFacts(
     DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int TargetMinutes,
     DateTimeOffset? EscalatedAt, int? EscalatedTargetMinutes, SlaCalendar Calendar);
@@ -205,6 +208,23 @@ public static class SlaRules
         var f = Math.Pow(10, decimals);
         return Math.Floor(value * f + 1e-9) / f;
     }
+
+    /// <summary>
+    /// Faixa de um resultado comparado à meta (velocímetros da tela e cor no e-mail): na meta ou acima = Ok; até 10 pontos
+    /// abaixo (sem passar do início da escala <paramref name="scaleMin"/>) = Warning; mais abaixo = Bad. null = sem dados
+    /// (nunca verde).
+    /// </summary>
+    public static SlaGoalZone? GoalZone(double? value, double target, double scaleMin)
+    {
+        if (value is not { } v || double.IsNaN(v)) return null;
+        var warnFrom = Math.Max(scaleMin, target - 10);
+        return v + 1e-9 >= target ? SlaGoalZone.Ok : v + 1e-9 >= warnFrom ? SlaGoalZone.Warning : SlaGoalZone.Bad;
+    }
+
+    /// <summary>Início da escala do velocímetro de % no prazo (valores abaixo ficam no começo).</summary>
+    public const double OnTimeScaleMin = 50;
+    /// <summary>Início da escala do velocímetro de disponibilidade.</summary>
+    public const double AvailabilityScaleMin = 95;
 
     public static TimeSpan AllowedDowntime(TimeSpan period, double targetPercent) =>
         TimeSpan.FromTicks((long)Math.Round(period.Ticks * (1 - targetPercent / 100.0)));

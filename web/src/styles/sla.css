@@ -32,7 +32,12 @@
 .sla-table tr.sla-filtered { display: none; }
 
 /* ---------- Resumo ---------- */
-.sla-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.sla-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 10px; }
+.sla-gauges .sla-kpi { padding: 16px 16px 14px; }
+.sla-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--muted); font-size: 12.5px; margin: 0 2px 16px; }
+.sla-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sla-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.sla-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
 .sla-kpi { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; min-width: 0; }
 .sla-kpi-l { color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
 .sla-kpi-n { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; margin-top: 6px; line-height: 1.1; }
@@ -56,16 +61,15 @@
 
 /* ---------- Incidentes ---------- */
 .sla-open { display: flex; flex-direction: column; }
-.sla-inc { display: grid; grid-template-columns: 4px minmax(0, 1fr) 230px; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.sla-inc { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .sla-inc:last-child { border-bottom: 0; }
-.sla-inc-stripe { align-self: stretch; border-radius: 4px; }
+.sla-inc-dial { width: 84px; height: 84px; }
 .sla-inc-tags { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .sla-inc-t { font-weight: 700; font-size: 15px; margin-top: 5px; }
 .sla-inc-m { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .sla-inc-right { text-align: right; }
-.sla-inc-cl { font-size: 11.5px; color: var(--muted); }
-.sla-inc-clock { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin: 2px 0 6px; }
-.sla-inc-bar { height: 6px; }
+.sla-inc-cl { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.sla-inc-clock { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
 .sla-chip { font-size: 11.5px; color: var(--text-2); background: var(--panel-2); border: 1px solid var(--border); padding: 1px 8px; border-radius: 6px; }
 .sla-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .sla-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -101,15 +105,18 @@
 .sla-save { margin: 0 0 22px; }
 .sla-send .input-row select { flex: 1; min-width: 0; }
 
+@media (max-width: 1100px) {
+  .sla-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
-  .sla-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sla-grid2 { grid-template-columns: 1fr; }
-  .sla-inc { grid-template-columns: 4px minmax(0, 1fr); }
+  .sla-inc { grid-template-columns: 68px minmax(0, 1fr); gap: 14px; }
+  .sla-inc-dial { width: 68px; height: 68px; }
   .sla-inc-right { grid-column: 2; text-align: left; }
   .sla-since { margin-left: 0; }
 }
 @media (max-width: 520px) {
-  .sla-kpis { grid-template-columns: 1fr; }
+  .sla-kpis, .sla-gauges { grid-template-columns: 1fr; }
   .sla-send .input-row { flex-direction: column; }
 }
 
@@ -135,7 +142,12 @@
   .sla-print-title { display: block; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
   .panel, .sla-kpi { box-shadow: none !important; border: 1px solid #d2d2d7 !important; break-inside: avoid; }
   .sla-card { padding: 12px 14px; }
-  .sla-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .sla-gauges { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .sla-gauges .sla-kpi { padding: 8px 8px 10px; }
+  .sla-gauge svg { max-width: 150px; }
+  .sla-gauge-v { font-size: 20px; }
+  .sla-legend { margin-bottom: 10px; font-size: 10.5px; }
+  .sla-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .sla-kpi { padding: 10px 12px; }
   .sla-kpi-n { font-size: 22px; }
   .sla-grid2 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
@@ -143,7 +155,9 @@
   .sla-table tr { break-inside: avoid; }
   .sla-table tr.sla-filtered { display: table-row; }
   .sla-providers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .sla-inc { grid-template-columns: 4px minmax(0, 1fr) 200px; padding: 8px 0; break-inside: avoid; }
+  .sla-inc { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 6px 0; break-inside: avoid; }
+  .sla-inc-dial { width: 56px; height: 56px; }
+  .sla-inc-clock { font-size: 15px; }
   .sla-inc-right { grid-column: auto; text-align: right; }
   .alert { break-inside: avoid; }
   /* Tabelas sempre como tabela no papel (o modo "cartões" do celular não se aplica). */

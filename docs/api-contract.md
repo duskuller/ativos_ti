@@ -237,7 +237,8 @@ SlaReport { tenantName; from; to; measuredSince: string; totals: SlaTotals; byLe
   months: { month: "yyyy-MM"; onTimePercent: number|null }[];   // até 6 meses, só desde o início da medição
   unmonitoredHours: number;      // horas sem monitoramento (agente parado) no período
   targets: { criticalMinutes; highMinutes; warningMinutes; businessHoursOnly: boolean; businessStart: "HH:mm"; businessEnd: "HH:mm";
-    businessDays: number[] /* 0 = domingo */; timeZoneId: string; availabilityTargetPercent: number } }  // metas atuais
+    businessDays: number[] /* 0 = domingo */; timeZoneId: string; availabilityTargetPercent: number;
+    onTimeTargetPercent: number /* meta de % no prazo, padrão 90 */ } }  // metas atuais
 SlaTotals { onTimePercent: number|null; tiPercent: number|null; operadoraPercent: number|null;   // null = nenhum incidente contado → "—"; 1 casa, arredondado para baixo (2 de 3 = 66,6)
   onTime: number; late: number; openCount: number; openLate: number;
   avgResolutionMinutes: number|null;     // média do tempo de relógio dos resolvidos contados; null → "—"
@@ -247,14 +248,17 @@ SlaLevelRow { level: SlaLevel; targetMinutes: number; onTime: number; late: numb
 SlaIncidentRow { id: number; siteName; deviceName; level: SlaLevel; cause: SlaCause; startedAt: string; endedAt: string|null;
   outcome: SlaOutcome; countedMinutes: number;      // tempo contado (sem pausas por monitoramento parado / fora do horário comercial)
   remainingMinutes: number|null; dueAt: string|null /* calculado na leitura */;
-  lateMinutes?: number|null }   // fora do prazo: minutos de relógio além do vencimento (fim − vencimento; aberto: agora − vencimento)
+  lateMinutes?: number|null;    // fora do prazo: minutos de relógio além do vencimento (fim − vencimento; aberto: agora − vencimento)
+  targetMinutes?: number|null } // só abertos: prazo efetivo em minutos contados (início → vencimento, já com escalada/horário/pausas) =
+                                // uma volta do relógio do prazo; null nos encerrados
 SlaSiteRow { siteId; siteName; provider: string|null; availabilityPercent: number|null; targetPercent: number;
   downMinutes: number; allowedMinutes: number }   // allowedMinutes = queda permitida no período inteiro; restante = allowed − down
 SlaProviderRow { provider; sites: number; availabilityPercent: number|null; outages: number; avgRepairMinutes: number|null; late: number }
 SlaSettingsDto { criticalMinutes; highMinutes; warningMinutes: number /* 1–43200 */; businessHoursOnly: boolean;
   businessStart: "HH:mm"; businessEnd: "HH:mm"; businessDays: number[] /* 0 = domingo; ≥ 1 dia */; timeZoneId: string;
   availabilityTargetPercent: number /* 90–100 */; reportEnabled: boolean; reportRecipients: string|null /* até 20 e-mails */;
-  showOnTv: boolean; measuredSince?: string }
+  showOnTv: boolean; measuredSince?: string;
+  onTimeTargetPercent?: number|null /* 50–100, padrão 90; ausente/null no PUT = mantém o valor gravado */ }
 SlaLevel = "Critical" | "High" | "Warning"            // Crítico | Alto | Atenção
 SlaCause = "Ti" | "Operadora"
 SlaOutcome = "OpenOnTime" | "OpenLate" | "OnTime" | "Late"

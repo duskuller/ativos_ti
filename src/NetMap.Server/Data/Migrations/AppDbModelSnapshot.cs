@@ -613,6 +613,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<DateTimeOffset>("MeasuredSince")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double>("OnTimeTargetPercent")
+                        .HasColumnType("double precision");
+
                     b.Property<bool>("ReportEnabled")
                         .HasColumnType("boolean");
 

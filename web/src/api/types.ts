@@ -269,6 +269,8 @@ export interface SlaIncidentRow {
   dueAt: string | null;
   /** Fora do prazo: minutos de relógio além do vencimento. */
   lateMinutes?: number | null;
+  /** Só abertos: prazo efetivo em minutos contados (início → vencimento) = uma volta do relógio do prazo. */
+  targetMinutes?: number | null;
 }
 export interface SlaSiteRow {
   siteId: string; siteName: string; provider: string | null; availabilityPercent: number | null;
@@ -280,6 +282,8 @@ export interface SlaMonthRow { month: string; onTimePercent: number | null }
 export interface SlaTargets {
   criticalMinutes: number; highMinutes: number; warningMinutes: number; businessHoursOnly: boolean;
   businessStart: string; businessEnd: string; businessDays: number[]; timeZoneId: string; availabilityTargetPercent: number;
+  /** Meta de % no prazo (padrão 90). Ausente em servidores antigos. */
+  onTimeTargetPercent?: number;
 }
 export interface SlaReport {
   tenantName: string; from: string; to: string; measuredSince: string; totals: SlaTotals;
@@ -293,4 +297,6 @@ export interface SlaSettings {
   businessStart: string; businessEnd: string; businessDays: number[]; timeZoneId: string;
   availabilityTargetPercent: number; reportEnabled: boolean; reportRecipients: string | null; showOnTv: boolean;
   measuredSince?: string | null;
+  /** Meta de % no prazo, 50–100 (padrão 90). */
+  onTimeTargetPercent?: number | null;
 }

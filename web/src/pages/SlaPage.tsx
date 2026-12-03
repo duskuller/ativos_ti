@@ -5,12 +5,15 @@ import { Link } from 'react-router-dom';
 import { api, type SlaIncidentRow, type SlaMonthRow, type SlaReport } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
+import { DeadlineClock } from '../components/sla/DeadlineClock';
+import { Gauge } from '../components/sla/Gauge';
 import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui';
 import { BrandMark, useBranding } from '../lib/branding';
 import { fmtDateTime } from '../lib/format';
 import {
-  CAUSE_LABELS, LEVEL_CLASS, LEVEL_LABELS, OUTCOME_LABELS, PERIODS, availTone, dueText, fmtDay, fmtMinutes, fmtMonth,
-  fmtPct, fmtTarget, isoDate, onTimePercent, onTimeTone, periodLabel, periodRange, type PeriodKey,
+  AVAIL_SCALE_MIN, CAUSE_LABELS, DEFAULT_ON_TIME_TARGET, LEVEL_CLASS, LEVEL_LABELS, ON_TIME_SCALE_MIN, OUTCOME_LABELS, PERIODS,
+  availTone, clockZone, deadlineUsed, dueText, fmtDay, fmtMinutes, fmtMonth, fmtPct, fmtTarget, fmtUsed, isoDate, onTimePercent,
+  periodLabel, periodRange, type PeriodKey,
 } from '../lib/sla';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
@@ -44,6 +47,8 @@ export function SlaPage() {
     [range.from, range.to, invalid],
   );
   const report = data && data.from === range.from && data.to === range.to ? data : null;
+  // Instante em que o relatório chegou: base dos relógios do prazo entre uma carga e outra.
+  const fetchedAt = useMemo(() => Date.now(), [report]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = periodLabel(range.from, range.to);
 
   return (
@@ -101,7 +106,7 @@ export function SlaPage() {
           </div>
 
           <Section tab="resumo" active={tab} title="Resumo"><Summary r={report} label={label} /></Section>
-          <Section tab="incidentes" active={tab} title="Incidentes"><Incidents r={report} /></Section>
+          <Section tab="incidentes" active={tab} title="Incidentes"><Incidents r={report} fetchedAt={fetchedAt} /></Section>
           <Section tab="filiais" active={tab} title="Filiais"><Sites r={report} /></Section>
           <Section tab="operadoras" active={tab} title="Operadoras"><Providers r={report} isAdmin={isAdmin} /></Section>
         </>
@@ -152,14 +157,35 @@ function Summary({ r, label }: { r: SlaReport; label: string }) {
   const t = r.totals;
   const decided = t.onTime + t.late;
   const target = r.targets.availabilityTargetPercent;
+  const onTarget = r.targets.onTimeTargetPercent ?? DEFAULT_ON_TIME_TARGET;
   return (
     <>
+      <div className="sla-gauges">
+        <div className="sla-kpi">
+          <Gauge label="No prazo · geral" value={t.onTimePercent} target={onTarget} scaleMin={ON_TIME_SCALE_MIN}>
+            {decided > 0 ? <>{t.onTime} de {plural(decided, 'incidente', 'incidentes')}</> : 'nenhum incidente encerrado ou vencido'}
+          </Gauge>
+        </div>
+        <div className="sla-kpi">
+          <Gauge label="No prazo · TI" value={t.tiPercent} target={onTarget} scaleMin={ON_TIME_SCALE_MIN}>equipamentos e servidores</Gauge>
+        </div>
+        <div className="sla-kpi">
+          <Gauge label="No prazo · Operadora" value={t.operadoraPercent} target={onTarget} scaleMin={ON_TIME_SCALE_MIN}>quedas de link das filiais</Gauge>
+        </div>
+        <div className="sla-kpi">
+          <Gauge label="Disponibilidade geral" value={t.availabilityPercent} target={target} scaleMin={AVAIL_SCALE_MIN} digits={2}>
+            meta {fmtPct(target, 2)} por filial
+          </Gauge>
+        </div>
+      </div>
+      <div className="sla-legend">
+        <span><i className="tone-bg-ok" />dentro da meta</span>
+        <span><i className="tone-bg-warn" />até 10 pontos abaixo</span>
+        <span><i className="tone-bg-down" />mais de 10 pontos abaixo</span>
+        <span>▲ meta: {fmtPct(onTarget)} no prazo · {fmtPct(target, 2)} de disponibilidade</span>
+      </div>
+
       <div className="sla-kpis">
-        <Kpi label="No prazo" value={fmtPct(t.onTimePercent)} tone={onTimeTone(t.onTimePercent)}>
-          {decided > 0 ? <>{t.onTime} de {plural(decided, 'incidente', 'incidentes')}</> : 'nenhum incidente encerrado ou vencido'}
-        </Kpi>
-        <Kpi label="No prazo · TI" value={fmtPct(t.tiPercent)} tone={onTimeTone(t.tiPercent)}>equipamentos e servidores</Kpi>
-        <Kpi label="No prazo · Operadora" value={fmtPct(t.operadoraPercent)} tone={onTimeTone(t.operadoraPercent)}>quedas de link das filiais</Kpi>
         <Kpi label="Incidentes no período" value={String(decided)}>
           {t.openCount > 0
             ? <>{plural(t.openCount, 'aberto agora', 'abertos agora')}{t.openLate > 0 && <> · <span className="tone-text-down">{plural(t.openLate, 'vencido', 'vencidos')}</span></>}</>
@@ -167,9 +193,6 @@ function Summary({ r, label }: { r: SlaReport; label: string }) {
         </Kpi>
         <Kpi label="Tempo médio de solução" value={fmtMinutes(t.avgResolutionMinutes)}>
           prazos: {fmtTarget(r.targets.criticalMinutes)} · {fmtTarget(r.targets.highMinutes)} · {fmtTarget(r.targets.warningMinutes)}
-        </Kpi>
-        <Kpi label="Disponibilidade geral" value={fmtPct(t.availabilityPercent, 2)} tone={availTone(t.availabilityPercent, target)}>
-          meta {fmtPct(target, 2)} por filial
         </Kpi>
       </div>
 
@@ -248,7 +271,7 @@ function LevelTag({ level }: { level: SlaIncidentRow['level'] }) {
 // ---------------- Incidentes ----------------
 type IncFilter = 'todos' | 'fora' | 'no-prazo';
 
-function Incidents({ r }: { r: SlaReport }) {
+function Incidents({ r, fetchedAt }: { r: SlaReport; fetchedAt: number }) {
   const now = useNow(30_000);
   const [filter, setFilter] = useState<IncFilter>('todos');
   const lateCount = r.incidents.filter((i) => i.outcome === 'Late' || i.outcome === 'OpenLate').length;
@@ -261,7 +284,7 @@ function Incidents({ r }: { r: SlaReport }) {
         <p className="sla-hint">O cronômetro começa quando o equipamento cai e para quando ele volta. Tempo sem monitoramento não conta.</p>
         {r.open.length === 0
           ? <EmptyState icon="checkCircle" title="Nenhum incidente aberto agora" />
-          : <div className="sla-open">{r.open.map((i) => <OpenRow key={i.id} i={i} now={now} />)}</div>}
+          : <div className="sla-open">{r.open.map((i) => <OpenRow key={i.id} i={i} now={now} fetchedAt={fetchedAt} />)}</div>}
       </div>
 
       <div className="panel sla-card">
@@ -315,24 +338,28 @@ function OutcomePill({ i }: { i: SlaIncidentRow }) {
   return <span className={`sla-pill p-${tone}`}>{OUTCOME_LABELS[i.outcome]}</span>;
 }
 
-function OpenRow({ i, now }: { i: SlaIncidentRow; now: number }) {
+const ZONE_TONE = { ok: 'ok', warn: 'warn', bad: 'down' } as const;
+
+function OpenRow({ i, now, fetchedAt }: { i: SlaIncidentRow; now: number; fetchedAt: number }) {
   const due = dueText(i.dueAt, now);
+  const used = deadlineUsed(i, now, fetchedAt);
   const late = i.outcome === 'OpenLate' || due.late;
-  const total = i.countedMinutes + (i.remainingMinutes ?? 0);
-  const pct = late ? 100 : total > 0 ? Math.min(100, (i.countedMinutes / total) * 100) : 0;
-  const tone = late ? 'down' : pct >= 75 ? 'warn' : 'ok';
+  const tone = used != null ? ZONE_TONE[clockZone(used)] : late ? 'down' : 'unknown';
+  const turn = i.targetMinutes ?? (i.remainingMinutes != null ? i.countedMinutes + i.remainingMinutes : null);
   return (
     <div className="sla-inc">
-      <div className={`sla-inc-stripe tone-bg-${tone}`} />
+      <DeadlineClock used={used} className="sla-inc-dial" />
       <div className="minw0">
         <div className="sla-inc-tags"><LevelTag level={i.level} /><span className="sla-chip">{CAUSE_LABELS[i.cause]}</span></div>
         <div className="sla-inc-t">{i.deviceName}</div>
-        <div className="sla-inc-m">{i.siteName} · caiu {fmtDateTime(i.startedAt)}{i.dueAt && <> · prazo {fmtDateTime(i.dueAt)}</>}</div>
+        <div className="sla-inc-m">
+          {i.siteName} · caiu {fmtDateTime(i.startedAt)}{turn != null && turn > 0 && <> · prazo {fmtTarget(Math.round(turn))}</>}
+          {i.dueAt && <> · {late ? 'venceu' : 'vence'} {fmtDateTime(i.dueAt)}</>}
+        </div>
       </div>
       <div className="sla-inc-right">
-        <div className="sla-inc-cl">{late ? 'prazo estourado' : `prazo consumido ${Math.round(pct)}%`}</div>
         <div className={`sla-inc-clock tone-text-${tone}`}>{due.text}</div>
-        <div className="pbar sla-inc-bar"><div className={`pbar-fill tone-bg-${tone}`} style={{ width: `${pct}%` }} /></div>
+        {used != null && <div className="sla-inc-cl">{fmtUsed(used)}</div>}
       </div>
     </div>
   );

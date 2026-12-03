@@ -169,3 +169,15 @@ gráfico de 6 meses; feriados ficam fora desta versão.
   quando a medição começou dentro do período e mostra a disponibilidade mesmo sem incidentes. "Maiores atrasos" mostra o tempo além
   do prazo (`lateMinutes`).
 - **Quadro da TV**: lista limitada a 5, mas o título usa os totais de abertos e vencidos (`slaOpenTotal`, `slaOpenLate`).
+
+### Mostradores (03/12/2026, aprovado pelo dono)
+
+- **Meta de % no prazo**: `SlaSettings.OnTimeTargetPercent` (padrão 90, 50–100; migração `SlaMetaNoPrazo`), em
+  `SlaSettingsDto` (PUT sem o campo mantém o valor) e em `targets.onTimeTargetPercent` do relatório.
+- **Faixas** (`SlaRules.GoalZone`, igual a `goalZone` na tela): verde na meta; laranja de `max(início da escala, meta − 10)` até a
+  meta; vermelho abaixo. Escala do velocímetro: 50–100% (no prazo), 95–100% (disponibilidade). Sem valor = cinza, "Sem dados",
+  sem ponteiro (nunca verde). O e-mail mensal pinta o % no prazo com a mesma regra e mostra "meta X%".
+- **Relógio do prazo**: uma volta = `targetMinutes` (novo campo opcional da linha de incidente, só abertos: minutos contados do
+  início ao vencimento). Antes de vencer, o que falta é interpolado entre a chegada dos dados e o vencimento (exato em 24 h, sem
+  saltos no horário comercial); depois de vencer, conta o tempo de relógio desde o vencimento, até mais uma volta. Verde < 75%,
+  laranja até 100%, vermelho depois (mostrador avermelhado + anel interno do excesso). Mesma peça no quadro da TV.

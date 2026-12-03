@@ -82,6 +82,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(2, nov.Incidents.Count);
         Assert.All(nov.Incidents, i => Assert.Equal(SlaOutcome.Late, i.Outcome));
         Assert.Contains(nov.Incidents, i => i.Id == b.Id && i.DueAt == Local(2026, 11, 30, 23, 30));
+        Assert.All(nov.Incidents, i => Assert.Null(i.TargetMinutes)); // encerrados: sem relógio do prazo
 
         var dec = await BuildAsync(w.Tenant, Dec1, Dec31);
         Assert.Equal(0, dec.Totals.Late);
@@ -221,6 +222,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(210, row.RemainingMinutes);
         Assert.Equal(30, row.CountedMinutes);
         Assert.Equal(Now.AddMinutes(210), row.DueAt);
+        // Uma volta do relógio do prazo = prazo efetivo em minutos contados (no prazo e atrasado).
+        Assert.Equal(240, row.TargetMinutes);
+        Assert.Equal(240, r.Open.Single(i => i.Id == late.Id).TargetMinutes);
         // Aberto atrasado entra no % (no período em que venceu); aberto no prazo não.
         Assert.Equal(late.Id, Assert.Single(r.Incidents).Id);
         Assert.Equal(1, r.Totals.Late);
@@ -302,6 +306,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(new DateOnly(2026, 12, 31), r.To);
         Assert.Equal(240, r.Targets.CriticalMinutes);
         Assert.Equal(99.5, r.Targets.AvailabilityTargetPercent);
+        Assert.Equal(90, r.Targets.OnTimeTargetPercent); // meta padrão de % no prazo
         // Período inteiro no futuro: nada medido → disponibilidade "—", nunca 100%.
         var future = await BuildAsync(w.Tenant, new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 20));
         Assert.Null(future.Totals.AvailabilityPercent);
@@ -462,7 +467,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
     public static TheoryData<string> BadSettings() =>
     [
         "critical0", "high43201", "warningNeg", "endBeforeStart", "endEqualsStart", "badTime", "noDays", "dayOutOfRange", "dupDays",
-        "tzMars", "tzEmpty", "tzLong", "target89", "target100.1", "targetNaN", "recipientX@", "recipientNoAt", "tooManyRecipients",
+        "tzMars", "tzEmpty", "tzLong", "target89", "target100.1", "targetNaN", "onTime49", "onTime101", "onTimeNaN", "recipientX@", "recipientNoAt", "tooManyRecipients",
         "enabledWithoutRecipients",
     ];
 
@@ -488,6 +493,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
             "target89" => s with { AvailabilityTargetPercent = 89 },
             "target100.1" => s with { AvailabilityTargetPercent = 100.1 },
             "targetNaN" => s with { AvailabilityTargetPercent = double.NaN },
+            "onTime49" => s with { OnTimeTargetPercent = 49 },
+            "onTime101" => s with { OnTimeTargetPercent = 101 },
+            "onTimeNaN" => s with { OnTimeTargetPercent = double.NaN },
             "recipientX@" => s with { ReportRecipients = "x@" },
             "recipientNoAt" => s with { ReportRecipients = "ti@empresa.com.br, fulano" },
             "tooManyRecipients" => s with { ReportRecipients = string.Join(",", Enumerable.Range(0, 21).Select(i => $"u{i}@x.com")) },
@@ -503,6 +511,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings()));
         Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { CriticalMinutes = 43200, AvailabilityTargetPercent = 90 }));
         Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { ReportEnabled = false, ReportRecipients = null, AvailabilityTargetPercent = 100 }));
+        Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { OnTimeTargetPercent = 50 }));
+        Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { OnTimeTargetPercent = 100 }));
+        Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { OnTimeTargetPercent = null })); // tela antiga: mantém
         // 24x7: o horário comercial não importa, mesmo com fim antes do início.
         Assert.Null(SlaEndpoints.ValidateSettings(ValidSettings() with { BusinessHoursOnly = false, BusinessStart = "18:00", BusinessEnd = "08:00" }));
     }
@@ -522,6 +533,36 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var row = await scope.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.AsNoTracking().FirstAsync(x => x.TenantId == w.Tenant);
         Assert.True(row.BusinessHoursOnly);
         Assert.Equal(Local(2026, 10, 15, 9), row.MeasuredSince);
+    }
+
+    [Fact]
+    public void On_time_target_defaults_to_90()
+    {
+        Assert.Equal(90, new SlaSettings().OnTimeTargetPercent);
+        Assert.Equal(90, new SlaTargetsDto(240, 480, 1440, false, "08:00", "18:00", [1], "America/Fortaleza", 99.5).OnTimeTargetPercent);
+    }
+
+    [Fact]
+    public async Task On_time_target_is_saved_kept_when_missing_and_exposed_in_report()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var saved = await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings() with { OnTimeTargetPercent = 85.5 }, Now, default);
+            Assert.Equal(85.5, saved.OnTimeTargetPercent);
+        }
+        Assert.Equal(85.5, (await BuildAsync(w.Tenant, Dec1, Dec31)).Targets.OnTimeTargetPercent);
+
+        // PUT sem o campo (tela antiga em cache) não apaga a meta.
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var saved = await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings() with { OnTimeTargetPercent = null }, Now, default);
+            Assert.Equal(85.5, saved.OnTimeTargetPercent);
+        }
+        Assert.Equal(85.5, (await BuildAsync(w.Tenant, Dec1, Dec31)).Targets.OnTimeTargetPercent);
     }
 
     // ---------- E-mail mensal ----------
@@ -544,6 +585,27 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Contains("Operadora", html);
         Assert.Contains("92%", text);
         Assert.Contains("92,5%", SlaReportEmail.Render(EmailReport() with { Totals = EmailReport().Totals with { OnTimePercent = 92.5 } }).Html);
+    }
+
+    [Fact]
+    public void Email_shows_on_time_goal_with_gauge_colors()
+    {
+        // geral 92 (meta 90 → verde), TI 95 (verde), Operadora 80 (até 10 pontos abaixo → laranja)
+        var (_, html, text) = SlaReportEmail.Render(EmailReport());
+        Assert.Contains("meta 90%", html);
+        Assert.Contains("No prazo (geral): 92% (meta 90%)", text);
+        Assert.Contains("color:#1f8f3a'>92%", html);
+        Assert.Contains("color:#b45309'>80%", html);
+        var low = EmailReport() with
+        {
+            Totals = EmailReport().Totals with { OperadoraPercent = 79.9, TiPercent = null },
+            Targets = EmailReport().Targets with { OnTimeTargetPercent = 95 },
+        };
+        var (_, lowHtml, lowText) = SlaReportEmail.Render(low);
+        Assert.Contains("meta 95%", lowText);
+        Assert.Contains("color:#d70015'>79,9%", lowHtml);   // mais de 10 pontos abaixo → vermelho
+        Assert.Contains("color:#b45309'>92%", lowHtml);     // 92 com meta 95 → laranja
+        Assert.Contains("color:#111827'>—", lowHtml);       // sem dados: neutro, nunca verde
     }
 
     [Fact]
@@ -708,6 +770,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal((3, 1), (one.Total, one.Late));
         Assert.Equal(SlaOutcome.OpenLate, one.Items[0].Outcome);
         Assert.Equal(9 * 60, one.Items[0].LateMinutes);
+        Assert.Equal(60, one.Items[0].TargetMinutes);
     }
 
     [Fact]

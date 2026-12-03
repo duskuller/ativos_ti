@@ -185,4 +185,23 @@ public class SlaRulesTests
         Assert.True(SlaCalendar.Parse(Biz.Serialize()) == Biz);
         Assert.Throws<ArgumentException>(() => SlaCalendar.Parse("Nao/Existe|24x7"));
     }
+
+    [Theory]
+    [InlineData(92.0, 90.0, 50.0, SlaGoalZone.Ok)]
+    [InlineData(90.0, 90.0, 50.0, SlaGoalZone.Ok)]
+    [InlineData(89.9, 90.0, 50.0, SlaGoalZone.Warning)]
+    [InlineData(80.0, 90.0, 50.0, SlaGoalZone.Warning)]
+    [InlineData(79.9, 90.0, 50.0, SlaGoalZone.Bad)]
+    [InlineData(99.5, 99.5, 95.0, SlaGoalZone.Ok)]
+    [InlineData(95.0, 99.5, 95.0, SlaGoalZone.Warning)]   // faixa laranja não passa do início da escala
+    [InlineData(94.99, 99.5, 95.0, SlaGoalZone.Bad)]
+    public void Goal_zone_compares_with_target(double value, double target, double min, SlaGoalZone expected) =>
+        Assert.Equal(expected, SlaRules.GoalZone(value, target, min));
+
+    [Fact]
+    public void Goal_zone_without_data_is_null_never_green()
+    {
+        Assert.Null(SlaRules.GoalZone(null, 90, 50));
+        Assert.Null(SlaRules.GoalZone(double.NaN, 90, 50));
+    }
 }

@@ -38,7 +38,7 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
             <p>{plural(snapshot.totals.up, 'equipamento respondendo', 'equipamentos respondendo')} · atualizado {fmtMinAgo(snapshot.generatedAt, now)}</p>
           </div>
         </section>
-        <SlaBox items={snapshot.sla} total={snapshot.slaOpenTotal} lateTotal={snapshot.slaOpenLate} now={now} />
+        <SlaBox items={snapshot.sla} total={snapshot.slaOpenTotal} lateTotal={snapshot.slaOpenLate} now={now} generatedAt={snapshot.generatedAt} />
         <ServersSection servers={snapshot.servers ?? []} />
         {noData.length > 0 && <OkBand title="Sem dados" count={noData.length} sites={noData} />}
       </>
@@ -57,7 +57,7 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
           </section>
         </>
       )}
-      <SlaBox items={snapshot.sla} total={snapshot.slaOpenTotal} lateTotal={snapshot.slaOpenLate} now={now} />
+      <SlaBox items={snapshot.sla} total={snapshot.slaOpenTotal} lateTotal={snapshot.slaOpenLate} now={now} generatedAt={snapshot.generatedAt} />
         <ServersSection servers={snapshot.servers ?? []} />
       {rest.length > 0 && (okCount > 0
         ? <OkBand title="Operando normalmente" count={okCount} sites={rest} />
