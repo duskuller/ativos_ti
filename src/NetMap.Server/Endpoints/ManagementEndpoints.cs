@@ -14,9 +14,9 @@ namespace NetMap.Server.Endpoints;
 public static class ManagementEndpoints
 {
     public sealed record SiteDto(Guid Id, string Name, string? City, string? State, string? Address, double? Latitude,
-        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId, int DeviceCount);
+        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId, int DeviceCount, string? LinkProvider);
     public sealed record SiteInput(string Name, string? City, string? State, string? Address, double? Latitude,
-        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId);
+        double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId, string? LinkProvider = null);
 
     public sealed record DeviceDto(Guid Id, Guid SiteId, string SiteName, string Name, string? Sector, string Ip,
         DeviceCategory Category, CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled,
@@ -434,10 +434,14 @@ public static class ManagementEndpoints
 
     private static IResult Problem(string message) => Results.BadRequest(new { error = message });
 
+    public const int MaxLinkProvider = 60;
+
     private static IResult? Validate(SiteInput i)
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome da unidade.");
         if (i.Latitude is < -90 or > 90 || i.Longitude is < -180 or > 180) return Problem("Coordenadas inválidas.");
+        if (i.LinkProvider?.Trim().Length > MaxLinkProvider)
+            return Problem($"Operadora do link: no máximo {MaxLinkProvider} caracteres.");
         return null;
     }
 
@@ -487,6 +491,7 @@ public static class ManagementEndpoints
         site.Latitude = i.Latitude;
         site.Longitude = i.Longitude;
         site.IsHeadquarters = i.IsHeadquarters;
+        site.LinkProvider = string.IsNullOrWhiteSpace(i.LinkProvider) ? null : i.LinkProvider.Trim();
         site.GatewayDeviceId = i.GatewayDeviceId is { } g && await db.Devices.AnyAsync(d => d.Id == g && d.SiteId == site.Id) ? g : null;
         if (i.IsHeadquarters)
             await db.Sites.Where(s => s.Id != site.Id && s.IsHeadquarters)
@@ -532,7 +537,7 @@ public static class ManagementEndpoints
     }
 
     private static SiteDto ToDto(Site s, int count) => new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
-        s.IsHeadquarters, s.GatewayDeviceId, count);
+        s.IsHeadquarters, s.GatewayDeviceId, count, s.LinkProvider);
 
     private static DeviceDto ToDto(Device d) => ToDto(d, null);
 

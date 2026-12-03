@@ -95,6 +95,7 @@ services.AddHttpClient("geo", c =>
 services.AddScoped<DashboardBuilder>();
 services.AddScoped<IngestionService>();
 services.AddScoped<SlaTracker>();
+services.AddScoped<SlaReportBuilder>();
 services.AddSingleton<StatusBroadcaster>();
 services.AddSingleton<NotificationQueue>();
 services.AddSingleton<INotificationSender, EmailSender>();
@@ -191,6 +192,7 @@ app.MapAgentApi();
 app.MapManagement();
 app.MapAdmin();
 app.MapServers();
+app.MapSla();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

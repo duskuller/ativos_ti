@@ -130,7 +130,8 @@ public static class SlaRules
         throw new InvalidOperationException("Calendário sem janelas de contagem alcançáveis.");
     }
 
-    public static SlaEvaluation Evaluate(SlaFacts f, DateTimeOffset now, IReadOnlyList<Interval> pauses)
+    /// <summary>Vencimento do incidente: prazo original ou o da escalada, o que vier primeiro (já com as pausas).</summary>
+    public static DateTimeOffset DueAt(SlaFacts f, IReadOnlyList<Interval> pauses)
     {
         var due = ReachAt(f.StartedAt, f.TargetMinutes, f.Calendar, pauses);
         if (f.EscalatedAt is { } esc && f.EscalatedTargetMinutes is { } escMin)
@@ -138,6 +139,12 @@ public static class SlaRules
             var escDue = ReachAt(esc, escMin, f.Calendar, pauses);
             if (escDue < due) due = escDue;
         }
+        return due;
+    }
+
+    public static SlaEvaluation Evaluate(SlaFacts f, DateTimeOffset now, IReadOnlyList<Interval> pauses)
+    {
+        var due = DueAt(f, pauses);
 
         if (f.EndedAt is { } end)
         {
