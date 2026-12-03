@@ -18,7 +18,8 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 
     private sealed record World(Guid Tenant, Guid Site, Guid Gateway, Guid Pc, Guid Printer);
 
-    private async Task<World> SeedAsync(DateTimeOffset? measuredSince = null, string[]? disabledCategories = null)
+    private async Task<World> SeedAsync(DateTimeOffset? measuredSince = null, string[]? disabledCategories = null,
+        bool agentSeen = true, bool gateway = true)
     {
         using var scope = fx.Services!.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
@@ -27,8 +28,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var gw = new Device { TenantId = t.Id, SiteId = site.Id, Name = "FW", Ip = "10.1.0.1", Category = DeviceCategory.Firewall };
         var pc = new Device { TenantId = t.Id, SiteId = site.Id, Name = "PC", Ip = "10.1.0.10", Category = DeviceCategory.Desktop };
         var pr = new Device { TenantId = t.Id, SiteId = site.Id, Name = "Impressora", Ip = "10.1.0.20", Category = DeviceCategory.Printer };
-        site.GatewayDeviceId = gw.Id;
+        if (gateway) site.GatewayDeviceId = gw.Id;
         db.AddRange(t, site, gw, pc, pr,
+            new NetMap.Server.Data.Agent { TenantId = t.Id, Name = "ag", KeyHash = Guid.NewGuid().ToString("N"), LastSeen = agentSeen ? Local(2026, 10, 1, 8) : null },
             new SlaSettings { TenantId = t.Id, MeasuredSince = measuredSince ?? Local(2026, 10, 15, 9) });
         await db.SaveChangesAsync();
         return new World(t.Id, site.Id, gw.Id, pc.Id, pr.Id);
@@ -225,6 +227,75 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(new DateOnly(2026, 12, 31), r.To);
         Assert.Equal(240, r.Targets.CriticalMinutes);
         Assert.Equal(99.5, r.Targets.AvailabilityTargetPercent);
+        // Período inteiro no futuro: nada medido → disponibilidade "—", nunca 100%.
+        var future = await BuildAsync(w.Tenant, new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 20));
+        Assert.Null(future.Totals.AvailabilityPercent);
+        Assert.Null(Assert.Single(future.Sites).AvailabilityPercent);
+        Assert.Null(Assert.Single(future.Providers).AvailabilityPercent);
+    }
+
+    [Fact]
+    public async Task Availability_is_null_without_gateway_sites()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(gateway: false);
+        var r = await BuildAsync(w.Tenant, Dec1, new DateOnly(2026, 12, 2));
+        Assert.Empty(r.Sites);
+        Assert.Empty(r.Providers);
+        Assert.Null(r.Totals.AvailabilityPercent);
+    }
+
+    [Fact]
+    public async Task Availability_is_null_when_no_agent_was_ever_seen()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(agentSeen: false);
+        var r = await BuildAsync(w.Tenant, Dec1, new DateOnly(2026, 12, 2));
+        Assert.Null(r.Totals.AvailabilityPercent);
+        Assert.Null(Assert.Single(r.Sites).AvailabilityPercent);
+        Assert.Null(Assert.Single(r.Providers).AvailabilityPercent);
+    }
+
+    [Fact]
+    public async Task Availability_is_null_when_whole_period_unmonitored()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        await AddAsync(new MonitoringGap { TenantId = w.Tenant, StartedAt = Local(2026, 12, 1, 0), EndedAt = Local(2026, 12, 3, 0) });
+        var r = await BuildAsync(w.Tenant, Dec1, new DateOnly(2026, 12, 2));
+        Assert.Null(r.Totals.AvailabilityPercent);
+        Assert.Null(Assert.Single(r.Sites).AvailabilityPercent);
+        Assert.Equal(48, r.UnmonitoredHours);
+    }
+
+    [Fact]
+    public async Task Invalid_incident_is_skipped_not_500()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        var s = Local(2026, 12, 1, 8);
+        var bad = Inc(w, w.Pc, s, s.AddHours(1), 60);
+        bad.Calendar = "America/Fortaleza|08:00-18:00|"; // horário comercial sem nenhum dia: prazo inalcançável
+        var good = Inc(w, w.Printer, s, s.AddHours(1), 480);
+        await AddAsync(bad, good);
+
+        var r = await BuildAsync(w.Tenant, Dec1, Dec31);
+        Assert.Equal(good.Id, Assert.Single(r.Incidents).Id);
+        Assert.Equal(1, r.Totals.OnTime);
+    }
+
+    [Fact]
+    public async Task Invalid_settings_time_zone_falls_back()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            await db.SlaSettings.Where(x => x.TenantId == w.Tenant).ExecuteUpdateAsync(x => x.SetProperty(p => p.TimeZoneId, "Marte/Base"));
+        }
+        var r = await BuildAsync(w.Tenant, Dec1, Dec31);
+        Assert.Equal(new DateOnly(2026, 12, 1), r.From);
     }
 
     [Fact]
@@ -291,6 +362,14 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
     {
         var err = SlaEndpoints.ValidatePeriod(from, to, out _, out _);
         Assert.False(string.IsNullOrWhiteSpace(err));
+    }
+
+    [Fact]
+    public void Future_start_is_rejected()
+    {
+        var today = new DateOnly(2026, 12, 3);
+        Assert.False(string.IsNullOrWhiteSpace(SlaEndpoints.ValidatePeriod("2026-12-04", "2026-12-31", out _, out _, today)));
+        Assert.Null(SlaEndpoints.ValidatePeriod("2026-12-03", "2026-12-31", out _, out _, today)); // até no futuro é permitido
     }
 
     [Fact]

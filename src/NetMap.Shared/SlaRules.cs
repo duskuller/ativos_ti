@@ -142,9 +142,12 @@ public static class SlaRules
         return due;
     }
 
-    public static SlaEvaluation Evaluate(SlaFacts f, DateTimeOffset now, IReadOnlyList<Interval> pauses)
+    public static SlaEvaluation Evaluate(SlaFacts f, DateTimeOffset now, IReadOnlyList<Interval> pauses) =>
+        Evaluate(f, now, pauses, DueAt(f, pauses));
+
+    /// <summary>Igual à outra sobrecarga, com o vencimento já calculado por <see cref="DueAt"/> (evita recalcular).</summary>
+    public static SlaEvaluation Evaluate(SlaFacts f, DateTimeOffset now, IReadOnlyList<Interval> pauses, DateTimeOffset due)
     {
-        var due = DueAt(f, pauses);
 
         if (f.EndedAt is { } end)
         {

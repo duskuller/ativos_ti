@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NetMap.Server.Data;
 using NetMap.Shared;
 
@@ -13,7 +14,7 @@ public sealed record SlaReport(
 /// <summary>AvgResolutionMinutes = média do tempo de relógio (início → volta) dos incidentes resolvidos contados no período.</summary>
 public sealed record SlaTotals(
     double? OnTimePercent, double? TiPercent, double? OperadoraPercent, int OnTime, int Late, int OpenCount, int OpenLate,
-    double? AvgResolutionMinutes, double AvailabilityPercent);
+    double? AvgResolutionMinutes, double? AvailabilityPercent);
 
 /// <summary>DueAt é calculado na leitura (pausas por falta de monitoramento podem empurrar o vencimento).</summary>
 public sealed record SlaIncidentRow(
@@ -22,10 +23,10 @@ public sealed record SlaIncidentRow(
 
 /// <summary>AllowedMinutes = queda permitida no período inteiro (sem o tempo sem monitoramento); restante = Allowed − Down.</summary>
 public sealed record SlaSiteRow(
-    Guid SiteId, string SiteName, string? Provider, double AvailabilityPercent, double TargetPercent, double DownMinutes,
+    Guid SiteId, string SiteName, string? Provider, double? AvailabilityPercent, double TargetPercent, double DownMinutes,
     double AllowedMinutes);
 
-public sealed record SlaProviderRow(string Provider, int Sites, double AvailabilityPercent, int Outages, double? AvgRepairMinutes, int Late);
+public sealed record SlaProviderRow(string Provider, int Sites, double? AvailabilityPercent, int Outages, double? AvgRepairMinutes, int Late);
 
 public sealed record SlaLevelRow(SlaLevel Level, int TargetMinutes, int OnTime, int Late);
 
@@ -45,7 +46,7 @@ public sealed record SlaTargetsDto(
 /// de equipamento excluído, desativado ou não monitorado são tratados como cancelados; o tempo sem monitoramento
 /// (<see cref="MonitoringGap"/>) pausa os prazos e sai do denominador da disponibilidade.
 /// </summary>
-public sealed class SlaReportBuilder(AppDb db)
+public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = null)
 {
     public const int MaxMonths = 6;
 
@@ -56,7 +57,7 @@ public sealed class SlaReportBuilder(AppDb db)
         now = now.ToUniversalTime(); // o Npgsql só aceita offset 0 em parâmetros timestamptz
         var settings = await SlaSettingsStore.GetOrCreateAsync(db, tenantId, now, ct);
         var tenantName = await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(ct) ?? "";
-        var tz = TimeZoneInfo.FindSystemTimeZoneById(settings.TimeZoneId);
+        var tz = ResolveZone(settings.TimeZoneId, log);
 
         var periodStart = StartOfDay(from, tz);
         var periodEnd = StartOfDay(to.AddDays(1), tz);
@@ -74,11 +75,6 @@ public sealed class SlaReportBuilder(AppDb db)
         var monthsEnd = StartOfDay(lastMonth.AddMonths(1), tz);
         var loadEnd = monthsEnd > periodEnd ? monthsEnd : periodEnd;
 
-        // ---- Pausas (tempo sem monitoramento) ----
-        var gaps = await db.MonitoringGaps.AsNoTracking().Where(g => g.TenantId == tenantId).ToListAsync(ct);
-        var pauses = Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
-        var unmonitored = Overlap(periodStart, availEnd, pauses);
-
         // ---- Incidentes ----
         var candidates = await db.SlaIncidents.AsNoTracking()
             .Where(i => i.TenantId == tenantId
@@ -94,21 +90,43 @@ public sealed class SlaReportBuilder(AppDb db)
         candidates.RemoveAll(i => i.State == SlaIncidentState.Open
                                   && (!openDevices.TryGetValue(i.DeviceId, out var d) || !scope.IsMonitored(d)));
 
-        var evaluated = candidates.Select(i =>
+        // ---- Pausas (tempo sem monitoramento): só as que terminam depois do início mais antigo que importa ----
+        var earliest = candidates.Count > 0 && candidates.Min(i => i.StartedAt) < loadStart ? candidates.Min(i => i.StartedAt) : loadStart;
+        var gaps = await db.MonitoringGaps.AsNoTracking()
+            .Where(g => g.TenantId == tenantId && (g.EndedAt == null || g.EndedAt > earliest)).ToListAsync(ct);
+        var pauses = Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
+        var unmonitored = Overlap(periodStart, availEnd, pauses);
+
+        var evaluated = new List<Evaluated>(candidates.Count);
+        foreach (var i in candidates)
         {
-            var facts = i.ToFacts();
-            // Abertos são avaliados "agora"; resolvidos pelo fim gravado.
-            if (i.State == SlaIncidentState.Open) facts = facts with { EndedAt = null };
-            // Só as pausas que terminam depois do início interessam (evita varrer anos de intervalos).
-            var p = pauses.Where(x => x.End > i.StartedAt).ToList();
-            return new Evaluated(i, SlaRules.Evaluate(facts, now, p), SlaRules.DueAt(facts, p));
-        }).ToList();
+            try
+            {
+                var facts = i.ToFacts();
+                // Abertos são avaliados "agora"; resolvidos pelo fim gravado.
+                if (i.State == SlaIncidentState.Open) facts = facts with { EndedAt = null };
+                // Só as pausas que terminam depois do início interessam (evita varrer anos de intervalos).
+                var p = pauses.Where(x => x.End > i.StartedAt).ToList();
+                var due = SlaRules.DueAt(facts, p);
+                evaluated.Add(new Evaluated(i, SlaRules.Evaluate(facts, now, p, due), due));
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+            {
+                // Um incidente com dados inválidos (calendário corrompido, prazo inalcançável) não derruba o relatório.
+                log?.LogWarning(e, "SLA: incidente {IncidentId} ignorado no relatório (dados inválidos)", i.Id);
+            }
+        }
 
         var counted = Counted(evaluated, periodStart, periodEnd);
         var open = evaluated.Where(e => e.Incident.State == SlaIncidentState.Open && e.Incident.StartedAt < periodEnd)
             .OrderBy(e => e.Due).ToList();
 
         // ---- Filiais e operadoras ----
+        // Nada medido (agente nunca visto, período só no futuro ou todo sem monitoramento) = sem número, nunca 100%.
+        var agentSeen = await db.Agents.AsNoTracking().AnyAsync(a => a.TenantId == tenantId && a.LastSeen != null, ct);
+        double? Availability(TimeSpan per, TimeSpan down, TimeSpan unmon) =>
+            !agentSeen || per <= TimeSpan.Zero || per - unmon <= TimeSpan.Zero ? null : SlaRules.AvailabilityPercent(per, down, unmon);
+
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var siteNames = sites.ToDictionary(s => s.Id, s => s.Name);
         var gatewaySites = sites.Where(s => s.GatewayDeviceId != null).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -129,13 +147,13 @@ public sealed class SlaReportBuilder(AppDb db)
             // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
             var down = Overlap(periodStart, availEnd, downIntervals) - Overlap(periodStart, availEnd, Intersect(downIntervals, pauses));
             siteDown[s.Id] = down;
-            return new SlaSiteRow(s.Id, s.Name, s.LinkProvider, SlaRules.AvailabilityPercent(period, down, unmonitored),
+            return new SlaSiteRow(s.Id, s.Name, s.LinkProvider, Availability(period, down, unmonitored),
                 settings.AvailabilityTargetPercent, Minutes(down),
                 Minutes(SlaRules.AllowedDowntime(fullPeriod - fullUnmonitored, settings.AvailabilityTargetPercent)));
         }).ToList();
 
         var totalDown = siteDown.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
-        var availability = SlaRules.AvailabilityPercent(period * gatewaySites.Count, totalDown, unmonitored * gatewaySites.Count);
+        var availability = Availability(period * gatewaySites.Count, totalDown, unmonitored * gatewaySites.Count); // sem filiais com link: null
 
         var providers = gatewaySites.Where(s => !string.IsNullOrWhiteSpace(s.LinkProvider))
             .GroupBy(s => s.LinkProvider!.Trim(), StringComparer.CurrentCultureIgnoreCase)
@@ -148,7 +166,7 @@ public sealed class SlaReportBuilder(AppDb db)
                 var provOutages = outages.Where(o => gws.Contains(o.DeviceId)).ToList();
                 var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
                 return new SlaProviderRow(g.Key, ids.Count,
-                    SlaRules.AvailabilityPercent(period * ids.Count, down, unmonitored * ids.Count),
+                    Availability(period * ids.Count, down, unmonitored * ids.Count),
                     provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null,
                     counted.Count(e => e.Incident.Cause == SlaCause.Operadora && ids.Contains(e.Incident.SiteId) && IsLate(e)));
             }).ToList();
@@ -190,6 +208,14 @@ public sealed class SlaReportBuilder(AppDb db)
             open.Select(Row).ToList(),
             counted.OrderBy(e => e.Eval.DecidedAt).ThenBy(e => e.Incident.Id).Select(Row).ToList(),
             siteRows, providers, monthRows, Math.Round(unmonitored.TotalHours, 1), targets);
+    }
+
+    /// <summary>Fuso do SLA; se o configurado não existir neste servidor, usa o padrão (com aviso no log).</summary>
+    public static TimeZoneInfo ResolveZone(string? id, ILogger? log = null)
+    {
+        if (!string.IsNullOrWhiteSpace(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var tz)) return tz;
+        log?.LogWarning("SLA: fuso horário {TimeZoneId} não encontrado; usando {Default}", id, SlaCalendar.Default.TimeZoneId);
+        return TimeZoneInfo.FindSystemTimeZoneById(SlaCalendar.Default.TimeZoneId);
     }
 
     private static bool IsLate(Evaluated e) => e.Eval.Outcome is SlaOutcome.Late or SlaOutcome.OpenLate;

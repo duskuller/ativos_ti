@@ -26,10 +26,14 @@ public static class SlaEndpoints
         var read = app.MapGroup("/api/sla").RequireAuthorization();
         var admin = app.MapGroup("/api/sla").RequireAuthorization("admin");
 
-        read.MapGet("/report", async (string? from, string? to, ClaimsPrincipal u, SlaReportBuilder b, CancellationToken ct) =>
+        read.MapGet("/report", async (string? from, string? to, ClaimsPrincipal u, SlaReportBuilder b, AppDb db,
+            ILogger<SlaReportBuilder> log, CancellationToken ct) =>
         {
-            if (ValidatePeriod(from, to, out var f, out var t) is { } err) return Problem(err);
-            return Results.Ok(await b.BuildAsync(Tenant(u), f, t, DateTimeOffset.UtcNow, ct));
+            var now = DateTimeOffset.UtcNow;
+            var settings = await SlaSettingsStore.GetOrCreateAsync(db, Tenant(u), now, ct);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, SlaReportBuilder.ResolveZone(settings.TimeZoneId, log)).DateTime);
+            if (ValidatePeriod(from, to, out var f, out var t, today) is { } err) return Problem(err);
+            return Results.Ok(await b.BuildAsync(Tenant(u), f, t, now, ct));
         });
 
         admin.MapGet("/settings", async (AppDb db, ClaimsPrincipal u, CancellationToken ct) =>
@@ -42,13 +46,17 @@ public static class SlaEndpoints
         });
     }
 
-    /// <summary>Datas "yyyy-MM-dd", de ≤ até, no máximo 366 dias (inclusivo). Retorna a mensagem de erro ou null.</summary>
-    public static string? ValidatePeriod(string? from, string? to, out DateOnly fromDate, out DateOnly toDate)
+    /// <summary>
+    /// Datas "yyyy-MM-dd", de ≤ até, no máximo 366 dias (inclusivo) e, quando <paramref name="today"/> é informado
+    /// (hoje no fuso do SLA), início até hoje. Retorna a mensagem de erro ou null.
+    /// </summary>
+    public static string? ValidatePeriod(string? from, string? to, out DateOnly fromDate, out DateOnly toDate, DateOnly? today = null)
     {
         toDate = default;
         if (!TryParseDate(from, out fromDate) || !TryParseDate(to, out toDate))
             return "Período inválido: informe as datas de início e fim no formato AAAA-MM-DD.";
         if (fromDate > toDate) return "Período inválido: a data inicial é depois da data final.";
+        if (today is { } t && fromDate > t) return "Período inválido: a data inicial é no futuro.";
         if (toDate.DayNumber - fromDate.DayNumber + 1 > MaxPeriodDays) return $"Período muito longo: no máximo {MaxPeriodDays} dias.";
         return null;
     }
