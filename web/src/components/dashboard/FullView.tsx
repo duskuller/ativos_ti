@@ -31,7 +31,7 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
           </section>
         </>
       )}
-      <SlaBox items={snapshot.sla} now={now} />
+      <SlaBox items={snapshot.sla} total={snapshot.slaOpenTotal} lateTotal={snapshot.slaOpenLate} now={now} />
         <ServersSection servers={snapshot.servers ?? []} />
       {rest.length > 0 && (
         <>

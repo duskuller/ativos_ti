@@ -27,6 +27,12 @@ A TV tem três visões (botões no topo da tela):
   e as OK em blocos verdes.
 - **Mapa**: o mapa com as filiais ligadas à matriz.
 
+### Quadro "SLA · prazos" (opcional)
+
+Em **Configurações → SLA** dá para ligar o quadro **"SLA · prazos"** na TV (vem **desligado**). Ligado, as visões
+Destaques e Completa mostram até 5 incidentes abertos, o que vence primeiro à frente, com o tempo que falta; o título
+mostra o total de abertos e de vencidos. Sem incidente aberto, o quadro não aparece. Veja [SLA de incidentes](10-sla.md).
+
 Para a TV já abrir numa visão, acrescente ao final do link: `&visao=destaques`, `&visao=completa` ou `&visao=mapa`
 (ex.: `http://ativosti.empresa.local/api/tv/enter?k=XXXX&visao=completa`). A escolha também fica guardada no navegador da TV.
 

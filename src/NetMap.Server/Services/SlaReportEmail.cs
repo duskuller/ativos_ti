@@ -20,13 +20,18 @@ public static class SlaReportEmail
             ? $"{Months[from.Month - 1]} de {from.Year}"
             : $"{from:dd/MM/yyyy} a {to:dd/MM/yyyy}";
 
-    /// <summary>Inteiro quando redondo ("92%"), senão uma casa com vírgula ("92,5%"); null = "—".</summary>
-    public static string Pct(double? v)
+    /// <summary>
+    /// Igual à tela: até <paramref name="digits"/> casas, sem zeros à direita ("92%", "92,5%", "99,95%"), sempre
+    /// arredondado para BAIXO (nunca mostra mais do que o real); null = "—". % no prazo usa 1 casa, disponibilidade 2.
+    /// </summary>
+    public static string Pct(double? v, int digits = 1)
     {
         if (v is not { } d || double.IsNaN(d)) return "—";
-        var r = Math.Round(d, 1, MidpointRounding.AwayFromZero);
-        return (r == Math.Floor(r) ? r.ToString("0", Pt) : r.ToString("0.0", Pt)) + "%";
+        var r = SlaRules.FloorTo(d, digits);
+        return r.ToString("0." + new string('#', digits), Pt) + "%";
     }
+
+    private static string Avail(double? v) => Pct(v, 2);
 
     private static string Duration(double? minutes)
     {
@@ -41,8 +46,10 @@ public static class SlaReportEmail
         var subject = "SLA da TI · " + period;
         var t = r.Totals;
         var empty = t.OnTime + t.Late + t.OpenCount == 0 && r.Incidents.Count == 0 && r.Open.Count == 0;
+        // Maiores atrasos = quanto passou do prazo (não o tempo total contado).
         var worst = r.Incidents.Where(i => i.Outcome is SlaOutcome.Late or SlaOutcome.OpenLate)
-            .OrderByDescending(i => i.CountedMinutes).Take(5).ToList();
+            .OrderByDescending(i => i.LateMinutes ?? 0).Take(5).ToList();
+        var measuredNote = MeasuredSinceNote(r);
         var link = string.IsNullOrWhiteSpace(publicUrl) ? null : publicUrl.Trim().TrimEnd('/') + "/sla";
 
         const string td = "padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;color:#111827";
@@ -55,9 +62,14 @@ public static class SlaReportEmail
         h.Append("<div style='font-family:Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;color:#111827'>");
         h.Append($"<h2 style='margin:0 0 4px'>SLA da TI · {E(period)}</h2>");
         h.Append($"<div style='color:#6b7280;font-size:13px;margin-bottom:16px'>{E(r.TenantName)}</div>");
+        if (measuredNote is not null)
+            h.Append($"<p style='font-size:13px;color:#374151;margin:0 0 12px'>{E(measuredNote)}</p>");
         if (empty)
         {
             h.Append("<p style='font-size:15px'>Nenhum incidente no período.</p>");
+            h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:12px;border-collapse:collapse'>");
+            h.Append($"<tr><td style='{td}'>Disponibilidade dos links</td><td style='{td};text-align:right'><b>{E(Avail(t.AvailabilityPercent))}</b></td></tr>");
+            h.Append("</table>");
         }
         else
         {
@@ -69,8 +81,8 @@ public static class SlaReportEmail
             h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:12px;border-collapse:collapse'>");
             h.Append($"<tr><td style='{td}'>Incidentes no prazo</td><td style='{td};text-align:right'><b>{t.OnTime}</b></td></tr>");
             h.Append($"<tr><td style='{td}'>Incidentes fora do prazo</td><td style='{td};text-align:right'><b>{t.Late}</b></td></tr>");
-            h.Append($"<tr><td style='{td}'>Tempo médio de resolução</td><td style='{td};text-align:right'><b>{E(Duration(t.AvgResolutionMinutes))}</b></td></tr>");
-            h.Append($"<tr><td style='{td}'>Disponibilidade dos links</td><td style='{td};text-align:right'><b>{E(Pct(t.AvailabilityPercent))}</b></td></tr>");
+            h.Append($"<tr><td style='{td}'>Tempo médio de solução</td><td style='{td};text-align:right'><b>{E(Duration(t.AvgResolutionMinutes))}</b></td></tr>");
+            h.Append($"<tr><td style='{td}'>Disponibilidade dos links</td><td style='{td};text-align:right'><b>{E(Avail(t.AvailabilityPercent))}</b></td></tr>");
             h.Append("</table>");
         }
 
@@ -85,11 +97,11 @@ public static class SlaReportEmail
 
         if (worst.Count > 0)
         {
-            h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Maiores atrasos</h3>");
+            h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Maiores atrasos (tempo além do prazo)</h3>");
             h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse'>");
             foreach (var i in worst)
                 h.Append($"<tr><td style='{td}'>{E(i.SiteName)} · {E(i.DeviceName)}<br><span style='font-size:12px;color:#6b7280'>{E(CauseName(i.Cause))}</span></td>" +
-                         $"<td style='{td};text-align:right'>{E(Duration(i.CountedMinutes))}</td></tr>");
+                         $"<td style='{td};text-align:right'>{E(LateText(i))}</td></tr>");
             h.Append("</table>");
         }
 
@@ -102,7 +114,12 @@ public static class SlaReportEmail
 
         var x = new StringBuilder();
         x.AppendLine($"SLA da TI - {period}").AppendLine(r.TenantName).AppendLine();
-        if (empty) x.AppendLine("Nenhum incidente no período.");
+        if (measuredNote is not null) x.AppendLine(measuredNote).AppendLine();
+        if (empty)
+        {
+            x.AppendLine("Nenhum incidente no período.");
+            x.AppendLine($"Disponibilidade dos links: {Avail(t.AvailabilityPercent)}");
+        }
         else
         {
             x.AppendLine($"No prazo (geral): {Pct(t.OnTimePercent)}");
@@ -110,8 +127,8 @@ public static class SlaReportEmail
             x.AppendLine($"No prazo (Operadora): {Pct(t.OperadoraPercent)}");
             x.AppendLine($"Incidentes no prazo: {t.OnTime}");
             x.AppendLine($"Incidentes fora do prazo: {t.Late}");
-            x.AppendLine($"Tempo médio de resolução: {Duration(t.AvgResolutionMinutes)}");
-            x.AppendLine($"Disponibilidade dos links: {Pct(t.AvailabilityPercent)}");
+            x.AppendLine($"Tempo médio de solução: {Duration(t.AvgResolutionMinutes)}");
+            x.AppendLine($"Disponibilidade dos links: {Avail(t.AvailabilityPercent)}");
         }
         if (r.Months.Count > 0)
         {
@@ -120,8 +137,8 @@ public static class SlaReportEmail
         }
         if (worst.Count > 0)
         {
-            x.AppendLine().AppendLine("Maiores atrasos:");
-            foreach (var i in worst) x.AppendLine($"  {i.SiteName} - {i.DeviceName} ({CauseName(i.Cause)}): {Duration(i.CountedMinutes)}");
+            x.AppendLine().AppendLine("Maiores atrasos (tempo além do prazo):");
+            foreach (var i in worst) x.AppendLine($"  {i.SiteName} - {i.DeviceName} ({CauseName(i.Cause)}): {LateText(i)}");
         }
         if (r.UnmonitoredHours > 0)
             x.AppendLine().AppendLine($"Atenção: monitoramento parado por {r.UnmonitoredHours.ToString("0.#", Pt)} h no período (não conta no SLA).");
@@ -131,6 +148,18 @@ public static class SlaReportEmail
     }
 
     private static string CauseName(SlaCause c) => c == SlaCause.Operadora ? "Operadora" : "TI";
+
+    private static string LateText(SlaIncidentRow i) => "+" + Duration(i.LateMinutes ?? 0) + " além do prazo";
+
+    /// <summary>"SLA medido desde dd/mm/aaaa" quando a medição começou dentro do período (o começo do período não foi medido).</summary>
+    private static string? MeasuredSinceNote(SlaReport r)
+    {
+        var tz = SlaReportBuilder.ResolveZone(r.Targets.TimeZoneId);
+        var start = SlaReportBuilder.StartOfDay(r.From, tz);
+        var end = SlaReportBuilder.StartOfDay(r.To.AddDays(1), tz);
+        if (r.MeasuredSince <= start || r.MeasuredSince >= end) return null;
+        return $"SLA medido desde {TimeZoneInfo.ConvertTime(r.MeasuredSince, tz):dd/MM/yyyy}.";
+    }
 
     private static string MonthName(string yyyyMm) =>
         DateOnly.TryParseExact(yyyyMm + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)

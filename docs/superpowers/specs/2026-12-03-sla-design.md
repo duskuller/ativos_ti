@@ -76,7 +76,7 @@ sem monitoramento (não inventa verde).
   Exemplo: impressora com Atenção (24 h) que cai depois de 20 h → vence 8 h após a queda, limitado ao fim das 24 h.
 - **Fim do incidente**: só **`Up`** encerra como resolvido. `Unknown` (agente reiniciando) e `Unreachable`
   continuam o mesmo incidente. Equipamento excluído, desativado ou que deixou de ser monitorado → incidente
-  **cancelado**, fora do %.
+  **cancelado**, fora do % (exceto se já tinha vencido: o atraso continua contando; ver "Correções da revisão geral").
 - **Monitoramento parado**: o `AgentWatchdog` passa a gravar os intervalos sem agente (`MonitoringGap`, por
   empresa, já que agentes não são ligados a filiais). Esse tempo **pausa** o cronômetro dos incidentes abertos
   e sai do denominador da disponibilidade. O relatório mostra "X h sem monitoramento".
@@ -141,4 +141,31 @@ gráfico de 6 meses; feriados ficam fora desta versão.
 - **Relatório mensal**: enviado a partir do dia 1º às 08:00 no fuso da empresa (verificação a cada 15 min), com o mês
   anterior; se falhar, tenta de novo até dar certo (guarda o último mês enviado).
 - **Demonstração**: o modo demo cria operadoras fictícias, incidentes dos últimos 3 meses, quedas de link correspondentes e um
-  agente "visto" que o simulador mantém atualizado.
+  agente "visto" que o simulador mantém atualizado — só junto com um conjunto de demonstração recém-criado (nunca em cima de
+  dados existentes).
+
+### Correções da revisão geral (03/12/2026)
+
+- **Cancelamento gravado**, não decidido na leitura (senão um mês fechado mudaria e daria para "limpar" atraso excluindo o
+  equipamento): `SlaCancellation` grava `Canceled` + `EndedAt` = agora nos abertos de equipamento excluído, desativado ou fora de
+  "O que monitorar". Roda logo depois das mudanças de cadastro/escopo na tela e no vigia a cada 15 s (que não roda em demo; lá as
+  telas cobrem). O relatório confia no estado gravado; **cancelado que já tinha vencido** (vencimento < cancelamento) conta como
+  fora do prazo no período do vencimento; cancelado ainda no prazo fica fora. Equipamento que volta a `Up` sem incidente aberto não
+  faz nada (reativar não ressuscita incidente).
+- **Primeira observação** de um equipamento (estado anterior `Unknown`, que o servidor só grava no estado recém-criado — o agente
+  nunca envia `Unknown` e nada no servidor grava `Unknown` quando o agente para) **nunca abre incidente**: o problema pode ser
+  anterior ao monitoramento.
+- **Link fora** exige o gateway **monitorado** (um gateway desativado/fora do escopo gravado como `Down` não silencia a filial nem
+  absorve incidentes). Com o link fora, a **escalada** de equipamento que não é o gateway é ignorada (a piora é efeito do link).
+- **Carência da volta do link**: incidente aberto pela regra "continua fora depois da volta do link" (coluna
+  `SlaIncident.OpenedByLinkReturn`) que volta a `Up` em até 2 min (mesma janela da absorção) vira `Absorbed`, não incidente da TI.
+- **Disponibilidade começa na primeira evidência de monitoramento** da empresa (o mais antigo entre `DeviceState.Since` e
+  `Outage.StartedAt`; agentes e filiais não guardam data de criação, então vale para todas as filiais). Não usa `MeasuredSince`.
+  Período medido ≤ 0 → "—". A queda permitida também conta só desse início.
+- **Arredondamento para baixo** em todo lugar: % no prazo com 1 casa (contado com inteiros: 2 de 3 = 66,6%), disponibilidade com
+  2 casas (99,996% = 99,99%). Tela e e-mail mostram o mesmo número.
+- **Relatório mensal**: ligar o envio pela primeira vez (nunca enviado) marca o mês anterior como enviado (no fuso da empresa); o
+  envio automático pula, sem e-mail, meses que terminaram antes de `MeasuredSince`; o e-mail diz "SLA medido desde dd/mm/aaaa"
+  quando a medição começou dentro do período e mostra a disponibilidade mesmo sem incidentes. "Maiores atrasos" mostra o tempo além
+  do prazo (`lateMinutes`).
+- **Quadro da TV**: lista limitada a 5, mas o título usa os totais de abertos e vencidos (`slaOpenTotal`, `slaOpenLate`).

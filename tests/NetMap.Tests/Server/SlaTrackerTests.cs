@@ -67,7 +67,11 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
 
     private sealed record World(Guid Tenant, Guid Site, Guid Gateway, List<Guid> Devices);
 
-    private async Task<World> SeedAsync(int devices = 1, bool criticalFirst = false)
+    /// <summary>
+    /// Filial com link e equipamentos. <paramref name="known"/> = já observados (estado Up gravado): a primeira
+    /// observação de um equipamento nunca abre incidente, então os testes de transição partem de equipamentos conhecidos.
+    /// </summary>
+    private async Task<World> SeedAsync(int devices = 1, bool criticalFirst = false, bool known = true)
     {
         using var scope = fx.Services!.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
@@ -82,6 +86,9 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         }).ToList();
         db.AddRange(t, site, gw);
         db.AddRange(list);
+        if (known)
+            foreach (var d in list.Append(gw))
+                db.Add(new DeviceState { DeviceId = d.Id, TenantId = t.Id, Status = DeviceStatus.Up, Since = DateTimeOffset.UtcNow.AddDays(-1), LastUpdate = DateTimeOffset.UtcNow });
         await db.SaveChangesAsync();
         return new World(t.Id, site.Id, gw.Id, list.Select(d => d.Id).ToList());
     }
@@ -297,6 +304,156 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         Assert.Empty(await IncidentsAsync(b.Tenant));
         using var scope = fx.Services!.CreateScope();
         Assert.False(await scope.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.AnyAsync(s => s.TenantId == b.Tenant));
+    }
+
+    // ---- Correções da revisão geral ----
+
+    private async Task ShiftStartAsync(Guid tenant, Guid device, TimeSpan by) => await UpdateAsync(async db =>
+    {
+        foreach (var i in await db.SlaIncidents.Where(i => i.TenantId == tenant && i.DeviceId == device).ToListAsync())
+            i.StartedAt = i.StartedAt.Add(by);
+    });
+
+    [Fact]
+    public async Task First_observation_never_opens_incident()
+    {
+        if (fx.ConnectionString is null) return;
+        // Equipamentos nunca vistos (sem estado gravado): o primeiro relatório já vem com problema → problema anterior
+        // ao monitoramento, não é incidente. Uma queda depois disso, sim.
+        var w = await SeedAsync(2, known: false);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down), (w.Devices[1], DeviceStatus.Degraded), (w.Gateway, DeviceStatus.Up));
+        Assert.Empty(await IncidentsAsync(w.Tenant));
+
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Up));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(w.Devices[0], inc.DeviceId);
+    }
+
+    [Fact]
+    public async Task No_escalation_while_site_link_is_down()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(1);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Degraded));
+        await ShiftStartAsync(w.Tenant, w.Devices[0], TimeSpan.FromMinutes(-30)); // fora da janela de absorção
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+
+        var dev = (await IncidentsAsync(w.Tenant)).Single(i => i.DeviceId == w.Devices[0]);
+        Assert.Equal(SlaIncidentState.Open, dev.State);
+        Assert.Equal(SlaLevel.Warning, dev.Level);       // queda por causa do link não vira "Alto" da TI
+        Assert.Null(dev.EscalatedAt);
+        Assert.Null(dev.EscalatedTargetMinutes);
+    }
+
+    [Fact]
+    public async Task Device_back_within_two_minutes_of_link_return_is_absorbed()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down), (w.Devices[0], DeviceStatus.Down), (w.Devices[1], DeviceStatus.Down));
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Up)); // os dois continuam fora: incidentes da volta do link
+        var opened = (await IncidentsAsync(w.Tenant)).Where(i => i.DeviceId != w.Gateway).ToList();
+        Assert.Equal(2, opened.Count);
+        Assert.All(opened, i => Assert.True(i.OpenedByLinkReturn));
+
+        // Equipamento 1 só volta depois de 3 min: incidente de verdade (resolvido). Equipamento 0 volta logo: absorvido.
+        await ShiftStartAsync(w.Tenant, w.Devices[1], TimeSpan.FromMinutes(-3));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Up), (w.Devices[1], DeviceStatus.Up));
+
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(SlaIncidentState.Absorbed, all.Single(i => i.DeviceId == w.Devices[0]).State);
+        Assert.Equal(SlaIncidentState.Resolved, all.Single(i => i.DeviceId == w.Devices[1]).State);
+
+        // Queda comum (não aberta pela volta do link) que volta em segundos continua sendo resolvida.
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Up));
+        var last = (await IncidentsAsync(w.Tenant)).Last();
+        Assert.False(last.OpenedByLinkReturn);
+        Assert.Equal(SlaIncidentState.Resolved, last.State);
+    }
+
+    [Fact]
+    public async Task Unmonitored_gateway_stored_down_does_not_silence_branch()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        // Link ficou gravado como Down e depois foi desativado (o agente para de verificá-lo).
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down));
+        await UpdateAsync(async db => (await db.Devices.SingleAsync(d => d.Id == w.Gateway)).Enabled = false);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down));
+        Assert.Contains(await IncidentsAsync(w.Tenant), i => i.DeviceId == w.Devices[0] && i.State == SlaIncidentState.Open);
+
+        // Fora do escopo ("O que monitorar"), mesmo com incidente ainda aberto, a queda do link não absorve quem caiu logo antes.
+        await UpdateAsync(async db => (await db.Devices.SingleAsync(d => d.Id == w.Gateway)).Enabled = true);
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Up));
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Degraded));
+        await IngestAsync(w.Tenant, (w.Devices[1], DeviceStatus.Down));
+        await UpdateAsync(async db =>
+            (await db.Tenants.SingleAsync(t => t.Id == w.Tenant)).DisabledCategories = [nameof(DeviceCategory.Firewall)]);
+        await IngestAsync(w.Tenant, (w.Gateway, DeviceStatus.Down));
+        var d1 = (await IncidentsAsync(w.Tenant)).Single(i => i.DeviceId == w.Devices[1]);
+        Assert.Equal(SlaIncidentState.Open, d1.State);
+    }
+
+    [Fact]
+    public async Task Cancel_orphans_persists_and_reenabling_does_not_resurrect()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(4);
+        var other = await SeedAsync(1);
+        await IngestAsync(w.Tenant, w.Devices.Select(d => (d, DeviceStatus.Down)).ToArray());
+        await IngestAsync(other.Tenant, (other.Devices[0], DeviceStatus.Down));
+        await UpdateAsync(async db =>
+        {
+            db.Devices.Remove(await db.Devices.SingleAsync(d => d.Id == w.Devices[0]));             // excluído
+            (await db.Devices.SingleAsync(d => d.Id == w.Devices[1])).Enabled = false;              // desativado
+            var g = new DeviceGroup { TenantId = w.Tenant, Name = "Fora", Monitored = false };
+            db.Add(g);
+            (await db.Devices.SingleAsync(d => d.Id == w.Devices[2])).GroupId = g.Id;               // grupo não monitorado
+            (await db.Devices.SingleAsync(d => d.Id == other.Devices[0])).Enabled = false;          // outra empresa
+        });
+
+        var at = DateTimeOffset.UtcNow;
+        using (var scope = fx.Services!.CreateScope())
+            Assert.Equal(3, await SlaCancellation.CancelOrphansAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), w.Tenant, at));
+
+        var all = await IncidentsAsync(w.Tenant);
+        foreach (var id in w.Devices.Take(3))
+        {
+            var i = all.Single(x => x.DeviceId == id);
+            Assert.Equal(SlaIncidentState.Canceled, i.State);
+            Assert.Equal(at.ToUnixTimeMilliseconds(), i.EndedAt!.Value.ToUnixTimeMilliseconds());
+        }
+        Assert.Equal(SlaIncidentState.Open, all.Single(x => x.DeviceId == w.Devices[3]).State);
+        // Só a empresa pedida: a outra continua aberta até a conciliação dela.
+        Assert.Equal(SlaIncidentState.Open, Assert.Single(await IncidentsAsync(other.Tenant)).State);
+
+        // Reativar e o equipamento voltar a responder não ressuscita nem cria nada.
+        await UpdateAsync(async db => (await db.Devices.SingleAsync(d => d.Id == w.Devices[1])).Enabled = true);
+        await IngestAsync(w.Tenant, (w.Devices[1], DeviceStatus.Up));
+        var after = (await IncidentsAsync(w.Tenant)).Where(x => x.DeviceId == w.Devices[1]).ToList();
+        Assert.Equal(SlaIncidentState.Canceled, Assert.Single(after).State);
+    }
+
+    [Fact]
+    public async Task Watchdog_reconcile_cancels_orphans_of_every_tenant()
+    {
+        if (fx.ConnectionString is null) return;
+        var a = await SeedAsync(1);
+        var b = await SeedAsync(1);
+        await IngestAsync(a.Tenant, (a.Devices[0], DeviceStatus.Down));
+        await IngestAsync(b.Tenant, (b.Devices[0], DeviceStatus.Down));
+        await UpdateAsync(async db =>
+        {
+            (await db.Tenants.SingleAsync(t => t.Id == a.Tenant)).DisabledCategories = [nameof(DeviceCategory.Desktop)];
+        });
+        using (var scope = fx.Services!.CreateScope())
+            await SlaCancellation.ReconcileAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), DateTimeOffset.UtcNow, default);
+
+        Assert.Equal(SlaIncidentState.Canceled, Assert.Single(await IncidentsAsync(a.Tenant)).State);
+        Assert.Equal(SlaIncidentState.Open, Assert.Single(await IncidentsAsync(b.Tenant)).State);
     }
 
     // ---- Intervalos sem monitoramento ----

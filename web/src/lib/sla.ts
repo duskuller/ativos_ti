@@ -19,6 +19,12 @@ export function fmtPct(p: number | null | undefined, digits = 1): string {
   return `${v.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: digits })}%`;
 }
 
+/** % no prazo igual ao do servidor (SlaRules.OnTimePercent): uma casa, para baixo, com inteiros (2 de 3 = 66,6%). */
+export function onTimePercent(onTime: number, late: number): number | null {
+  const total = onTime + late;
+  return total > 0 ? Math.floor((onTime * 1000) / total) / 10 : null;
+}
+
 /** Duração em minutos: "45 min", "2 h 15 min", "4 h", "3 d 4 h". null → "—". */
 export function fmtMinutes(minutes: number | null | undefined): string {
   if (minutes == null || Number.isNaN(minutes)) return '—';

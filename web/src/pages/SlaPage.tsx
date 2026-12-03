@@ -10,7 +10,7 @@ import { BrandMark, useBranding } from '../lib/branding';
 import { fmtDateTime } from '../lib/format';
 import {
   CAUSE_LABELS, LEVEL_CLASS, LEVEL_LABELS, OUTCOME_LABELS, PERIODS, availTone, dueText, fmtDay, fmtMinutes, fmtMonth,
-  fmtPct, fmtTarget, isoDate, onTimeTone, periodLabel, periodRange, type PeriodKey,
+  fmtPct, fmtTarget, isoDate, onTimePercent, onTimeTone, periodLabel, periodRange, type PeriodKey,
 } from '../lib/sla';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
@@ -186,18 +186,15 @@ function Summary({ r, label }: { r: SlaReport; label: string }) {
             <table className="table sla-table">
               <thead><tr><th>Nível</th><th>Prazo atual</th><th className="num">No prazo</th><th className="num">Fora</th><th className="num">%</th></tr></thead>
               <tbody>
-                {r.byLevel.map((l) => {
-                  const total = l.onTime + l.late;
-                  return (
-                    <tr key={l.level}>
-                      <td><LevelTag level={l.level} /></td>
-                      <td>{fmtTarget(l.targetMinutes)}</td>
-                      <td className="num">{l.onTime}</td>
-                      <td className={`num${l.late > 0 ? ' tone-text-down strong' : ''}`}>{l.late}</td>
-                      <td className="num">{total > 0 ? fmtPct((l.onTime / total) * 100) : '—'}</td>
-                    </tr>
-                  );
-                })}
+                {r.byLevel.map((l) => (
+                  <tr key={l.level}>
+                    <td><LevelTag level={l.level} /></td>
+                    <td>{fmtTarget(l.targetMinutes)}</td>
+                    <td className="num">{l.onTime}</td>
+                    <td className={`num${l.late > 0 ? ' tone-text-down strong' : ''}`}>{l.late}</td>
+                    <td className="num">{fmtPct(onTimePercent(l.onTime, l.late))}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

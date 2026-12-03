@@ -310,6 +310,11 @@ public class SlaIncident : ITenantOwned
     public SlaIncidentState State { get; set; }
     /// <summary>Nome do equipamento no momento da abertura (relatórios continuam legíveis se ele for excluído).</summary>
     public string DeviceName { get; set; } = "";
+    /// <summary>
+    /// Aberto pela regra "equipamento continua fora depois da volta do link". Se voltar em até 2 min, era só o
+    /// equipamento se reconectando junto com o link: vira absorvido, não incidente da TI.
+    /// </summary>
+    public bool OpenedByLinkReturn { get; set; }
 
     public SlaFacts ToFacts() => new(
         StartedAt, EndedAt, TargetMinutes, EscalatedAt, EscalatedTargetMinutes, SlaCalendar.Parse(Calendar));

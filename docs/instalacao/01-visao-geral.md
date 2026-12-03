@@ -118,12 +118,13 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 5. [Avisos por e-mail, Teams e Telegram (níveis)](05-avisos-email-teams-telegram.md)
 6. [TV em modo painel (Destaques / Completa / Mapa)](06-tv-modo-painel.md)
 7. [Usuários e login pelo Active Directory](09-usuarios-e-ad.md)
+8. [SLA de incidentes (prazos, relatório mensal para a diretoria)](10-sla.md)
 
 Se algo der errado: [Solução de problemas](07-solucao-de-problemas.md).
 Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VPS/SaaS](08-migrar-para-vps-saas.md).
 
 ## O menu do Ativos TI
 
-**Painel · Filiais · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
-(com **Usuários**, **Active Directory** e **E-mail**), e embaixo **Minha senha** e **Sair**.
-Usuários com perfil *Visualização* veem só o **Painel**.
+**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+(com **Usuários**, **E-mail**, **Active Directory** e **SLA**), e embaixo **Minha senha** e **Sair**.
+Usuários com perfil *Visualização* veem só o **Painel** e o **SLA**.

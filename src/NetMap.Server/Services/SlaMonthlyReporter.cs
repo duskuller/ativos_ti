@@ -17,6 +17,14 @@ public static class SlaMonthlySchedule
         if (lastReportMonth is not null && string.CompareOrdinal(lastReportMonth, monthToSend) >= 0) return false;
         return local.Day > 1 || local.TimeOfDay >= TimeSpan.FromHours(8);
     }
+
+    /// <summary>O mês ("yyyy-MM") terminou antes do início da medição? Então não há o que relatar.</summary>
+    public static bool EndsBeforeMeasurement(string month, DateTimeOffset measuredSince, string timeZoneId)
+    {
+        var first = DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var end = SlaReportBuilder.StartOfDay(first.AddMonths(1), SlaReportBuilder.ResolveZone(timeZoneId));
+        return end <= measuredSince;
+    }
 }
 
 /// <summary>A cada 15 min envia o relatório do mês anterior às empresas com envio mensal ligado.</summary>
@@ -67,6 +75,15 @@ public sealed class SlaMonthlyReporter(IServiceScopeFactory scopes, EmailSender 
         var s = await db.SlaSettings.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == tenantId, ct);
         if (s is null || !s.ReportEnabled || string.IsNullOrWhiteSpace(s.ReportRecipients)) return;
         if (!SlaMonthlySchedule.IsDue(now, s.TimeZoneId, s.LastReportMonth, out var month)) return;
+
+        // Mês inteiro antes do início da medição: nada medido, então não manda "nenhum incidente" — só marca como feito.
+        if (SlaMonthlySchedule.EndsBeforeMeasurement(month, s.MeasuredSince, s.TimeZoneId))
+        {
+            s.LastReportMonth = month;
+            await db.SaveChangesAsync(ct);
+            log.LogInformation("SLA: relatório de {Month} pulado (antes do início da medição; empresa {TenantId})", month, tenantId);
+            return;
+        }
 
         var first = DateOnly.ParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var last = first.AddMonths(1).AddDays(-1);

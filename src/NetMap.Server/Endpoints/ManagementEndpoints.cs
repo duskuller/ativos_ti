@@ -90,6 +90,7 @@ public static class ManagementEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
             db.Sites.Remove(site);
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, site.TenantId, DateTimeOffset.UtcNow); // equipamentos da filial saíram
             b.RequestUpdate(site.TenantId);
             return Results.NoContent();
         });
@@ -127,6 +128,7 @@ public static class ManagementEndpoints
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
             await SetGatewayAsync(db, device, input.IsGateway);
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, device.TenantId, DateTimeOffset.UtcNow); // desativado / mudou de grupo
             b.RequestUpdate(device.TenantId);
             device.Site = await db.Sites.FirstAsync(s => s.Id == device.SiteId);
             return Results.Ok(ToDto(device));
@@ -142,6 +144,7 @@ public static class ManagementEndpoints
                 .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
             db.Devices.Remove(device);
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, device.TenantId, DateTimeOffset.UtcNow);
             b.RequestUpdate(device.TenantId);
             return Results.NoContent();
         });
@@ -189,6 +192,7 @@ public static class ManagementEndpoints
             if (input.Monitored) set.Remove(category.ToString()); else set.Add(category.ToString());
             t.DisabledCategories = set.OrderBy(x => x).ToArray();
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, t.Id, DateTimeOffset.UtcNow);
             b.RequestUpdate(t.Id);
             return Results.NoContent();
         });
@@ -219,6 +223,7 @@ public static class ManagementEndpoints
             g.Icon = CategoryInfo.GroupIcons.Contains(input.Icon) ? input.Icon! : g.Icon;
             g.Monitored = input.Monitored;
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, g.TenantId, DateTimeOffset.UtcNow);
             b.RequestUpdate(g.TenantId);
             return Results.Ok(new { g.Id, g.Name, g.Icon, g.Monitored });
         });
@@ -228,6 +233,7 @@ public static class ManagementEndpoints
             // Os equipamentos do grupo continuam cadastrados e voltam para o tipo original deles.
             await db.Devices.Where(d => d.GroupId == id).ExecuteUpdateAsync(x => x.SetProperty(d => d.GroupId, (Guid?)null));
             var n = await db.DeviceGroups.Where(g => g.Id == id).ExecuteDeleteAsync();
+            await SlaCancellation.CancelOrphansAsync(db, Tenant(u), DateTimeOffset.UtcNow); // voltaram ao tipo (pode estar desligado)
             b.RequestUpdate(Tenant(u));
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });

@@ -30,6 +30,9 @@ export interface DashboardSnapshot {
   servers?: ServerView[];
   /** Quadro "SLA · prazos" (incidentes abertos, vencimento mais próximo primeiro); null = quadro desligado. */
   sla?: SlaIncidentRow[] | null;
+  /** Totais de TODOS os incidentes abertos (a lista `sla` mostra no máximo 5). Ausentes em servidores antigos. */
+  slaOpenTotal?: number | null;
+  slaOpenLate?: number | null;
 }
 
 export interface ServiceStatus { name: string; port: number; up: boolean; latencyMs: number | null }
@@ -264,6 +267,8 @@ export interface SlaIncidentRow {
   /** Abertos no prazo: minutos de prazo que faltam. */
   remainingMinutes: number | null;
   dueAt: string | null;
+  /** Fora do prazo: minutos de relógio além do vencimento. */
+  lateMinutes?: number | null;
 }
 export interface SlaSiteRow {
   siteId: string; siteName: string; provider: string | null; availabilityPercent: number | null;

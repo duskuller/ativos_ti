@@ -180,18 +180,30 @@ public static class SlaRules
     /// <summary>Critical &gt; High &gt; Warning.</summary>
     public static bool IsStricter(SlaLevel a, SlaLevel b) => a < b;
 
+    /// <summary>
+    /// % no prazo com uma casa, sempre arredondado para BAIXO (nunca mostra mais do que o real: 1999/2000 = 99,9%,
+    /// 2/3 = 66,6%). Conta com inteiros para não sofrer com erro de ponto flutuante.
+    /// </summary>
     public static double? OnTimePercent(int onTime, int late)
     {
         var total = onTime + late;
-        return total == 0 ? null : Math.Round(100.0 * onTime / total, 1, MidpointRounding.AwayFromZero);
+        return total == 0 ? null : (long)onTime * 1000 / total / 10.0;
     }
 
+    /// <summary>Disponibilidade com duas casas, arredondada para BAIXO (99,996% = 99,99%, nunca 100% com queda).</summary>
     public static double AvailabilityPercent(TimeSpan period, TimeSpan down, TimeSpan unmonitored)
     {
         var denom = period - unmonitored;
         if (denom <= TimeSpan.Zero) return 100;
-        var pct = 100.0 * (1 - down.TotalSeconds / denom.TotalSeconds);
-        return Math.Round(Math.Clamp(pct, 0, 100), 2, MidpointRounding.AwayFromZero);
+        var pct = Math.Clamp(100.0 * (1 - down.TotalSeconds / denom.TotalSeconds), 0, 100);
+        return FloorTo(pct, 2);
+    }
+
+    /// <summary>Arredonda para baixo com <paramref name="decimals"/> casas (tolerância mínima para erro de ponto flutuante).</summary>
+    public static double FloorTo(double value, int decimals)
+    {
+        var f = Math.Pow(10, decimals);
+        return Math.Floor(value * f + 1e-9) / f;
     }
 
     public static TimeSpan AllowedDowntime(TimeSpan period, double targetPercent) =>

@@ -131,7 +131,11 @@ public static class SlaEndpoints
                && MimeKit.MailboxAddress.TryParse(e, out var mb) && string.Equals(mb.Address, e, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Grava a configuração (já validada). Nunca altera MeasuredSince nem LastReportMonth.</summary>
+    /// <summary>
+    /// Grava a configuração (já validada). Nunca altera MeasuredSince. LastReportMonth só muda quando o envio mensal é
+    /// ligado pela primeira vez (nunca enviado): passa a ser o mês anterior no fuso da empresa, para o primeiro e-mail
+    /// ser o do mês corrente (e não o de um mês passado que não foi medido).
+    /// </summary>
     public static async Task<SlaSettingsDto> SaveSettingsAsync(AppDb db, Guid tenantId, SlaSettingsDto i, DateTimeOffset now, CancellationToken ct)
     {
         var s = await SlaSettingsStore.GetOrCreateAsync(db, tenantId, now, ct);
@@ -146,6 +150,11 @@ public static class SlaEndpoints
         s.BusinessDays = (i.BusinessDays ?? []).OrderBy(d => d).ToArray();
         s.TimeZoneId = i.TimeZoneId.Trim();
         s.AvailabilityTargetPercent = i.AvailabilityTargetPercent;
+        if (!s.ReportEnabled && i.ReportEnabled && s.LastReportMonth is null)
+        {
+            var local = TimeZoneInfo.ConvertTime(now, SlaReportBuilder.ResolveZone(s.TimeZoneId));
+            s.LastReportMonth = new DateOnly(local.Year, local.Month, 1).AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        }
         s.ReportEnabled = i.ReportEnabled;
         var recipients = SplitRecipients(i.ReportRecipients);
         s.ReportRecipients = recipients.Count == 0 ? null : string.Join(", ", recipients);

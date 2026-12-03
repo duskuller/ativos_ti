@@ -49,6 +49,8 @@ DashboardSnapshot {
   groups: GroupDef[];          // grupos MONITORADOS, na ordem de exibição (tipos padrão, depois os da empresa)
   servers: ServerView[];       // servidores em destaque (tipo Servidores ou com serviços), problemas primeiro
   sla?: SlaIncidentRow[] | null; // quadro "SLA · prazos": até 5 incidentes abertos, vencimento mais próximo primeiro; só vem quando Configurações → SLA tem "mostrar na TV" ligado (senão ausente/null)
+  slaOpenTotal?: number | null;  // total de incidentes abertos (todos, não só os 5 da lista); null quando o quadro está desligado
+  slaOpenLate?: number | null;   // quantos desses já venceram
 }
 ServerView { deviceId; name; ip; siteId; siteName; status: DeviceStatus; reason: string|null; since; isCritical;
   services: { name; port; up: boolean; latencyMs: number|null }[];     // estado atual de cada serviço (vazio se o servidor está fora)
@@ -220,7 +222,9 @@ de ≤ até, início não pode ser no futuro, no máximo 366 dias (senão `400 {
 - `GET /api/sla/report?from=&to=` → `SlaReport` — qualquer usuário logado.
 - `GET /api/sla/settings` → `SlaSettingsDto`; `PUT /api/sla/settings` `SlaSettingsDto` → `SlaSettingsDto` | `400 {error}` — Admin.
   `measuredSince` é só leitura (ignorado no PUT). A linha de configuração (e `measuredSince`) nasce na primeira mudança de estado da
-  empresa ou no primeiro acesso à tela SLA.
+  empresa ou no primeiro acesso à tela SLA. Ligar `reportEnabled` pela primeira vez (nunca enviado) marca o mês anterior como já
+  enviado: o primeiro e-mail automático é o do mês corrente. O envio automático também pula (sem e-mail) meses que terminaram antes
+  de `measuredSince`.
 - `POST /api/sla/report/send` `{ from, to }` → `200 {ok: true}` | `200 {ok: false, error}` (erro do SMTP) | `400 {error}` — Admin;
   envia o relatório do período para `reportRecipients` (precisa de Configurações → E-mail); limitado por frequência (mesma regra do "testar e-mail").
 O envio automático (dia 1º, mês anterior) não tem rota: roda no servidor.
@@ -234,14 +238,16 @@ SlaReport { tenantName; from; to; measuredSince: string; totals: SlaTotals; byLe
   unmonitoredHours: number;      // horas sem monitoramento (agente parado) no período
   targets: { criticalMinutes; highMinutes; warningMinutes; businessHoursOnly: boolean; businessStart: "HH:mm"; businessEnd: "HH:mm";
     businessDays: number[] /* 0 = domingo */; timeZoneId: string; availabilityTargetPercent: number } }  // metas atuais
-SlaTotals { onTimePercent: number|null; tiPercent: number|null; operadoraPercent: number|null;   // null = nenhum incidente contado → "—"
+SlaTotals { onTimePercent: number|null; tiPercent: number|null; operadoraPercent: number|null;   // null = nenhum incidente contado → "—"; 1 casa, arredondado para baixo (2 de 3 = 66,6)
   onTime: number; late: number; openCount: number; openLate: number;
   avgResolutionMinutes: number|null;     // média do tempo de relógio dos resolvidos contados; null → "—"
-  availabilityPercent: number|null }     // null = nada medível (nenhum agente visto, período sem monitoramento, sem filiais com link, futuro) → "—"
+  availabilityPercent: number|null }     // 2 casas, para baixo; conta só a partir da 1ª evidência de monitoramento (estado/queda gravados mais antigos);
+                                         // null = nada medível (nenhum agente visto, período sem monitoramento ou antes do monitoramento, sem filiais com link, futuro) → "—"
 SlaLevelRow { level: SlaLevel; targetMinutes: number; onTime: number; late: number }
 SlaIncidentRow { id: number; siteName; deviceName; level: SlaLevel; cause: SlaCause; startedAt: string; endedAt: string|null;
   outcome: SlaOutcome; countedMinutes: number;      // tempo contado (sem pausas por monitoramento parado / fora do horário comercial)
-  remainingMinutes: number|null; dueAt: string|null /* calculado na leitura */ }
+  remainingMinutes: number|null; dueAt: string|null /* calculado na leitura */;
+  lateMinutes?: number|null }   // fora do prazo: minutos de relógio além do vencimento (fim − vencimento; aberto: agora − vencimento)
 SlaSiteRow { siteId; siteName; provider: string|null; availabilityPercent: number|null; targetPercent: number;
   downMinutes: number; allowedMinutes: number }   // allowedMinutes = queda permitida no período inteiro; restante = allowed − down
 SlaProviderRow { provider; sites: number; availabilityPercent: number|null; outages: number; avgRepairMinutes: number|null; late: number }
@@ -254,7 +260,11 @@ SlaCause = "Ti" | "Operadora"
 SlaOutcome = "OpenOnTime" | "OpenLate" | "OnTime" | "Late"
 ```
 Campos `null` aparecem como "—" na tela e no e-mail (nunca como 0% ou 100%). Mudar as metas não altera incidentes já abertos ou
-encerrados (cada um guarda o prazo da abertura).
+encerrados (cada um guarda o prazo da abertura). O relatório usa o estado gravado de cada incidente: equipamento excluído, desativado
+ou fora de "O que monitorar" tem o incidente aberto **cancelado e gravado** na hora (telas de cadastro) e pelo vigia a cada 15 s;
+cancelado que já tinha vencido conta como fora do prazo no período do vencimento; cancelado ainda no prazo não conta. A primeira
+leitura de um equipamento (estado ainda desconhecido) nunca abre incidente; incidente aberto pela volta do link que volta em até
+2 min vira absorvido.
 
 ## Histórico
 - `GET /api/outages?days=30` →

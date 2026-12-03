@@ -41,6 +41,18 @@ public sealed class AgentWatchdog(IServiceScopeFactory scopes, StatusBroadcaster
             {
                 log.LogError(ex, "Falha no vigia de agentes");
             }
+
+            // SLA: incidentes abertos de equipamento excluído/desativado/fora do escopo viram cancelados (gravado).
+            // Conciliação de segurança: as telas de cadastro já cancelam na hora. Escopo próprio e try/catch próprio.
+            try
+            {
+                using var scope = scopes.CreateScope();
+                await SlaCancellation.ReconcileAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), DateTimeOffset.UtcNow, ct, log);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogError(ex, "SLA: falha ao conciliar incidentes cancelados");
+            }
         }
     }
 }

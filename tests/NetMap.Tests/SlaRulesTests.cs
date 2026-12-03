@@ -153,6 +153,24 @@ public class SlaRulesTests
     }
 
     [Fact]
+    public void Percentages_are_floored_never_rounded_up()
+    {
+        // % no prazo: uma casa, para baixo.
+        Assert.Equal(99.9, SlaRules.OnTimePercent(1999, 1));
+        Assert.Equal(66.6, SlaRules.OnTimePercent(2, 1));
+        Assert.Equal(33.3, SlaRules.OnTimePercent(1, 2));
+        Assert.Equal(100.0, SlaRules.OnTimePercent(5, 0));
+        Assert.Equal(0.0, SlaRules.OnTimePercent(0, 3));
+        Assert.Equal(99.9, SlaRules.OnTimePercent(9999, 1));      // 99,99 → 99,9 (nunca 100 com atraso)
+        // Disponibilidade: duas casas, para baixo (99,996% = 99,99%, nunca 100% com queda).
+        var period = TimeSpan.FromSeconds(100000);
+        Assert.Equal(99.99, SlaRules.AvailabilityPercent(period, TimeSpan.FromSeconds(4), TimeSpan.Zero));
+        Assert.Equal(99.99, SlaRules.AvailabilityPercent(period, TimeSpan.FromSeconds(10), TimeSpan.Zero)); // exato, sem cair para 99,98
+        Assert.Equal(95.45, SlaRules.AvailabilityPercent(TimeSpan.FromHours(24), TimeSpan.FromHours(1), TimeSpan.FromHours(2)));
+        Assert.Equal(66.66, SlaRules.AvailabilityPercent(TimeSpan.FromHours(3), TimeSpan.FromHours(1), TimeSpan.Zero));
+    }
+
+    [Fact]
     public void AllowedDowntime_from_target_percent()
     {
         Assert.Equal(TimeSpan.FromHours(1), SlaRules.AllowedDowntime(TimeSpan.FromHours(10), 90));

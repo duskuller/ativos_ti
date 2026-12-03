@@ -14,9 +14,9 @@ Para trocar a senha depois, use **Minha senha**, no canto inferior esquerdo do m
 computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
-**Painel · Filiais · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
-(dentro de Configurações: **Usuários**, **Active Directory** e **E-mail**) e, embaixo, **Minha senha** e **Sair**.
-Quem tem perfil *Visualização* vê só o **Painel**.
+**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+(dentro de Configurações: **Usuários**, **E-mail**, **Active Directory** e **SLA**) e, embaixo, **Minha senha** e **Sair**.
+Quem tem perfil *Visualização* vê só o **Painel** e o **SLA**.
 
 ## Ordem recomendada
 
@@ -77,6 +77,7 @@ Menu **Filiais** → **Nova filial**:
 | Endereço | `Av. Boa Viagem, 1000` ou só o CEP | Use **Localizar** para achar no mapa. |
 | Localização no mapa | — | Se a busca não achar, **clique no mapa** no lugar certo. |
 | É a matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
+| Operadora do link | `Operadora X` | Opcional. Empresa que fornece a internet da filial; monta a aba **Operadoras** do [SLA](10-sla.md). Escreva sempre igual. |
 
 > A busca de endereço usa ViaCEP e OpenStreetMap, por isso o **servidor** precisa de internet.
 

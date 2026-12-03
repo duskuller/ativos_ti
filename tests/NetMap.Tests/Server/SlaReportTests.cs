@@ -18,8 +18,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 
     private sealed record World(Guid Tenant, Guid Site, Guid Gateway, Guid Pc, Guid Printer);
 
+    /// <summary><paramref name="monitoredSince"/> = primeira evidência de monitoramento (estado gravado do link).</summary>
     private async Task<World> SeedAsync(DateTimeOffset? measuredSince = null, string[]? disabledCategories = null,
-        bool agentSeen = true, bool gateway = true)
+        bool agentSeen = true, bool gateway = true, DateTimeOffset? monitoredSince = null)
     {
         using var scope = fx.Services!.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
@@ -31,7 +32,8 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         if (gateway) site.GatewayDeviceId = gw.Id;
         db.AddRange(t, site, gw, pc, pr,
             new NetMap.Server.Data.Agent { TenantId = t.Id, Name = "ag", KeyHash = Guid.NewGuid().ToString("N"), LastSeen = agentSeen ? Local(2026, 10, 1, 8) : null },
-            new SlaSettings { TenantId = t.Id, MeasuredSince = measuredSince ?? Local(2026, 10, 15, 9) });
+            new SlaSettings { TenantId = t.Id, MeasuredSince = measuredSince ?? Local(2026, 10, 15, 9) },
+            new DeviceState { DeviceId = gw.Id, TenantId = t.Id, Status = DeviceStatus.Up, Since = monitoredSince ?? Local(2026, 10, 1, 8), LastUpdate = Now });
         await db.SaveChangesAsync();
         return new World(t.Id, site.Id, gw.Id, pc.Id, pr.Id);
     }
@@ -110,13 +112,18 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var disabled = new Device { TenantId = w.Tenant, SiteId = w.Site, Name = "Off", Ip = "10.1.0.30", Category = DeviceCategory.Desktop, Enabled = false };
         var start = Local(2026, 12, 1, 8);
         var ok = Inc(w, w.Pc, start, start.AddMinutes(30), 480);
+        var recent = Now.AddMinutes(-10); // ainda no prazo quando cancelados
         await AddAsync(disabled,
             ok,
-            Inc(w, w.Pc, start, start.AddDays(1), 60, state: SlaIncidentState.Canceled),
+            Inc(w, w.Pc, start, start.AddMinutes(30), 60, state: SlaIncidentState.Canceled), // cancelado no prazo
             Inc(w, w.Pc, start, start.AddDays(1), 60, state: SlaIncidentState.Absorbed),
-            Inc(w, Guid.NewGuid(), start, null, 60),          // equipamento excluído
-            Inc(w, disabled.Id, start, null, 60),             // desativado
-            Inc(w, w.Printer, start, null, 60));              // tipo não monitorado
+            Inc(w, Guid.NewGuid(), recent, null, 60),          // equipamento excluído
+            Inc(w, disabled.Id, recent, null, 60),             // desativado
+            Inc(w, w.Printer, recent, null, 60));              // tipo não monitorado
+
+        // O relatório confia no estado gravado: o cancelamento é gravado (vigia / telas de cadastro).
+        using (var scope = fx.Services!.CreateScope())
+            Assert.Equal(3, await SlaCancellation.CancelOrphansAsync(scope.ServiceProvider.GetRequiredService<AppDb>(), w.Tenant, Now));
 
         var r = await BuildAsync(w.Tenant, Dec1, Dec31);
         Assert.Equal(1, r.Totals.OnTime);
@@ -126,6 +133,74 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Empty(r.Open);
         Assert.Equal(0, r.Totals.OpenCount);
         Assert.Equal(0, r.Totals.OpenLate);
+    }
+
+    [Fact]
+    public async Task Canceled_after_due_counts_late_in_due_month_and_closed_month_never_changes()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        // Aberto em 30/11 10:00, prazo 4 h → venceu 30/11 14:00 (novembro). Ainda aberto em dezembro.
+        var late = Inc(w, w.Pc, Local(2026, 11, 30, 10), null, 240);
+        // Aberto agora há pouco, no prazo.
+        var fresh = Inc(w, w.Printer, Now.AddMinutes(-10), null, 480);
+        await AddAsync(late, fresh);
+
+        var before = await BuildAsync(w.Tenant, Nov1, Nov30);
+        Assert.Equal(late.Id, Assert.Single(before.Incidents).Id);
+        Assert.Equal(1, before.Totals.Late);
+
+        // Em dezembro alguém exclui os dois equipamentos (tentativa de "limpar" o atraso).
+        await using (var scope = fx.Services!.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            await db.Devices.Where(d => d.Id == w.Pc || d.Id == w.Printer).ExecuteDeleteAsync();
+            Assert.Equal(2, await SlaCancellation.CancelOrphansAsync(db, w.Tenant, Now));
+        }
+
+        // Novembro fechado não muda: o atrasado continua fora do prazo, no mês em que venceu.
+        var after = await BuildAsync(w.Tenant, Nov1, Nov30);
+        var row = Assert.Single(after.Incidents);
+        Assert.Equal(late.Id, row.Id);
+        Assert.Equal(SlaOutcome.Late, row.Outcome);
+        Assert.Equal(1, after.Totals.Late);
+        Assert.Equal(0.0, after.Totals.OnTimePercent);
+        Assert.Null(after.Totals.AvgResolutionMinutes); // cancelado não é "resolvido"
+
+        // Dezembro: o cancelado no prazo some; nada aberto.
+        var dec = await BuildAsync(w.Tenant, Dec1, Dec31);
+        Assert.Empty(dec.Incidents);
+        Assert.Empty(dec.Open);
+        Assert.Null(dec.Totals.OnTimePercent);
+    }
+
+    [Fact]
+    public async Task Availability_starts_at_first_monitoring_evidence()
+    {
+        if (fx.ConnectionString is null) return;
+        // Monitoramento começou em 02/12 12:00: 01/12 inteiro e a manhã de 02/12 não contam como "no ar".
+        var w = await SeedAsync(monitoredSince: Local(2026, 12, 2, 12));
+        await AddAsync(new Outage { TenantId = w.Tenant, DeviceId = w.Gateway, SiteId = w.Site, Status = DeviceStatus.Down,
+            StartedAt = Local(2026, 12, 2, 14), EndedAt = Local(2026, 12, 2, 15) });
+
+        var r = await BuildAsync(w.Tenant, Dec1, new DateOnly(2026, 12, 2));
+        var expected = SlaRules.AvailabilityPercent(TimeSpan.FromHours(12), TimeSpan.FromHours(1), TimeSpan.Zero);
+        Assert.Equal(91.66, expected);
+        Assert.Equal(expected, Assert.Single(r.Sites).AvailabilityPercent);
+        Assert.Equal(expected, r.Totals.AvailabilityPercent);
+        Assert.Equal(expected, Assert.Single(r.Providers).AvailabilityPercent);
+        Assert.Equal(Math.Round(12 * 60 * 0.005, 1), Assert.Single(r.Sites).AllowedMinutes);
+
+        // Período inteiro antes do monitoramento: "—", nunca 100%.
+        var before = await BuildAsync(w.Tenant, Nov1, Nov30);
+        Assert.Null(before.Totals.AvailabilityPercent);
+        Assert.Null(Assert.Single(before.Sites).AvailabilityPercent);
+
+        // Uma queda gravada antes do primeiro estado também é evidência (o mais antigo vale).
+        await AddAsync(new Outage { TenantId = w.Tenant, DeviceId = w.Gateway, SiteId = w.Site, Status = DeviceStatus.Down,
+            StartedAt = Local(2026, 12, 2, 6), EndedAt = Local(2026, 12, 2, 7) });
+        var r2 = await BuildAsync(w.Tenant, Dec1, new DateOnly(2026, 12, 2));
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromHours(18), TimeSpan.FromHours(2), TimeSpan.Zero), r2.Totals.AvailabilityPercent);
     }
 
     [Fact]
@@ -488,6 +563,111 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public void Email_floors_percentages_like_the_page()
+    {
+        var r = EmailReport() with { Totals = EmailReport().Totals with { OnTimePercent = 99.96, TiPercent = 66.6, AvailabilityPercent = 99.996 } };
+        var (_, html, text) = SlaReportEmail.Render(r);
+        Assert.Contains("99,9%", html);          // nunca "100%" com atraso
+        Assert.DoesNotContain("100%", text);
+        Assert.Contains("66,6%", html);
+        Assert.Contains("Disponibilidade dos links: 99,99%", text); // disponibilidade com 2 casas, como a tela
+        Assert.Equal("99,95%", SlaReportEmail.Pct(99.95, 2));
+        Assert.Equal("99,5%", SlaReportEmail.Pct(99.5, 2));
+        Assert.Equal("92%", SlaReportEmail.Pct(92));
+        Assert.Equal("66,6%", SlaReportEmail.Pct(SlaRules.OnTimePercent(2, 1)));
+    }
+
+    [Fact]
+    public void Email_worst_delays_show_time_past_deadline()
+    {
+        var a = Row("Filial A") with { Id = 1, CountedMinutes = 700, LateMinutes = 60 };
+        var b = Row("Filial B") with { Id = 2, CountedMinutes = 100, LateMinutes = 185 };
+        var (_, html, text) = SlaReportEmail.Render(EmailReport([a, b]));
+        Assert.Contains("+3h05 além do prazo", text);
+        Assert.Contains("+1h00 além do prazo", text);
+        Assert.Contains("+3h05", html);
+        Assert.True(html.IndexOf("Filial B", StringComparison.Ordinal) < html.IndexOf("Filial A", StringComparison.Ordinal)); // maior atraso primeiro
+        Assert.DoesNotContain("11h40", html); // não é o tempo total contado
+        Assert.Contains("Tempo médio de solução", html);
+        Assert.Contains("Tempo médio de solução", text);
+    }
+
+    [Fact]
+    public void Email_without_incidents_keeps_availability_and_says_since_when_measured()
+    {
+        var r = EmailReport() with
+        {
+            MeasuredSince = Local(2026, 11, 10, 9),
+            Totals = new SlaTotals(null, null, null, 0, 0, 0, 0, null, 99.5),
+        };
+        var (_, html, text) = SlaReportEmail.Render(r);
+        Assert.Contains("Nenhum incidente no período", html);
+        Assert.Contains("SLA medido desde 10/11/2026", html);
+        Assert.Contains("SLA medido desde 10/11/2026", text);
+        Assert.Contains("Disponibilidade dos links: 99,5%", text);
+        Assert.Contains("99,5%", html);
+        // Medição anterior ao período: sem aviso.
+        Assert.DoesNotContain("medido desde", SlaReportEmail.Render(EmailReport()).Html);
+    }
+
+    [Fact]
+    public async Task Enabling_monthly_report_first_time_starts_with_current_month()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings() with { ReportEnabled = false }, Now, default);
+        Assert.Null((await db.SlaSettings.AsNoTracking().FirstAsync(x => x.TenantId == w.Tenant)).LastReportMonth);
+
+        // Ligado pela primeira vez em 03/12: novembro (não medido inteiro) não é enviado; o primeiro será o de dezembro.
+        await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings(), Now, default);
+        Assert.Equal("2026-11", (await db.SlaSettings.AsNoTracking().FirstAsync(x => x.TenantId == w.Tenant)).LastReportMonth);
+        Assert.False(SlaMonthlySchedule.IsDue(Local(2026, 12, 20, 9), "America/Fortaleza", "2026-11", out _));
+        Assert.True(SlaMonthlySchedule.IsDue(Local(2027, 1, 1, 8), "America/Fortaleza", "2026-11", out var m));
+        Assert.Equal("2026-12", m);
+
+        // Desligar e religar depois de já ter enviado não mexe no último mês enviado.
+        await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings() with { ReportEnabled = false }, Now.AddMonths(2), default);
+        await SlaEndpoints.SaveSettingsAsync(db, w.Tenant, ValidSettings(), Now.AddMonths(2), default);
+        Assert.Equal("2026-11", (await db.SlaSettings.AsNoTracking().FirstAsync(x => x.TenantId == w.Tenant)).LastReportMonth);
+    }
+
+    [Fact]
+    public void Month_ending_before_measurement_is_detected()
+    {
+        var tz = "America/Fortaleza";
+        Assert.True(SlaMonthlySchedule.EndsBeforeMeasurement("2026-11", Local(2026, 12, 2, 9), tz));
+        Assert.True(SlaMonthlySchedule.EndsBeforeMeasurement("2026-11", Local(2026, 12, 1, 0), tz));   // terminou exatamente no início
+        Assert.False(SlaMonthlySchedule.EndsBeforeMeasurement("2026-11", Local(2026, 11, 30, 23), tz)); // última hora medida
+        Assert.False(SlaMonthlySchedule.EndsBeforeMeasurement("2026-11", Local(2026, 10, 1, 0), tz));
+    }
+
+    [Fact]
+    public async Task Monthly_reporter_skips_unmeasured_month_without_emailing()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(measuredSince: Local(2026, 12, 2, 9));
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var s = await db.SlaSettings.FirstAsync(x => x.TenantId == w.Tenant);
+            s.ReportEnabled = true;
+            s.ReportRecipients = "diretoria@empresa.com.br"; // LastReportMonth continua null (configuração antiga)
+            await db.SaveChangesAsync();
+        }
+        // Sem remetente de e-mail: se tentasse enviar, falharia e o mês não seria marcado.
+        var reporter = new SlaMonthlyReporter(fx.Services!.GetRequiredService<IServiceScopeFactory>(), null!,
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SlaMonthlyReporter>.Instance);
+        await reporter.RunOnceAsync(Local(2026, 12, 3, 9), default);
+
+        using var check = fx.Services!.CreateScope();
+        Assert.Equal("2026-11", (await check.ServiceProvider.GetRequiredService<AppDb>().SlaSettings.AsNoTracking()
+            .FirstAsync(x => x.TenantId == w.Tenant)).LastReportMonth);
+    }
+
+    [Fact]
     public void Schedule_due_on_first_after_8am_once()
     {
         var tz = "America/Fortaleza";
@@ -513,12 +693,21 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 
         using var scope = fx.Services!.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-        var rows = await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 5);
+        Assert.Equal(2, await SlaCancellation.CancelOrphansAsync(db, w.Tenant, Now)); // tipo não monitorado + excluído
+        var open = await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 5);
+        var rows = open.Items;
         Assert.Equal([soon.Id, later.Id], rows.Select(r => r.Id));
         Assert.Equal("Filial Centro", rows[0].SiteName);
         Assert.Equal(Now.AddHours(1), rows[0].DueAt);
         Assert.Equal(60, rows[0].RemainingMinutes);
-        Assert.Single(await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 1));
+        Assert.Equal((2, 0), (open.Total, open.Late));
+        // Lista limitada, totais de todos (o título do quadro não subestima).
+        await AddAsync(Inc(w, w.Pc, Now.AddHours(-10), null, 60));
+        var one = await new SlaReportBuilder(db).OpenNowAsync(w.Tenant, Now, 1);
+        Assert.Single(one.Items);
+        Assert.Equal((3, 1), (one.Total, one.Late));
+        Assert.Equal(SlaOutcome.OpenLate, one.Items[0].Outcome);
+        Assert.Equal(9 * 60, one.Items[0].LateMinutes);
     }
 
     [Fact]
@@ -540,6 +729,8 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
             var sla = (await new DashboardBuilder(db, config).BuildAsync(w.Tenant)).Sla;
             Assert.NotNull(sla);
             Assert.Equal(SlaOutcome.OpenOnTime, Assert.Single(sla).Outcome);
+            var snap = await new DashboardBuilder(db, config).BuildAsync(w.Tenant);
+            Assert.Equal((1, 0), (snap.SlaOpenTotal, snap.SlaOpenLate));
 
             // Sem configuração gravada: desligado, e o painel não cria a linha.
             db.SlaSettings.Remove(settings);

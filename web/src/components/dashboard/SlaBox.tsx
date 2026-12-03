@@ -2,7 +2,13 @@
 import type { SlaIncidentRow } from '../../api/types';
 import { LEVEL_CLASS, LEVEL_LABELS, dueText } from '../../lib/sla';
 
-export function SlaBox({ items, now }: { items: SlaIncidentRow[] | null | undefined; now: number }) {
+export function SlaBox({ items, total, lateTotal, now }: {
+  items: SlaIncidentRow[] | null | undefined;
+  /** Total de abertos e de vencidos (a lista vem limitada a 5); sem eles, conta só a lista. */
+  total?: number | null;
+  lateTotal?: number | null;
+  now: number;
+}) {
   // Desligado (null) ou sem incidente aberto: o quadro não aparece.
   if (!items || items.length === 0) return null;
   const rows = items.map((i) => {
@@ -12,11 +18,12 @@ export function SlaBox({ items, now }: { items: SlaIncidentRow[] | null | undefi
     const pct = late ? 100 : total > 0 ? Math.min(100, (i.countedMinutes / total) * 100) : 0;
     return { i, due, late, pct, tone: late ? 'down' : pct >= 75 ? 'warn' : 'ok' };
   });
-  const lateCount = rows.filter((r) => r.late).length;
+  const openCount = Math.max(total ?? 0, items.length);
+  const lateCount = Math.max(lateTotal ?? 0, rows.filter((r) => r.late).length);
   return (
     <>
       <h2 className="section-h">
-        SLA · prazos <span className="count">{items.length}</span>
+        SLA · prazos <span className="count">{openCount}</span>
         {lateCount > 0 && <span className="count-bad">· {lateCount} {lateCount === 1 ? 'vencido' : 'vencidos'}</span>}
       </h2>
       <section className={`sla-tv${lateCount > 0 ? ' late' : ''}`} aria-label="Prazos de SLA dos incidentes abertos">

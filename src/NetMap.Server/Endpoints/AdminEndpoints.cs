@@ -292,6 +292,7 @@ public static class AdminEndpoints
             if (d is null) return Results.NotFound();
             d.Enabled = input.Enabled;
             await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, d.TenantId, DateTimeOffset.UtcNow); // desativado: incidente aberto cancelado
             b.RequestUpdate(d.TenantId);
             return Results.Ok(new { d.Id, d.Enabled });
         });

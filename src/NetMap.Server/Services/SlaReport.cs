@@ -16,10 +16,17 @@ public sealed record SlaTotals(
     double? OnTimePercent, double? TiPercent, double? OperadoraPercent, int OnTime, int Late, int OpenCount, int OpenLate,
     double? AvgResolutionMinutes, double? AvailabilityPercent);
 
-/// <summary>DueAt é calculado na leitura (pausas por falta de monitoramento podem empurrar o vencimento).</summary>
+/// <summary>
+/// DueAt é calculado na leitura (pausas por falta de monitoramento podem empurrar o vencimento).
+/// LateMinutes = tempo de relógio depois do vencimento (fim − vencimento; aberto: agora − vencimento); null se no prazo.
+/// </summary>
 public sealed record SlaIncidentRow(
     long Id, string SiteName, string DeviceName, SlaLevel Level, SlaCause Cause, DateTimeOffset StartedAt,
-    DateTimeOffset? EndedAt, SlaOutcome Outcome, double CountedMinutes, double? RemainingMinutes, DateTimeOffset? DueAt);
+    DateTimeOffset? EndedAt, SlaOutcome Outcome, double CountedMinutes, double? RemainingMinutes, DateTimeOffset? DueAt,
+    double? LateMinutes = null);
+
+/// <summary>Quadro da TV: até N incidentes abertos (vencimento mais próximo primeiro) e os totais de todos os abertos.</summary>
+public sealed record SlaOpenNow(IReadOnlyList<SlaIncidentRow> Items, int Total, int Late);
 
 /// <summary>AllowedMinutes = queda permitida no período inteiro (sem o tempo sem monitoramento); restante = Allowed − Down.</summary>
 public sealed record SlaSiteRow(
@@ -42,9 +49,10 @@ public sealed record SlaTargetsDto(
 /// Monta o relatório de SLA de um período (datas no fuso da empresa, "até" inclusivo).
 /// Filtra sempre pela empresa recebida (funciona com ou sem o filtro global do AppDb).
 /// Regras: cada incidente conta uma vez — no prazo no período da volta, fora do prazo no período do vencimento;
-/// abertos no prazo só aparecem em <see cref="SlaReport.Open"/>; absorvidos e cancelados nunca aparecem; abertos
-/// de equipamento excluído, desativado ou não monitorado são tratados como cancelados; o tempo sem monitoramento
-/// (<see cref="MonitoringGap"/>) pausa os prazos e sai do denominador da disponibilidade.
+/// abertos no prazo só aparecem em <see cref="SlaReport.Open"/>; absorvidos nunca aparecem; cancelados (gravados por
+/// <see cref="SlaCancellation"/>) só aparecem se já estavam atrasados quando foram cancelados (contam como fora do
+/// prazo no período do vencimento); o tempo sem monitoramento (<see cref="MonitoringGap"/>) pausa os prazos e sai do
+/// denominador da disponibilidade, que começa na primeira evidência de monitoramento da empresa.
 /// </summary>
 public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = null)
 {
@@ -76,19 +84,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var loadEnd = monthsEnd > periodEnd ? monthsEnd : periodEnd;
 
         // ---- Incidentes ----
+        // Estado gravado é a verdade (o cancelamento é gravado por SlaCancellation, nunca decidido aqui).
         var candidates = await db.SlaIncidents.AsNoTracking()
             .Where(i => i.TenantId == tenantId
                         && (i.State == SlaIncidentState.Open
-                            || (i.State == SlaIncidentState.Resolved && i.StartedAt < loadEnd && i.EndedAt >= loadStart)))
+                            || ((i.State == SlaIncidentState.Resolved || i.State == SlaIncidentState.Canceled)
+                                && i.StartedAt < loadEnd && i.EndedAt >= loadStart)))
             .ToListAsync(ct);
-
-        var openDeviceIds = candidates.Where(i => i.State == SlaIncidentState.Open).Select(i => i.DeviceId).Distinct().ToList();
-        var openDevices = await db.Devices.AsNoTracking()
-            .Where(d => d.TenantId == tenantId && openDeviceIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
-        var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
-        // Aberto de equipamento excluído/desativado/não monitorado = cancelado (fora de tudo).
-        candidates.RemoveAll(i => i.State == SlaIncidentState.Open
-                                  && (!openDevices.TryGetValue(i.DeviceId, out var d) || !scope.IsMonitored(d)));
 
         // ---- Pausas (tempo sem monitoramento): só as que terminam depois do início mais antigo que importa ----
         var earliest = candidates.Count > 0 && candidates.Min(i => i.StartedAt) < loadStart ? candidates.Min(i => i.StartedAt) : loadStart;
@@ -108,7 +110,10 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                 // Só as pausas que terminam depois do início interessam (evita varrer anos de intervalos).
                 var p = pauses.Where(x => x.End > i.StartedAt).ToList();
                 var due = SlaRules.DueAt(facts, p);
-                evaluated.Add(new Evaluated(i, SlaRules.Evaluate(facts, now, p, due), due));
+                var eval = SlaRules.Evaluate(facts, now, p, due);
+                // Cancelado: só conta se já tinha vencido quando foi cancelado (fora do prazo, no período do vencimento).
+                if (i.State == SlaIncidentState.Canceled && eval.Outcome != SlaOutcome.Late) continue;
+                evaluated.Add(new Evaluated(i, eval, due));
             }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException)
             {
@@ -124,8 +129,14 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         // ---- Filiais e operadoras ----
         // Nada medido (agente nunca visto, período só no futuro ou todo sem monitoramento) = sem número, nunca 100%.
         var agentSeen = await db.Agents.AsNoTracking().AnyAsync(a => a.TenantId == tenantId && a.LastSeen != null, ct);
+        // Antes da primeira evidência de monitoramento (primeiro estado/queda gravados) não há o que medir: o início da
+        // disponibilidade é limitado a ela (o tempo antes não conta como "no ar"). Não usa MeasuredSince: a
+        // disponibilidade é calculada mesmo antes da ativação do SLA. Filiais não guardam data de criação: vale a da empresa.
+        var firstEvidence = await FirstMonitoringEvidenceAsync(tenantId, ct);
+        var availStart = firstEvidence is { } fe && fe > periodStart ? fe : periodStart;
         double? Availability(TimeSpan per, TimeSpan down, TimeSpan unmon) =>
-            !agentSeen || per <= TimeSpan.Zero || per - unmon <= TimeSpan.Zero ? null : SlaRules.AvailabilityPercent(per, down, unmon);
+            !agentSeen || firstEvidence is null || per <= TimeSpan.Zero || per - unmon <= TimeSpan.Zero
+                ? null : SlaRules.AvailabilityPercent(per, down, unmon);
 
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var siteNames = sites.ToDictionary(s => s.Id, s => s.Name);
@@ -136,24 +147,28 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                         && o.StartedAt < availEnd && (o.EndedAt == null || o.EndedAt > periodStart))
             .ToListAsync(ct);
 
-        var period = availEnd - periodStart;
-        var fullPeriod = periodEnd - periodStart;
-        var fullUnmonitored = Overlap(periodStart, periodEnd, pauses);
+        // Período medido da disponibilidade: [availStart, availEnd). Pode ser ≤ 0 (monitoramento começou depois) → "—".
+        var period = availEnd - availStart;
+        var availUnmonitored = period > TimeSpan.Zero ? Overlap(availStart, availEnd, pauses) : TimeSpan.Zero;
+        var allowedStart = availStart < periodEnd ? availStart : periodEnd;
+        var fullPeriod = periodEnd - allowedStart;
+        var fullUnmonitored = Overlap(allowedStart, periodEnd, pauses);
         var siteDown = new Dictionary<Guid, TimeSpan>();
         var siteRows = gatewaySites.Select(s =>
         {
             var downIntervals = Merge(outages.Where(o => o.DeviceId == s.GatewayDeviceId)
                 .Select(o => new Interval(o.StartedAt, o.EndedAt ?? now)));
             // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
-            var down = Overlap(periodStart, availEnd, downIntervals) - Overlap(periodStart, availEnd, Intersect(downIntervals, pauses));
+            var down = period <= TimeSpan.Zero ? TimeSpan.Zero
+                : Overlap(availStart, availEnd, downIntervals) - Overlap(availStart, availEnd, Intersect(downIntervals, pauses));
             siteDown[s.Id] = down;
-            return new SlaSiteRow(s.Id, s.Name, s.LinkProvider, Availability(period, down, unmonitored),
+            return new SlaSiteRow(s.Id, s.Name, s.LinkProvider, Availability(period, down, availUnmonitored),
                 settings.AvailabilityTargetPercent, Minutes(down),
                 Minutes(SlaRules.AllowedDowntime(fullPeriod - fullUnmonitored, settings.AvailabilityTargetPercent)));
         }).ToList();
 
         var totalDown = siteDown.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
-        var availability = Availability(period * gatewaySites.Count, totalDown, unmonitored * gatewaySites.Count); // sem filiais com link: null
+        var availability = Availability(period * gatewaySites.Count, totalDown, availUnmonitored * gatewaySites.Count); // sem filiais com link: null
 
         var providers = gatewaySites.Where(s => !string.IsNullOrWhiteSpace(s.LinkProvider))
             .GroupBy(s => s.LinkProvider!.Trim(), StringComparer.CurrentCultureIgnoreCase)
@@ -166,7 +181,7 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                 var provOutages = outages.Where(o => gws.Contains(o.DeviceId)).ToList();
                 var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
                 return new SlaProviderRow(g.Key, ids.Count,
-                    Availability(period * ids.Count, down, unmonitored * ids.Count),
+                    Availability(period * ids.Count, down, availUnmonitored * ids.Count),
                     provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null,
                     counted.Count(e => e.Incident.Cause == SlaCause.Operadora && ids.Contains(e.Incident.SiteId) && IsLate(e)));
             }).ToList();
@@ -197,7 +212,8 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         SlaIncidentRow Row(Evaluated e) => new(
             e.Incident.Id, siteNames.GetValueOrDefault(e.Incident.SiteId, "(removida)"), e.Incident.DeviceName,
             e.Incident.Level, e.Incident.Cause, e.Incident.StartedAt, e.Incident.EndedAt, e.Eval.Outcome,
-            Minutes(e.Eval.Counted), e.Eval.Remaining is { } r ? Minutes(r) : null, e.Due.ToUniversalTime());
+            Minutes(e.Eval.Counted), e.Eval.Remaining is { } r ? Minutes(r) : null, e.Due.ToUniversalTime(),
+            LateMinutes(e.Eval.Outcome, e.Incident.State == SlaIncidentState.Open ? null : e.Incident.EndedAt, e.Due, now));
 
         var targets = new SlaTargetsDto(settings.CriticalMinutes, settings.HighMinutes, settings.WarningMinutes,
             settings.BusinessHoursOnly, settings.BusinessStart.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
@@ -211,24 +227,16 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
     }
 
     /// <summary>
-    /// Incidentes abertos agora, do vencimento mais próximo ao mais distante (quadro "SLA · prazos" da TV).
-    /// Mesmas regras do relatório (cancelados fora, pausas por falta de monitoramento). Só leitura: não cria
-    /// a configuração de SLA. <paramref name="scope"/> evita recarregar o escopo quando quem chama já o tem.
+    /// Incidentes abertos agora, do vencimento mais próximo ao mais distante (quadro "SLA · prazos" da TV), no
+    /// máximo <paramref name="max"/>, com o total de abertos e de vencidos. Mesmas regras do relatório (estado gravado,
+    /// pausas por falta de monitoramento). Só leitura: não cria a configuração de SLA.
     /// </summary>
-    public async Task<IReadOnlyList<SlaIncidentRow>> OpenNowAsync(Guid tenantId, DateTimeOffset now, int max,
-        MonitoringScope? scope = null, CancellationToken ct = default)
+    public async Task<SlaOpenNow> OpenNowAsync(Guid tenantId, DateTimeOffset now, int max, CancellationToken ct = default)
     {
         now = now.ToUniversalTime();
         var open = await db.SlaIncidents.AsNoTracking()
             .Where(i => i.TenantId == tenantId && i.State == SlaIncidentState.Open).ToListAsync(ct);
-        if (open.Count == 0) return [];
-
-        var deviceIds = open.Select(i => i.DeviceId).Distinct().ToList();
-        var devices = await db.Devices.AsNoTracking()
-            .Where(d => d.TenantId == tenantId && deviceIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
-        scope ??= await MonitoringScope.LoadAsync(db, tenantId, ct);
-        open.RemoveAll(i => !devices.TryGetValue(i.DeviceId, out var d) || !scope.IsMonitored(d));
-        if (open.Count == 0) return [];
+        if (open.Count == 0) return new SlaOpenNow([], 0, 0);
 
         var earliest = open.Min(i => i.StartedAt);
         var gaps = await db.MonitoringGaps.AsNoTracking()
@@ -250,15 +258,39 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                 var e = SlaRules.Evaluate(facts, now, p, due);
                 rows.Add(new SlaIncidentRow(i.Id, siteNames.GetValueOrDefault(i.SiteId, "(removida)"), i.DeviceName, i.Level,
                     i.Cause, i.StartedAt, null, e.Outcome, Minutes(e.Counted), e.Remaining is { } r ? Minutes(r) : null,
-                    due.ToUniversalTime()));
+                    due.ToUniversalTime(), LateMinutes(e.Outcome, null, due, now)));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
                 log?.LogWarning(ex, "SLA: incidente {IncidentId} ignorado no quadro da TV (dados inválidos)", i.Id);
             }
         }
-        return rows.OrderBy(r => r.DueAt).ThenBy(r => r.Id).Take(max).ToList();
+        return new SlaOpenNow(rows.OrderBy(r => r.DueAt).ThenBy(r => r.Id).Take(max).ToList(),
+            rows.Count, rows.Count(r => r.Outcome == SlaOutcome.OpenLate));
     }
+
+    /// <summary>
+    /// Primeira evidência de que a empresa estava sendo monitorada: o mais antigo entre o início dos estados gravados
+    /// e o início das quedas gravadas (agentes não guardam data de criação). Null = nada monitorado ainda.
+    /// </summary>
+    private async Task<DateTimeOffset?> FirstMonitoringEvidenceAsync(Guid tenantId, CancellationToken ct)
+    {
+        var state = await db.DeviceStates.AsNoTracking().Where(s => s.TenantId == tenantId)
+            .MinAsync(s => (DateTimeOffset?)s.Since, ct);
+        var outage = await db.Outages.AsNoTracking().Where(o => o.TenantId == tenantId)
+            .MinAsync(o => (DateTimeOffset?)o.StartedAt, ct);
+        if (state is null) return outage;
+        if (outage is null) return state;
+        return state < outage ? state : outage;
+    }
+
+    private static double? LateMinutes(SlaOutcome outcome, DateTimeOffset? end, DateTimeOffset due, DateTimeOffset now) =>
+        outcome switch
+        {
+            SlaOutcome.Late => Minutes((end ?? now) - due),
+            SlaOutcome.OpenLate => Minutes(now - due),
+            _ => null,
+        };
 
     /// <summary>Fuso do SLA; se o configurado não existir neste servidor, usa o padrão (com aviso no log).</summary>
     public static TimeZoneInfo ResolveZone(string? id, ILogger? log = null)

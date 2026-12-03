@@ -50,10 +50,8 @@ public static class Seeder
                 DemoData.Seed(db, tenant.Id);
                 await db.SaveChangesAsync();
                 log.LogInformation("Dados de demonstração criados.");
-            }
-            // SLA da demonstração: só uma vez (também completa bancos de demonstração criados antes do SLA).
-            if (!await db.SlaIncidents.AnyAsync(i => i.TenantId == tenant.Id))
-            {
+                // SLA da demonstração: só junto com um conjunto de demonstração recém-criado (nunca em cima de dados
+                // existentes, mesmo que a empresa ainda não tenha incidentes).
                 await DemoData.SeedSlaAsync(db, tenant.Id, DateTimeOffset.UtcNow);
                 log.LogInformation("Dados de demonstração do SLA criados.");
             }
@@ -229,7 +227,7 @@ public static class DemoData
     public const string DemoAgentKeyHash = "demo-agent-no-key";
 
     /// <summary>
-    /// SLA da demonstração (só em Demo:Enabled; quem chama garante que ainda não há incidentes): operadoras fictícias
+    /// SLA da demonstração (só em Demo:Enabled, logo depois de <see cref="Seed"/> num banco vazio): operadoras fictícias
     /// nas filiais, medição iniciada há ~3 meses, incidentes históricos (no prazo e fora, TI e Operadora), quedas
     /// de link correspondentes, alguns incidentes abertos e um agente "visto" (o simulador mantém o sinal fresco).
     /// </summary>
@@ -248,6 +246,9 @@ public static class DemoData
         if (settings is null) db.SlaSettings.Add(settings = new SlaSettings { TenantId = tenantId });
         settings.MeasuredSince = since;
         settings.ShowOnTv = false;
+        // Monitoramento "desde" o início da medição: a disponibilidade só conta a partir da primeira evidência.
+        foreach (var st in await db.DeviceStates.Where(x => x.TenantId == tenantId && x.Since > since).ToListAsync())
+            st.Since = since;
         var calendar = settings.ToCalendar().Serialize();
 
         if (!await db.Agents.AnyAsync(a => a.TenantId == tenantId))

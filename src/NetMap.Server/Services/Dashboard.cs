@@ -15,7 +15,9 @@ public sealed record DashboardSnapshot(
     Totals Totals,
     IReadOnlyList<GroupDef> Groups,
     IReadOnlyList<ServerView> Servers,
-    IReadOnlyList<SlaIncidentRow>? Sla = null);
+    IReadOnlyList<SlaIncidentRow>? Sla = null,
+    int? SlaOpenTotal = null,
+    int? SlaOpenLate = null);
 
 /// <summary>Servidor em destaque na TV: estado, serviços e uso de recursos.</summary>
 public sealed record ServerView(Guid DeviceId, string Name, string Ip, Guid SiteId, string SiteName, DeviceStatus Status,
@@ -179,9 +181,11 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
 
         // Quadro "SLA · prazos" da TV: só quando a empresa ligou (sem configuração gravada = desligado; não cria a linha).
         var showSla = await db.SlaSettings.AsNoTracking().Where(s => s.TenantId == tenantId).Select(s => s.ShowOnTv).FirstOrDefaultAsync(ct);
-        var sla = showSla ? await new SlaReportBuilder(db).OpenNowAsync(tenantId, now, SlaTvMax, scope, ct) : null;
+        var sla = showSla ? await new SlaReportBuilder(db).OpenNowAsync(tenantId, now, SlaTvMax, ct) : null;
 
-        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers, sla);
+        // Lista limitada a 5; os totais (abertos e vencidos) são de todos, para o título do quadro não subestimar.
+        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers,
+            sla?.Items, sla?.Total, sla?.Late);
     }
 
     private static DeviceDetails? DetailsOf(Device d)
