@@ -11,6 +11,9 @@ set -euo pipefail
 CONFIGURATION="${CONFIGURATION:-Release}"
 AGENT_RUNTIME="${AGENT_RUNTIME:-win-x64}"
 SKIP_WEB="${SKIP_WEB:-0}"
+VERSION="${VERSION:-}"   # ex.: VERSION=1.2.0 ./deploy/publish.sh (vazio = versao do .csproj)
+VPROP=()
+[[ -n "$VERSION" ]] && VPROP=("-p:Version=$VERSION")
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$REPO/out"
@@ -39,12 +42,12 @@ if [[ "$SKIP_WEB" != "1" ]]; then
 fi
 
 step "Publicando NetMap.Server"
-dotnet publish "$REPO/src/NetMap.Server" -c "$CONFIGURATION" -o "$OUT_SERVER"
+dotnet publish "$REPO/src/NetMap.Server" -c "$CONFIGURATION" -o "$OUT_SERVER" "${VPROP[@]}"
 [[ -f "$OUT_SERVER/wwwroot/index.html" ]] || echo "    aviso: wwwroot/index.html ausente no pacote do servidor"
 
 step "Publicando NetMap.Agent ($AGENT_RUNTIME, self-contained, arquivo unico)"
 dotnet publish "$REPO/src/NetMap.Agent" -c "$CONFIGURATION" -r "$AGENT_RUNTIME" \
-  --self-contained true -p:PublishSingleFile=true -o "$OUT_AGENT"
+  --self-contained true -p:PublishSingleFile=true -o "$OUT_AGENT" "${VPROP[@]}"
 
 step "Copiando scripts de instalacao"
 cp "$REPO/deploy/iis/install-iis.ps1" "$OUT_SERVER/"

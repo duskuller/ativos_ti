@@ -1,0 +1,65 @@
+# Gera uma versão (Release) do Ativos TI com os pacotes para download.
+# Como usar: aba Actions -> "Publicar versão" -> Run workflow -> informe a versão (ex.: 1.0.0).
+name: Publicar versão
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão (ex.: 1.0.0)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then V="${GITHUB_REF_NAME#v}"; else V="${{ inputs.version }}"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Testes
+        run: dotnet test
+
+      - name: Pacotes (servidor + agente Windows)
+        run: |
+          V=${{ steps.v.outputs.version }}
+          chmod +x deploy/publish.sh
+          VERSION=$V ./deploy/publish.sh
+          mkdir -p dist
+          cp out/AtivosTI-Servidor.zip "dist/AtivosTI-Servidor-$V.zip"
+          cp out/AtivosTI-Agente.zip "dist/AtivosTI-Agente-Windows-$V.zip"
+
+      - name: Pacote (agente Linux)
+        run: |
+          V=${{ steps.v.outputs.version }}
+          VERSION=$V SKIP_WEB=1 AGENT_RUNTIME=linux-x64 ./deploy/publish.sh
+          cp out/AtivosTI-Agente.zip "dist/AtivosTI-Agente-Linux-$V.zip"
+          cp docs/apresentacao/Ativos-TI-apresentacao.pdf dist/
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+
+      - name: Criar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          NOTES=".github/release-notes/$V.md"
+          [ -f "$NOTES" ] || NOTES=".github/release-notes/padrao.md"
+          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "Ativos TI $V" --notes-file "$NOTES"
