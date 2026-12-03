@@ -179,7 +179,24 @@ public static class DemoData
                 Add("Leitor Caixa 1", DeviceCategory.BarcodeReader, $"{net}.45", "Caixa");
                 Add("TV Ofertas", DeviceCategory.Tv, $"{net}.48", "Loja");
             }
-            if (s.Hq) Add("SRV-ERP", DeviceCategory.Server, $"{net}.10", "TI", true);
+            if (s.Hq)
+            {
+                // Servidores da matriz com serviços e leitura de recursos (demonstração).
+                void Server(string name, string ip, bool critical, params (string Name, int Port)[] services)
+                {
+                    var d = Add(name, DeviceCategory.Server, ip, "TI", critical);
+                    d.MonitorResources = true;
+                    d.SnmpEnabled = true;
+                    d.SnmpCommunity = "public";
+                    var o = 0;
+                    foreach (var (n, p) in services)
+                        d.Services.Add(new DeviceService { TenantId = tenantId, DeviceId = d.Id, Name = n, Port = p, Order = o++ });
+                }
+                Server("SRV-ERP", $"{net}.10", true, ("ERP", 8080), ("SQL Server", 1433), ("Área de trabalho remota (RDP)", 3389));
+                Server("SRV-AD01", $"{net}.11", true, ("Active Directory (LDAP)", 389), ("DNS", 53));
+                Server("SRV-ARQUIVOS", $"{net}.12", false, ("Compartilhamento de arquivos (SMB)", 445));
+                Server("SRV-WEB", $"{net}.13", false, ("Web (HTTPS)", 443), ("Web (HTTP)", 80));
+            }
         }
     }
 
@@ -238,6 +255,23 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         Set(d => d.Site!.City == "Maceió" && d.Category == DeviceCategory.IpPhone, DeviceStatus.Down, "Sem resposta (ping e porta 5060)", 41,
             new DeviceDetails(PortDiagnosis: "Porta 7 do switch SW-MAC-01 ativa, mas o equipamento não responde → provável travamento ou IP alterado"));
 
+        // Servidores: leituras de serviços e recursos para a demonstração.
+        var at = now;
+        ServiceStatus Svc(string n, int p, bool up = true, double ms = 2) => new(n, p, up, up ? ms : null);
+        DiskUsage Disk(string n, double pct, double gb) => new(n, pct, gb);
+        Set(d => d.Name == "SRV-ERP", DeviceStatus.Up, "", 0,
+            new DeviceDetails(Services: [Svc("ERP", 8080, ms: 4), Svc("SQL Server", 1433, ms: 1), Svc("Área de trabalho remota (RDP)", 3389)],
+                Resources: new ResourceUsage(37, 71, [Disk("C:", 58, 256), Disk("D:", 64, 1024)], at)), 3, 0);
+        Set(d => d.Name == "SRV-AD01", DeviceStatus.Up, "", 0,
+            new DeviceDetails(Services: [Svc("Active Directory (LDAP)", 389), Svc("DNS", 53, ms: 1)],
+                Resources: new ResourceUsage(12, 54, [Disk("C:", 41, 128)], at)), 2, 0);
+        Set(d => d.Name == "SRV-ARQUIVOS", DeviceStatus.Degraded, "Disco E: 93%", 26,
+            new DeviceDetails(Services: [Svc("Compartilhamento de arquivos (SMB)", 445, ms: 3)],
+                Resources: new ResourceUsage(18, 62, [Disk("C:", 49, 128), Disk("E:", 93, 4000)], at)), 3, 0);
+        Set(d => d.Name == "SRV-WEB", DeviceStatus.Down, "Serviço Web (HTTPS) (porta 443) não responde", 9,
+            new DeviceDetails(Services: [Svc("Web (HTTPS)", 443, up: false), Svc("Web (HTTP)", 80, ms: 2)],
+                Resources: new ResourceUsage(8, 33, [Disk("/", 22, 80)], at)), 2, 0);
+
         await scope.ServiceProvider.GetRequiredService<IngestionService>().IngestAsync(tenantId, readings, ct);
     }
 
@@ -252,7 +286,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
 
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
-        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded).ToList();
+        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded && d.Category != DeviceCategory.Server).ToList();
 
         // Às vezes resolve um problema (inclusive um link inteiro), às vezes cria outro.
         if (problems.Count > 0 && (problems.Count > 6 || rnd.NextDouble() < 0.45))

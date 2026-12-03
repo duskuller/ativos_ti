@@ -49,7 +49,7 @@ public static class AgentEndpoints
         {
             var agent = (Agent)http.Items[AgentItem]!;
             var scope = await MonitoringScope.LoadAsync(db, agent.TenantId);
-            var all = await db.Devices.AsNoTracking().Include(d => d.Site)
+            var all = await db.Devices.AsNoTracking().Include(d => d.Site).Include(d => d.Services)
                 .Where(d => d.TenantId == agent.TenantId && d.Enabled).ToListAsync();
             // Switches de uplink continuam disponíveis para o diagnóstico de porta, mesmo se o tipo não for monitorado.
             var allById = all.ToDictionary(d => d.Id);
@@ -66,7 +66,11 @@ public static class AgentEndpoints
                 if (d.UplinkSwitchId is { } sid && !string.IsNullOrWhiteSpace(d.UplinkPort) &&
                     byId.TryGetValue(sid, out var sw) && Snmp(sw) is { } swSnmp)
                     uplink = new UplinkPort(sw.Ip, swSnmp, d.UplinkPort!, sw.Name);
-                return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink);
+                var services = d.Services.Count == 0 ? null
+                    : d.Services.OrderBy(x => x.Order).Select(x => new ServiceCheck(x.Name, x.Port)).ToList();
+                var resources = d.MonitorResources && d.SnmpEnabled ? new ResourceLimits(d.CpuLimit, d.MemoryLimit, d.DiskLimit) : null;
+                return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink,
+                    services, resources);
             }).ToList();
 
             // Varreduras pedidas na tela: entrega as pendentes/em andamento; as esquecidas há 30 min viram falha.

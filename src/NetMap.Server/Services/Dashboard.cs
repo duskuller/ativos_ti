@@ -13,7 +13,13 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<CategoryView> Categories,
     IReadOnlyList<EventView> RecentEvents,
     Totals Totals,
-    IReadOnlyList<GroupDef> Groups);
+    IReadOnlyList<GroupDef> Groups,
+    IReadOnlyList<ServerView> Servers);
+
+/// <summary>Servidor em destaque na TV: estado, serviços e uso de recursos.</summary>
+public sealed record ServerView(Guid DeviceId, string Name, string Ip, Guid SiteId, string SiteName, DeviceStatus Status,
+    string? Reason, DateTimeOffset Since, bool IsCritical, IReadOnlyList<ServiceStatus> Services,
+    IReadOnlyList<string> ConfiguredServices, ResourceUsage? Resources, ResourceLimits? Limits);
 
 public sealed record AgentHealth(bool AnyAgent, bool Online, DateTimeOffset? LastSeen);
 
@@ -53,7 +59,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var tenant = await db.Tenants.FirstAsync(t => t.Id == tenantId, ct);
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
-        var devices = (await db.Devices.AsNoTracking().Include(d => d.State)
+        var devices = (await db.Devices.AsNoTracking().Include(d => d.State).Include(d => d.Services)
             .Where(d => d.TenantId == tenantId && d.Enabled).ToListAsync(ct)).Where(scope.IsMonitored).ToList();
         var defs = scope.Definitions();
         var defByKey = defs.ToDictionary(d => d.Key);
@@ -154,7 +160,28 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             effective.Values.Count(e => e == DeviceStatus.Unreachable),
             siteViews.Count(s => s.Status == SiteStatus.LinkDown));
 
-        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs);
+        // Servidores: tipo "Servidores" ou qualquer equipamento com serviços configurados.
+        var servers = devices.Where(d => d.Category == DeviceCategory.Server || d.Services.Count > 0)
+            .Select(d =>
+            {
+                var det = DetailsOf(d);
+                return new ServerView(d.Id, d.Name, d.Ip, d.SiteId, siteById.GetValueOrDefault(d.SiteId)?.Name ?? "?", effective[d.Id],
+                    DescribeReason(d), d.State?.Since ?? now, d.IsCritical, det?.Services ?? [],
+                    d.Services.OrderBy(x => x.Order).Select(x => $"{x.Name} ({x.Port})").ToList(),
+                    agent.Online ? det?.Resources : null,
+                    d.MonitorResources ? new ResourceLimits(d.CpuLimit, d.MemoryLimit, d.DiskLimit) : null);
+            })
+            .OrderBy(v => v.Status switch { DeviceStatus.Down => 0, DeviceStatus.Degraded => 1, DeviceStatus.Unreachable => 2, DeviceStatus.Unknown => 3, _ => 4 })
+            .ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers);
+    }
+
+    private static DeviceDetails? DetailsOf(Device d)
+    {
+        if (d.State?.DetailsJson is not { } json) return null;
+        try { return JsonSerializer.Deserialize<DeviceDetails>(json, JsonDefaults.Options); }
+        catch (JsonException) { return null; }
     }
 
     private static string? DescribeReason(Device d)

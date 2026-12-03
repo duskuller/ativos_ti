@@ -173,6 +173,7 @@ app.MapAuth();
 app.MapAgentApi();
 app.MapManagement();
 app.MapAdmin();
+app.MapServers();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

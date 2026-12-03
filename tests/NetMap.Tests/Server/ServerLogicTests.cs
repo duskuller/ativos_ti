@@ -179,3 +179,22 @@ public class AlertLevelTests
         Assert.Equal(NotifyKind.DeviceDown, r[0].Kind);
     }
 }
+
+public class ServerConfigTests
+{
+    private static NetMap.Server.Endpoints.ServersEndpoints.ServerConfigInput Cfg(int cpu = 90, params (string, int)[] svcs) =>
+        new(svcs.Select(s => new NetMap.Server.Endpoints.ServersEndpoints.ServiceInput(s.Item1, s.Item2)).ToList(), true, cpu, 90, 90);
+
+    [Fact]
+    public void Valid_config_passes() => Assert.Null(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(90, ("SQL Server", 1433), ("RDP", 3389))));
+
+    [Fact]
+    public void Rejects_duplicate_ports_bad_ports_and_bad_limits()
+    {
+        Assert.NotNull(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(90, ("A", 80), ("B", 80))));
+        Assert.NotNull(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(90, ("A", 70000))));
+        Assert.NotNull(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(90, ("", 80))));
+        Assert.NotNull(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(30)));
+        Assert.Null(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(0))); // 0 = não avisar
+    }
+}

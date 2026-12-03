@@ -28,6 +28,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<DeviceGroup> DeviceGroups => Set<DeviceGroup>();
     public DbSet<DirectorySettings> DirectorySettings => Set<DirectorySettings>();
     public DbSet<ScanJob> ScanJobs => Set<ScanJob>();
+    public DbSet<DeviceService> DeviceServices => Set<DeviceService>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -57,6 +58,9 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<DirectorySettings>().HasIndex(d => d.TenantId).IsUnique();
         b.Entity<ScanJob>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<ScanJob>().HasIndex(j => new { j.TenantId, j.Status });
+        b.Entity<DeviceService>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<DeviceService>().HasIndex(x => x.DeviceId);
+        b.Entity<Device>().HasMany(d => d.Services).WithOne().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
     }
 }

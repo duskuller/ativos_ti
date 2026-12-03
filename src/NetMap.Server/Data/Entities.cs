@@ -156,6 +156,13 @@ public class Device : ITenantOwned
     public string? ZabbixHostId { get; set; }
     /// <summary>Grupo personalizado (opcional). Quando definido, o painel mostra o equipamento nesse grupo.</summary>
     public Guid? GroupId { get; set; }
+    /// <summary>Servidores: ler CPU, memória e disco por SNMP e avisar acima dos limites.</summary>
+    public bool MonitorResources { get; set; }
+    public int CpuLimit { get; set; } = 90;
+    public int MemoryLimit { get; set; } = 90;
+    public int DiskLimit { get; set; } = 90;
+    /// <summary>Serviços (portas TCP) verificados além do ping.</summary>
+    public List<DeviceService> Services { get; set; } = [];
     public DeviceGroup? Group { get; set; }
     public DeviceState? State { get; set; }
 }
@@ -218,4 +225,15 @@ public class NotificationChannel : ITenantOwned
     public bool NotifyRecovery { get; set; } = true;
     /// <summary>Segredo criptografado (Telegram: token do bot).</summary>
     public string? SecretProtected { get; set; }
+}
+
+/// <summary>Serviço de um servidor (ex.: "SQL Server" na porta 1433).</summary>
+public class DeviceService : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid DeviceId { get; set; }
+    public string Name { get; set; } = "";
+    public int Port { get; set; }
+    public int Order { get; set; }
 }

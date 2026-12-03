@@ -45,7 +45,13 @@ DashboardSnapshot {
   totals: { devices: number; up: number; problems: number; unreachable: number; sitesLinkDown: number };
   sites: SiteView[]; categories: CategoryView[]; recentEvents: EventView[];
   groups: GroupDef[];          // grupos MONITORADOS, na ordem de exibição (tipos padrão, depois os da empresa)
+  servers: ServerView[];       // servidores em destaque (tipo Servidores ou com serviços), problemas primeiro
 }
+ServerView { deviceId; name; ip; siteId; siteName; status: DeviceStatus; reason: string|null; since; isCritical;
+  services: { name; port; up: boolean; latencyMs: number|null }[];     // estado atual de cada serviço (vazio se o servidor está fora)
+  configuredServices: string[];                                       // "SQL Server (1433)"…
+  resources: { cpuPercent: number|null; memoryPercent: number|null; disks: { name; percent; totalGb: number|null }[]; at } | null;
+  limits: { cpuPercent; memoryPercent; diskPercent } | null }         // null = não monitora recursos
 GroupDef { key: string /* "Printer" ou "g:<guid>" */; label: string; icon: string; custom: boolean }
 SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: boolean;
   status: SiteStatus; linkStatus: DeviceStatus|null; linkLatencyMs: number|null; linkLossPercent: number|null;
@@ -129,6 +135,15 @@ ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scan
   Um único IP serve para **Detectar** o tipo de um equipamento antes de cadastrar.
 - `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na loja é pulado)
 - `PATCH /api/devices/{id}/enabled` `{enabled}` → `{id, enabled}` (liga/desliga o monitoramento de um equipamento)
+
+## Servidores (serviços e recursos) — Admin
+- `GET /api/servers/config/{deviceId}` → `{ id; name; snmpEnabled; monitorResources; cpuLimit; memoryLimit; diskLimit;
+  services: {name, port}[]; common: {name, port}[] /* sugestões: RDP 3389, SMB 445, SQL 1433… */ }`
+- `PUT /api/servers/config/{deviceId}` `{services: {name, port}[], monitorResources, cpuLimit, memoryLimit, diskLimit}` → `204` | `400 {error}`
+  (até 20 serviços, portas sem repetir; limites 50–100% ou 0 = não avisar; recursos exigem SNMP ativo no equipamento).
+Serviço fora com o servidor respondendo → equipamento **Down** ("Serviço SQL Server (porta 1433) não responde").
+Recurso acima do limite → **Degraded** ("Disco E: 93% · CPU 95%"). Os dados vêm em `DeviceDetails.services/resources`
+(também em `DeviceDto.details`).
 
 ## O que monitorar (Configurações)
 - `GET /api/groups` →

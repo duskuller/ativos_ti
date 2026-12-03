@@ -88,6 +88,12 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<int>("Category")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CpuLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DiskLimit")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
@@ -101,8 +107,14 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<bool>("IsCritical")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("MemoryLimit")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Method")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("MonitorResources")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -177,6 +189,35 @@ namespace NetMap.Server.Data.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("DeviceGroups");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.DeviceService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.ToTable("DeviceServices");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.DeviceState", b =>
@@ -557,6 +598,15 @@ namespace NetMap.Server.Data.Migrations
                     b.Navigation("Site");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.DeviceService", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany("Services")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.DeviceState", b =>
                 {
                     b.HasOne("NetMap.Server.Data.Device", null)
@@ -568,6 +618,8 @@ namespace NetMap.Server.Data.Migrations
 
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>
                 {
+                    b.Navigation("Services");
+
                     b.Navigation("State");
                 });
 
