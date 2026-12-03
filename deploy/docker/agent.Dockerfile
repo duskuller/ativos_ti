@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1
-# NetMap.Agent em container Linux (OPCIONAL).
+# Ativos TI - Agente (projeto NetMap.Agent) em container Linux (OPCIONAL).
 # So faz sentido onde o container ALCANCA os equipamentos (rede local / VPN).
-# Numa VPS na internet, o normal e o agente continuar no Windows do cliente.
-#   docker build -f deploy/docker/agent.Dockerfile -t netmap-agent .
+# Numa VPS na internet, o normal e o agente ficar DENTRO da rede da empresa (Windows ou
+# este container num Linux da empresa, apontando para https://DOMINIO).
+#   docker build -f deploy/docker/agent.Dockerfile -t ativosti-agent .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /repo

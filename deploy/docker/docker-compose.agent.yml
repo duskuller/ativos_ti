@@ -1,0 +1,30 @@
+# Ativos TI - Agente num Linux DENTRO da rede da empresa (alternativa ao servico do Windows).
+#
+# O agente testa os equipamentos a partir da maquina onde roda, entao esta maquina precisa
+# ALCANCAR as lojas/filiais (VPN/MPLS). Ele so faz conexoes de SAIDA (HTTPS) ate o servidor.
+#
+#   1. No Ativos TI: Agentes -> Novo agente -> copie a chave.
+#   2. Nesta maquina (com Docker), na pasta deploy/docker do repositorio:
+#        cat > agent.env <<'FIM'
+#        AGENT_SERVER_URL=https://ativosti.seudominio.com.br
+#        AGENT_KEY=COLE_A_CHAVE_AQUI
+#        FIM
+#        chmod 600 agent.env
+#        docker compose -f docker-compose.agent.yml --env-file agent.env up -d --build
+#   3. Ver o log:  docker compose -f docker-compose.agent.yml --env-file agent.env logs -f
+name: ativosti-agente
+
+services:
+  agent:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/agent.Dockerfile
+    image: ativosti-agent:latest
+    restart: unless-stopped
+    # Ping (ICMP) precisa de NET_RAW. Nao remova.
+    cap_add:
+      - NET_RAW
+    environment:
+      Agent__ServerUrl: "${AGENT_SERVER_URL:?defina AGENT_SERVER_URL no agent.env}"
+      Agent__Key: "${AGENT_KEY:?defina AGENT_KEY no agent.env}"
+      Agent__MaxParallelChecks: ${AGENT_MAX_PARALLEL_CHECKS:-128}

@@ -8,6 +8,11 @@ Procure o sintoma abaixo. Em quase todos os casos a resposta está em um destes 
 
 Ao pedir ajuda ao Claude, copie a mensagem de erro do Visualizador de Eventos.
 
+**Instalação na VPS (Linux/Docker)?** Os logs ficam no Docker:
+`cd /opt/ativosti/deploy/docker && docker compose logs --tail=100 server` (e `caddy` para HTTPS).
+Problemas típicos da VPS: [guia 2b → Problemas na VPS](02b-instalar-em-vps.md#problemas-na-vps).
+As seções de IIS abaixo não se aplicam à VPS; as de agente, equipamentos, e-mail, Teams e Telegram, sim.
+
 ---
 
 ## Site: erro HTTP 500.19
@@ -34,7 +39,7 @@ O Ativos TI tentou iniciar e falhou. Causas comuns, nesta ordem:
 
 1. Abra `C:\AtivosTI\server\web.config` no Bloco de Notas (como Administrador).
 2. Troque `stdoutLogEnabled="false"` por `stdoutLogEnabled="true"` e `stdoutLogFile` para `.\logs\stdout`.
-3. Recicle o pool (**Gerenciador do IIS** → **Pools de Aplicativos** → **Ativos TI** → **Reciclar...**) e abra o site.
+3. Recicle o pool (**Gerenciador do IIS** → **Pools de Aplicativos** → **AtivosTI** → **Reciclar...**) e abra o site.
 4. Leia o arquivo mais novo em `C:\AtivosTI\server\logs`.
 5. **Volte para `false`** depois (o log cresce sem parar).
 
@@ -42,14 +47,14 @@ O Ativos TI tentou iniciar e falhou. Causas comuns, nesta ordem:
 
 O pool de aplicativos parou (o IIS para o pool se o site falhar várias vezes seguidas).
 
-- [ ] **Gerenciador do IIS** → **Pools de Aplicativos** → **Ativos TI** → **Iniciar**.
+- [ ] **Gerenciador do IIS** → **Pools de Aplicativos** → **AtivosTI** → **Iniciar**.
 - [ ] Se parar de novo, resolva a causa (seção 500.30 acima).
 
 ## Site: abre a página azul do IIS ou "404"
 
 O endereço não está chegando no site Ativos TI.
 
-- [ ] **Gerenciador do IIS** → **Sites** → **Ativos TI** → **Ligações...**: confira porta e **nome do host**.
+- [ ] **Gerenciador do IIS** → **Sites** → **AtivosTI** → **Ligações...**: confira porta e **nome do host**.
 - [ ] O nome (ex.: `ativosti.empresa.local`) aponta para o IP do servidor? Teste `ping ativosti.empresa.local`.
 - [ ] O **Default Web Site** está usando a mesma porta sem nome? Pare-o ou rode o script com `-StopDefaultWebSite`.
 
@@ -154,15 +159,19 @@ Alguém desligou a porta no switch (`shutdown`) ou ela foi desativada por segura
 
 ## E-mail não chega
 
-1. Use **Avisos** → canal de e-mail → **Enviar teste** e leia a mensagem de erro.
+1. **Configurações → E-mail** → **Enviar teste**, e também **Avisos** → canal de e-mail → **Enviar teste**.
+   Leia a mensagem de erro.
 2. Erros comuns:
-   - **Autenticação falhou / 535**: senha errada, ou **SMTP autenticado** desligado na caixa do
-     Microsoft 365 (veja o [passo 5](05-avisos-email-teams.md#microsoft-365-smtpoffice365com)).
-   - **Tempo esgotado / não conecta**: o firewall bloqueia a saída na porta **587**. Teste no servidor:
-     `Test-NetConnection smtp.office365.com -Port 587`.
-   - **Remetente recusado**: `From` precisa ser o mesmo endereço da caixa usada em `User` (ou ter permissão "Enviar como").
+   - **Autenticação falhou / 535**: senha errada; no Microsoft 365, **SMTP autenticado** desligado na caixa
+     (veja o [passo 5](05-avisos-email-teams-telegram.md#microsoft-365--precisa-de-smtp-autenticado)); no Gmail,
+     precisa de **senha de app**.
+   - **Tempo esgotado / não conecta**: o firewall bloqueia a saída na porta **587**. Teste no servidor Windows:
+     `Test-NetConnection smtp.office365.com -Port 587` (na VPS: `nc -vz smtp.office365.com 587`).
+   - **Remetente recusado**: o Remetente precisa ser o mesmo endereço do Usuário (ou ter permissão "Enviar como").
+   - **"Servidor de e-mail não configurado"**: preencha **Configurações → E-mail**.
 3. Olhe a pasta **Lixo eletrônico / Spam** do destinatário.
-4. Depois de mudar o `appsettings.Production.json`, **recicle o pool** do IIS.
+4. O teste chega, mas os avisos não? Confira os **níveis** marcados no canal
+   ([níveis](05-avisos-email-teams-telegram.md#níveis-de-aviso)).
 
 ## Teams não recebe
 
@@ -170,6 +179,39 @@ Alguém desligou a porta no switch (`shutdown`) ou ela foi desativada por segura
 - [ ] O fluxo ainda existe e a conta de quem o criou está ativa? Veja em **Teams** → **Workflows** (ou
   <https://make.powerautomate.com>) → **Meus fluxos** → histórico de execução.
 - [ ] O servidor tem saída para a internet (HTTPS 443)?
+
+## Telegram não recebe
+
+- [ ] **"Telegram recusou: Unauthorized"**: o token do bot está errado (copie de novo do @BotFather; ao editar o
+  canal, cole o token novamente).
+- [ ] **"chat not found"**: chat id errado, ou o bot não está no grupo. Adicione o bot ao grupo, mande
+  `/start@NomeDoBot` no grupo e pegue o id de novo em `https://api.telegram.org/botTOKEN/getUpdates`
+  (ids de grupo começam com `-`, ex.: `-1001234567890`).
+- [ ] **"bot was kicked"** / **"not enough rights"**: o bot foi removido do grupo ou, num canal, não é administrador.
+- [ ] O grupo virou "supergrupo" (acontece quando muda configurações): o id muda para `-100...`. Pegue o novo id.
+- [ ] O servidor tem saída para `api.telegram.org` na porta 443?
+
+## Login pelo Active Directory não funciona
+
+Use **Configurações → Active Directory** → **Testar conexão** e leia a mensagem.
+
+- [ ] **"Não foi possível conectar"** / AD fora do ar: o servidor do Ativos TI não alcança o controlador de domínio.
+  Teste no servidor Windows: `Test-NetConnection dc01.empresa.local -Port 389` (ou 636). Numa **VPS** o AD
+  normalmente **não** é alcançável (só com VPN até a empresa) — use usuários locais.
+- [ ] **Usuário ou senha inválidos**: digite como `EMPRESA\joao`, `joao@empresa.local` ou só `joao`; confira o
+  **Domínio** e o **Nome NetBIOS** na configuração.
+- [ ] **"Sem permissão"** (403): a pessoa não está no **grupo dos administradores** nem no **grupo de visualização**.
+  O teste mostra os grupos que o AD devolveu para o usuário — use o nome exatamente como aparece.
+- [ ] **LDAPS (636)**: o certificado do controlador de domínio precisa ser confiável para o servidor do Ativos TI.
+  Se der erro de certificado, teste primeiro com 389 sem LDAPS.
+- [ ] Usuário desativado no Ativos TI (**Configurações → Usuários**) não entra, mesmo com a senha certa no AD.
+
+Detalhes: [Usuários e login pelo AD](09-usuarios-e-ad.md).
+
+## Esqueci a senha do administrador
+
+- Outro administrador pode redefinir: **Configurações → Usuários** → usuário → **Redefinir senha**.
+- Se não houver outro administrador, peça ajuda ao Claude (é preciso redefinir direto no banco).
 
 ## Mapa sem imagem de fundo (cinza/preto)
 

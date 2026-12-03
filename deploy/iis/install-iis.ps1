@@ -17,7 +17,8 @@
          AlwaysRunning, sem tempo limite de ociosidade).
       5. Cria/ajusta o site "AtivosTI" com a porta/nome informados.
       6. Da permissao de leitura para a identidade do pool.
-      7. Cria o appsettings.Production.json (banco, admin, URL publica) se nao existir.
+      7. Cria o appsettings.Production.json (banco, admin, URL publica, seguranca) se nao existir.
+         O e-mail (SMTP), Teams e Telegram sao configurados depois, na tela do Ativos TI.
       8. Libera a porta no Firewall do Windows e testa /healthz.
 
 .EXAMPLE
@@ -180,7 +181,7 @@ if ($PackagePath -and (Test-Path $PackagePath)) {
     if ((Get-Item $PackagePath).PSIsContainer) {
         $source = (Resolve-Path $PackagePath).Path
     } elseif ($PackagePath -like '*.zip') {
-        $tempExtract = Join-Path $env:TEMP ("netmap-" + [Guid]::NewGuid().ToString('N'))
+        $tempExtract = Join-Path $env:TEMP ("ativosti-" + [Guid]::NewGuid().ToString('N'))
         Info "Extraindo $PackagePath ..."
         Expand-Archive -Path $PackagePath -DestinationPath $tempExtract -Force
         $source = $tempExtract
@@ -250,18 +251,32 @@ if (-not $PublicUrl) {
 
 $configFile = Join-Path $InstallPath 'appsettings.Production.json'
 if (Test-Path $configFile) {
-    Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar senha do banco, SMTP etc.)'
+    Ok 'Ja existe - mantido sem alteracoes (edite o arquivo para mudar a senha do banco, a URL publica etc.)'
+    try {
+        $current = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($current.Demo -and $current.Demo.Enabled) { Warn 'Demo:Enabled esta true no appsettings.Production.json. Em producao deixe false!' }
+    } catch { Warn "Nao consegui ler $configFile ($($_.Exception.Message)). Confira se o JSON esta valido." }
 } else {
     if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
     if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do Ativos TI' }
     if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do Ativos TI' }
 
     $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
+    # O e-mail (SMTP), Teams e Telegram sao configurados na tela (Configuracoes -> E-mail / Avisos).
+    # Os demais valores (Monitoring, Notifications, Smtp padrao) vem do appsettings.json do pacote.
     $config = [ordered]@{
         ConnectionStrings = [ordered]@{ Default = $conn }
-        Admin = [ordered]@{ Email = $AdminEmail; Password = $AdminPassword; TenantName = $TenantName }
+        # Primeiro administrador: so e usado se o banco nao tiver usuarios. Ele troca a senha no 1o login.
+        Admin = [ordered]@{ Email = $AdminEmail; Password = $AdminPassword; TenantName = $TenantName; RequirePasswordChange = $true }
         App = [ordered]@{ PublicUrl = $PublicUrl }
-        Smtp = [ordered]@{ Host = ''; Port = 587; User = ''; Password = ''; From = ''; UseStartTls = $true }
+        Security = [ordered]@{
+            # Na empresa o servidor pode chamar enderecos internos (ex.: Zabbix em 10.x).
+            AllowPrivateOutbound = $true
+            TeamsAllowedHosts = 'logic.azure.com,logic.azure.us,powerplatform.com'
+            # IIS em processo nao precisa de proxy confiavel.
+            TrustedProxies = ''
+            Hsts = $true
+        }
         Demo = [ordered]@{ Enabled = $false }
     }
     Write-Utf8NoBom $configFile ($config | ConvertTo-Json -Depth 5)
@@ -368,6 +383,7 @@ if ($healthy) {
     Write-Host ' Ativos TI instalado e respondendo!' -ForegroundColor Green
     Write-Host "  Endereco: $PublicUrl" -ForegroundColor Green
     Write-Host '  Login: o e-mail/senha de administrador informados na instalacao' -ForegroundColor Green
+    Write-Host '  (no primeiro login o Ativos TI pede para trocar a senha)' -ForegroundColor Green
     Write-Host '  Proximo passo: instalar o agente (docs/instalacao/03-instalar-agente.md)' -ForegroundColor Green
     Write-Host '==================================================' -ForegroundColor Green
 } else {

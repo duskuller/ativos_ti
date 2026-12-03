@@ -1,4 +1,4 @@
-# Usado pelo BuildKit quando o build usa -f deploy/docker/server.Dockerfile
+# Usado pelo BuildKit quando o build usa -f deploy/docker/agent.Dockerfile
 **/bin/
 **/obj/
 **/node_modules/

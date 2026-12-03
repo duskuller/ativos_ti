@@ -1,4 +1,6 @@
-# PostgreSQL para o Ativos TI (Windows)
+# PostgreSQL para o Ativos TI (Windows / instalação no IIS)
+
+> Instalando numa **VPS** com o `install-vps.sh`? Pule esta página: o PostgreSQL já vem num container.
 
 O Ativos TI guarda tudo (unidades, equipamentos, histórico) num banco **PostgreSQL 16 ou mais novo**.
 Normalmente ele fica no **mesmo servidor** do IIS.
@@ -24,7 +26,8 @@ O serviço do Windows `postgresql-x64-<versão>` já fica com início automátic
 
 ### Opção A — script (recomendado)
 
-Abra o **Windows PowerShell como Administrador**, entre na pasta `deploy\postgres` e rode:
+Abra o **Windows PowerShell como Administrador**, entre na pasta **`banco`** do pacote extraído
+(ex.: `C:\Temp\AtivosTI-Servidor\banco`; no código-fonte é `deploy\postgres`) e rode:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\create-database.ps1

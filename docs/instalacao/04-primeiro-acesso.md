@@ -6,25 +6,30 @@
 2. Entre com o **e-mail** e a **senha de administrador** usados na instalação.
 3. No primeiro acesso o sistema pede para **trocar a senha** (tela **Minha senha**). A nova senha precisa ter pelo
    menos 10 caracteres, não pode conter o seu e-mail nem sequências fáceis (como `1234567890`).
-4. Depois de trocar, apague a senha inicial do arquivo `C:\AtivosTI\server\appsettings.Production.json`
-   (campo `Admin` → `Password`, deixe `""`). Ela só é usada para criar o primeiro administrador.
+4. Depois de trocar, apague a senha inicial do arquivo de configuração — ela só é usada para criar o primeiro
+   administrador. No IIS: `C:\AtivosTI\server\appsettings.Production.json` (campo `Admin` → `Password`, deixe `""`).
+   Na VPS não precisa: trocar a senha pelo sistema já basta.
 
 Para trocar a senha depois, use **Minha senha**, no canto inferior esquerdo do menu. Ao trocar, os outros
 computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
-**Painel · Unidades · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações** (e, embaixo,
-**Minha senha** e **Sair**).
+**Painel · Lojas · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+(dentro de Configurações: **Usuários**, **Active Directory** e **E-mail**) e, embaixo, **Minha senha** e **Sair**.
+Quem tem perfil *Visualização* vê só o **Painel**.
 
 ## Ordem recomendada
 
 - [ ] 1. **Agentes** → criar a chave e instalar o agente ([passo 3](03-instalar-agente.md)).
-- [ ] 2. **Unidades** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
-- [ ] 3. **Equipamentos** → cadastrar (ou importar) e marcar a **porta de entrada** de cada unidade.
-- [ ] 4. **Avisos** → e-mail e/ou Teams ([passo 5](05-avisos-email-teams.md)).
-- [ ] 5. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
+- [ ] 2. **Configurações** → nome da empresa, logotipo e **O que monitorar** (abaixo).
+- [ ] 3. **Lojas** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
+- [ ] 4. **Equipamentos** → cadastrar, **Adicionar por IP**, **Procurar na rede** ou importar; marcar a
+  **porta de entrada** de cada loja.
+- [ ] 5. **Configurações → E-mail** e **Avisos** → e-mail, Teams e/ou Telegram ([passo 5](05-avisos-email-teams-telegram.md)).
+- [ ] 6. **Configurações → Usuários / Active Directory** → acesso da equipe ([guia 9](09-usuarios-e-ad.md)).
+- [ ] 7. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
 
-Se tiver Zabbix, comece pela importação (abaixo) — ela cria unidades e equipamentos de uma vez.
+Se tiver Zabbix, comece pela importação (abaixo) — ela cria lojas e equipamentos de uma vez.
 
 ---
 
@@ -47,12 +52,12 @@ O Ativos TI só **lê** o Zabbix; nada é alterado lá.
 2. **URL do Zabbix**: o endereço da tela do Zabbix, ex.: `http://zabbix.empresa.local/zabbix`.
 3. **Token de API**: cole o token → avance.
 4. Na **prévia e revisão**:
-   - cada **grupo de hosts** vira uma **unidade** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
+   - cada **grupo de hosts** vira uma **loja** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
    - cada **host** vira um **equipamento**: confira a **categoria** sugerida e preencha o **setor** se quiser;
    - hosts já importados aparecem como **JÁ IMPORTADO**.
 5. Confirme. Aparece **Importação concluída** com o total criado.
 
-Depois da importação, confira cada unidade (próximas seções): **localização no mapa** e
+Depois da importação, confira cada loja (próximas seções): **localização no mapa** e
 **porta de entrada**.
 
 > O servidor do Ativos TI precisa alcançar o endereço do Zabbix.
@@ -61,9 +66,9 @@ Depois da importação, confira cada unidade (próximas seções): **localizaç�
 
 ## Opção B — Cadastrar à mão
 
-### Unidades
+### Lojas
 
-Menu **Unidades** → **Nova unidade**:
+Menu **Lojas** → **Nova loja**:
 
 | Campo | Exemplo | Observação |
 |---|---|---|
@@ -71,21 +76,23 @@ Menu **Unidades** → **Nova unidade**:
 | Cidade / UF | `Recife` / `PE` | |
 | Endereço | `Av. Boa Viagem, 1000` ou só o CEP | Use **Localizar** para achar no mapa. |
 | Localização no mapa | — | Se a busca não achar, **clique no mapa** no lugar certo. |
-| Matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
+| É a matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
 
 > A busca de endereço usa ViaCEP e OpenStreetMap, por isso o **servidor** precisa de internet.
 
 ### Equipamentos
 
-Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma unidade, **Gerenciar equipamentos**):
+Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma loja, **Gerenciar equipamentos**):
 
 | Campo | O que colocar |
 |---|---|
-| Unidade, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
+| Loja, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
 | IP | IP ou nome do equipamento |
-| Categoria | Link, Firewall, Switch, Impressora, Telefone IP, Access Point, Câmera, Servidor, Outro |
-| **Porta de entrada** | Marque no **roteador/firewall do link** da unidade. Se ele cair, a unidade fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
-| **Crítico (gera aviso)** | Marque nos equipamentos que devem avisar por e-mail/Teams quando caírem (ex.: servidor, central telefônica). |
+| Categoria | Link, Firewall / Roteador, Switch, Antena / Wi-Fi, Impressora, Telefone IP, Câmera IP, Desktop, Servidor, TV, Balança, Leitor de código de barras, Outro |
+| Grupo da empresa | Opcional: um grupo criado em **O que monitorar** (ex.: "Catracas"). |
+| **Porta de entrada da loja** | Marque no **roteador/firewall do link** da loja. Se ele cair, a loja fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
+| **Crítico (gera aviso)** | Marque nos equipamentos mais importantes (ex.: servidor, central telefônica): a queda deles vira aviso de nível **Crítico**. Os demais equipamentos fora geram nível **Alto** ([níveis](05-avisos-email-teams-telegram.md#níveis-de-aviso)). |
+| Ativo | Desmarque para pausar o monitoramento desse equipamento. |
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
 | Porta TCP | Ex.: `80`, `443`, `9100` (impressoras), `22`. |
 | SNMP + Community | Ligue para impressoras (papel, toner, tampa) e switches (diagnóstico de porta). Use a mesma community do Zabbix. A qualidade dos links (perda/latência) vem do ping e não precisa de SNMP. |
@@ -93,7 +100,7 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma unidade, **Ger
 
 Em até 30 segundos o equipamento novo começa a ser testado.
 
-### Dica: toda unidade precisa de uma porta de entrada
+### Dica: toda loja precisa de uma porta de entrada
 
 Sem ela, o Ativos TI não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
 e pode mandar vários avisos em vez de um.
@@ -105,30 +112,11 @@ e pode mandar vários avisos em vez de um.
 **Configurações** → **Empresa**: altere o nome e envie o logotipo (PNG, JPG ou WebP, até 512 KB). Ele aparece no topo
 do painel, na TV e na tela de login.
 
-## Usuários
+## Usuários e Active Directory
 
-**Configurações** → **Usuários** → **Novo usuário**: nome, e-mail, perfil e uma senha inicial (a pessoa troca no
-primeiro acesso).
-
-- **Administrador**: vê e altera tudo.
-- **Visualização**: só vê o painel.
-
-Desmarcar **Ativo** bloqueia a pessoa na hora (as sessões abertas caem). Sempre fica pelo menos um administrador ativo.
-
-## Entrar com o usuário da rede (Active Directory)
-
-**Configurações** → **Active Directory**:
-
-1. **Servidor**: um controlador de domínio (ex.: `dc01.empresa.local`). Porta **389** (ou **636** com "Usar LDAPS").
-2. **Domínio** (ex.: `empresa.local`) e **Nome NetBIOS** (ex.: `EMPRESA`).
-3. **Grupo dos administradores**: um grupo do AD (ex.: `TI-Admins`). Quem estiver nele entra como Administrador.
-4. **Grupo de visualização** (opcional): quem estiver nele entra só para ver o painel. Se ficar vazio, qualquer usuário
-   do domínio pode entrar para visualizar.
-5. Clique em **Testar conexão** com um usuário e senha do AD. Se der certo, **Ativar** e **Salvar**.
-
-Depois disso a pessoa entra no Ativos TI com `EMPRESA\joao` (ou `joao@empresa.local`) e a **mesma senha do Windows**.
-O perfil é conferido pelos grupos do AD a cada login. O servidor do Ativos TI precisa alcançar o controlador de
-domínio na porta 389 (ou 636).
+Cada pessoa deve ter o próprio acesso: **Configurações → Usuários** (usuários locais, perfis *Administrador* e
+*Visualização*) ou login com o usuário da rede em **Configurações → Active Directory**.
+Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
 
 ## Adicionar equipamentos pelo IP ou procurando na rede
 
@@ -156,7 +144,7 @@ Servidores, TVs, Balanças, Leitores de código de barras e Outros.
 
 No **Painel**, passe o mouse no nome da loja e clique no **lápis**. Digite o novo nome (até 40 caracteres)
 e aperte **Enter** (ou **Esc** para cancelar). Aparece **Desfazer** por alguns segundos, caso tenha sido engano.
-O novo nome vale na hora para a TV, os avisos por e-mail/Teams e o histórico. Não é permitido repetir o nome
+O novo nome vale na hora para a TV, os avisos e o histórico. Não é permitido repetir o nome
 de outra loja. Também dá para renomear em **Lojas** → editar.
 
 ## Entendendo as cores
@@ -180,4 +168,4 @@ Como usar na TV: [passo 6](06-tv-modo-painel.md).
 ## Histórico
 
 Menu **Histórico**: lista as quedas com início, fim e duração, e a **disponibilidade (%)**
-do link de cada unidade no período.
+do link de cada loja no período.

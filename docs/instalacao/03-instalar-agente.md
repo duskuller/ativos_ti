@@ -7,7 +7,12 @@ Tempo estimado: 10 minutos.
 
 ## Onde instalar
 
-Num servidor da matriz que **enxerga as filiais** pela VPN/MPLS. Pode (e normalmente é) o mesmo servidor do IIS.
+Num servidor da matriz que **enxerga as filiais** pela VPN/MPLS. Na instalação local, pode (e normalmente é) o
+mesmo servidor do IIS.
+
+> **Ativos TI numa VPS?** O agente continua **dentro da rede da empresa** (a VPS não alcança os IPs internos).
+> Instale-o num Windows da empresa (este guia) ou num Linux com Docker ([abaixo](#agente-em-linux--docker-opcional)),
+> com `-ServerUrl 'https://SEU_DOMINIO'`. Ele só precisa de **saída HTTPS (443)** para a internet.
 
 Teste rápido nesse servidor, no Prompt de Comando:
 
@@ -27,7 +32,8 @@ ping 10.20.1.1
 
 ## Passo 2 — Copiar o pacote
 
-1. Copie o `AtivosTI-Agente.zip` para o servidor (ex.: `C:\Temp`).
+1. Copie o `AtivosTI-Agente.zip` para o servidor (ex.: `C:\Temp`). Ele é gerado junto com o pacote do servidor
+   (`deploy\publish.ps1` ou `deploy/publish.sh`) — quem mantém o código entrega pronto.
 2. Botão direito → **Propriedades** → **Desbloquear** (se aparecer) → **OK**.
 3. Botão direito → **Extrair Tudo...** → `C:\Temp\AtivosTI-Agente`.
 
@@ -53,7 +59,8 @@ O script:
 
 ### Sobre o endereço (`-ServerUrl`)
 
-Use **o mesmo endereço que você abre no navegador** (ex.: `http://ativosti.empresa.local`).
+Use **o mesmo endereço que você abre no navegador** (ex.: `http://ativosti.empresa.local`, ou
+`https://ativosti.suaempresa.com.br` se o Ativos TI estiver numa VPS).
 Se o site foi instalado com nome (`-HostName`), `http://localhost` **não** funciona,
 mesmo com o agente no mesmo servidor.
 
@@ -90,6 +97,7 @@ no arquivo; os outros já têm um padrão bom e só precisam ser escritos se voc
 | `TcpRefusedMeansUp` | `true` | Porta "recusada" prova que o equipamento está ligado (veja abaixo). |
 | `SnmpTimeoutMs` | `2000` | Quanto esperar cada resposta SNMP (ms). |
 | `SnmpRetries` | `1` | Quantas vezes repetir um pedido SNMP sem resposta. |
+| `SnmpMaxRepetitions` | `10` | Quantas linhas pedir por vez ao ler tabelas SNMP (portas do switch). Diminua (ex.: `5`) se um switch antigo não responder. |
 
 Depois de editar, reinicie o serviço (`Restart-Service AtivosTIAgent`).
 
@@ -166,18 +174,45 @@ ICMP, não para responder ping. O único cuidado é a proteção anti-DoS citada
 
 ## Agente em Linux / Docker (opcional)
 
+Alternativa ao serviço do Windows: rodar o agente em container num **Linux da empresa** (Ubuntu com Docker)
+que alcance as lojas. Útil principalmente quando o Ativos TI está numa VPS.
+
+1. Instale o Docker no Linux (`curl -fsSL https://get.docker.com | sh` ou o
+   [guia oficial](https://docs.docker.com/engine/install/ubuntu/)) e o `git`.
+2. Baixe o código e crie o arquivo com o endereço e a chave (menu **Agentes → Novo agente**):
+
+   ```bash
+   git clone -b ativos-ti https://github.com/duskuller/ativos_ti.git /opt/ativosti
+   cd /opt/ativosti/deploy/docker
+   cat > agent.env <<'FIM'
+   AGENT_SERVER_URL=https://ativosti.suaempresa.com.br
+   AGENT_KEY=COLE_A_CHAVE_AQUI
+   FIM
+   chmod 600 agent.env
+   docker compose -f docker-compose.agent.yml --env-file agent.env up -d --build
+   ```
+
+   (Repositório privado: o `git clone` pede usuário e senha — use seu usuário do GitHub e um token de leitura
+   como senha; veja [token do GitHub](02b-instalar-em-vps.md#repositório-privado-token-do-github).)
+3. Log: `docker compose -f docker-compose.agent.yml --env-file agent.env logs -f`.
+   Atualizar: `git pull` e o mesmo comando `up -d --build`.
+
+Na VPS, se ela tiver VPN até as lojas, dá para subir o agente junto com o servidor:
+`docker compose --profile agent up -d --build` (com `AGENT_KEY` no `.env`).
+
+### Permissão para ping no Linux
+
 No Linux, enviar ping exige permissão especial. O agente precisa rodar **como root** ou com a permissão
-**`CAP_NET_RAW`**. O `deploy/docker/agent.Dockerfile` já roda como root e o `docker-compose.yml` já tem
+**`CAP_NET_RAW`**. O `deploy/docker/agent.Dockerfile` já roda como root e os arquivos compose já têm
 `cap_add: [NET_RAW]` — não remova.
 
 - Se o container rodar com outro usuário (não root) e sem `CAP_NET_RAW`, o .NET tenta usar o programa `ping`
   (um processo por teste — pesado com muitos equipamentos) e, se ele não existir, **todo equipamento testado
   por ping fica vermelho** com o motivo *"Agente sem permissão para enviar ping"*. O agente também escreve
   esse erro no log ao iniciar.
-- Teste rápido: `docker compose logs agent` logo após iniciar — não deve haver a mensagem
+- Teste rápido: veja o log logo após iniciar — não deve haver a mensagem
   *"O agente não consegue enviar ping"*.
-- O container precisa **alcançar as filiais** (rota para a VPN/MPLS). Numa VPS na internet isso normalmente
-  não acontece: o agente continua no Windows do cliente.
+- O container precisa **alcançar as filiais** (rota para a VPN/MPLS).
 
 ## Atualizar o agente
 

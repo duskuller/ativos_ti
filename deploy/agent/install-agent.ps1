@@ -22,6 +22,10 @@
     .\install-agent.ps1 -ServerUrl http://ativosti.empresa.local -Key 'COLE-A-CHAVE-AQUI'
 
 .EXAMPLE
+    # Ativos TI numa VPS (internet): o agente fica na rede da empresa e fala com o dominio por HTTPS
+    .\install-agent.ps1 -ServerUrl https://ativosti.suaempresa.com.br -Key 'COLE-A-CHAVE-AQUI'
+
+.EXAMPLE
     # Atualizar para uma nova versao mantendo a configuracao
     .\install-agent.ps1
 #>
@@ -76,7 +80,7 @@ $tempExtract = $null
 if ($SourcePath -and (Test-Path $SourcePath)) {
     if ((Get-Item $SourcePath).PSIsContainer) { $source = (Resolve-Path $SourcePath).Path }
     elseif ($SourcePath -like '*.zip') {
-        $tempExtract = Join-Path $env:TEMP ("netmap-agent-" + [Guid]::NewGuid().ToString('N'))
+        $tempExtract = Join-Path $env:TEMP ("ativosti-agente-" + [Guid]::NewGuid().ToString('N'))
         Expand-Archive -Path $SourcePath -DestinationPath $tempExtract -Force
         $source = $tempExtract
     }
@@ -92,7 +96,7 @@ $existing = Read-JsonFile $configPath
 $oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null }
 if (-not $ServerUrl -and $oldAgent) { $ServerUrl = [string]$oldAgent.ServerUrl }
 if (-not $Key -and $oldAgent) { $Key = [string]$oldAgent.Key }
-if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do Ativos TI (ex.: http://ativosti.empresa.local)' }
+if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do Ativos TI (ex.: http://ativosti.empresa.local ou https://ativosti.suaempresa.com.br)' }
 if (-not $Key) { $Key = Read-Host 'Chave do agente (menu Agentes > Novo agente)' }
 if (-not $ServerUrl -or -not $Key) { throw 'ServerUrl e Key sao obrigatorios.' }
 $ServerUrl = $ServerUrl.TrimEnd('/')

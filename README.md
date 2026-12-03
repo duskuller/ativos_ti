@@ -1,63 +1,80 @@
 # Ativos TI
 
-**Monitoramento de unidades e equipamentos em mapa, em tempo real, feito para a TV da TI.**
+**Monitoramento de lojas, links e equipamentos em tempo real, feito para a TV da TI.**
 
-O Ativos TI mostra num painel único, em tela cheia, se os **links das filiais** e os **equipamentos**
-(switches, impressoras, telefones IP, câmeras, servidores...) estão funcionando — e avisa por
-**e-mail** e **Microsoft Teams** quando algo importante cai e quando volta.
+O Ativos TI mostra num painel único, em tela cheia, se os **links das lojas/filiais** e os **equipamentos**
+(roteadores, switches, impressoras, telefones IP, câmeras, servidores, balanças...) estão funcionando — e avisa
+por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volta.
 
 ![Painel do Ativos TI na TV](docs/img/painel-tv.png)
 
-> *(Imagem ilustrativa — coloque uma captura do painel em `docs/img/painel-tv.png`.)*
+| Visão **Destaques** (padrão da TV) | Visão **Completa** |
+|---|---|
+| ![Destaques](docs/design/aprovado-destaques.png) | ![Completa](docs/design/aprovado-completa.png) |
 
-## O que a fase 1 entrega
+## O que ele faz
 
-- **Mapa** (tema escuro) com a matriz e as filiais ligadas por linhas coloridas:
-  verde (ok), amarelo (algum equipamento com problema), vermelho (**LINK FORA**).
-- **Quadros por categoria** (Links, Switches, Impressoras, Telefones IP...) somando todas as filiais;
-  quando há problema, lista **filial – setor – IP – motivo**.
+- **Painel da TV** com três visões: **Destaques** (o problema mais grave em destaque), **Completa** (todas as
+  lojas) e **Mapa** (lojas ligadas à matriz, tema escuro). Link próprio da TV, sem senha, com `&visao=`.
 - **Checagem a cada 5 segundos** (ping ou porta TCP), com confirmação: cai após 3 falhas, volta após 2 sucessos.
-- **Link fora × equipamento fora**: se o roteador da filial cai, a filial vira "LINK FORA",
-  os demais equipamentos ficam cinza ("sem acesso") e sai **um aviso só**.
-- **SNMP**: impressoras (sem papel, atolada, tampa aberta, toner baixo com %), qualidade dos links
-  (latência/perda → amarelo antes de cair), portas dos switches.
-- **Diagnóstico pela porta do switch**: "desligado ou cabo desconectado" × "travado ou IP alterado".
+- **Link fora × equipamento fora**: se o roteador da loja cai, a loja vira **LINK FORA**, os demais equipamentos
+  ficam "sem acesso" e sai **um aviso só**.
+- **Adicionar por IP** (detecta o tipo sozinho) e **Procurar na rede** (varre uma faixa como `10.2.1.0/24`).
+- **O que monitorar**: liga/desliga tipos de equipamento e cria grupos próprios (ex.: "Catracas").
+- **SNMP**: impressoras (sem papel, atolada, tampa aberta, toner com %), qualidade dos links
+  (latência/perda → amarelo antes de cair) e **diagnóstico pela porta do switch**
+  ("desligado ou cabo desconectado" × "travado ou IP alterado").
+- **Avisos por nível** — Crítico, Alto, Atenção e normalização — por **e-mail**, **Teams** (Workflows) e
+  **Telegram**, agrupando quedas simultâneas. Servidor de e-mail configurado **na tela**.
+- **Usuários** (Administrador / Visualização), **login com o usuário da rede (Active Directory)** e troca de
+  senha obrigatória no primeiro acesso.
+- **Logotipo e nome da empresa** no painel, na TV e no login.
 - **Histórico** de quedas com duração e **disponibilidade (%)**.
-- **Avisos** por e-mail e Teams (Workflows), agrupando quedas simultâneas.
 - Faixa **"Monitoramento parado"** se o agente parar — nunca um verde enganoso.
-- **Importação do Zabbix 6.0** (unidades e equipamentos) com prévia e revisão.
-- **Modo TV**: link com chave que abre o painel sem login.
+- **Importação do Zabbix 6.0** (lojas e equipamentos) com prévia e revisão.
 - Pronto para **várias empresas** (multi-tenant) — base para o SaaS.
 
 ## Como funciona
 
 ```
- TV / navegador ──► IIS: NetMap.Server (ASP.NET Core 10 + SignalR + React) ──► PostgreSQL
-                                   ▲                     └──► E-mail / Teams
-                                   │ HTTPS + chave
-            Serviço do Windows: NetMap.Agent ──► ping / TCP / SNMP nos equipamentos das filiais
+ TV / navegador ──► Ativos TI Server (ASP.NET Core 10 + SignalR + React) ──► PostgreSQL
+                          ▲          └──► e-mail / Teams / Telegram
+                          │ HTTPS + chave do agente
+ Ativos TI - Agente (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos das lojas
 ```
 
-- **NetMap.Server** — site no IIS: API, tempo real (SignalR), telas, avisos.
-- **NetMap.Agent** — serviço do Windows separado, que testa tudo e envia só as mudanças.
-  Fica separado para não morrer quando o IIS recicla o site.
+- **Servidor** — site com API, tempo real (SignalR), telas e avisos. Roda no **IIS** (Windows Server) ou numa
+  **VPS Linux** (Docker, HTTPS automático).
+- **Agente** — testa tudo e envia só as mudanças. Fica **dentro da rede da empresa** (serviço do Windows
+  `AtivosTIAgent` ou container Linux), separado do site para não parar quando o IIS recicla.
 - **PostgreSQL** — banco de dados.
 
-## Instalação (passo a passo, em português)
+## Instalação
+
+Dois caminhos — resumo com os comandos em **[deploy/README.md](deploy/README.md)**:
+
+| | Servidor local (Windows + IIS) | VPS na internet (Linux + Docker) |
+|---|---|---|
+| Guia | [Instalar no IIS](docs/instalacao/02-instalar-servidor-iis.md) | [Instalar na VPS](docs/instalacao/02b-instalar-em-vps.md) |
+| Comando | `install-iis.ps1` | `install-vps.sh` (um comando: Docker, HTTPS, backup) |
+
+Guias passo a passo (em português):
 
 | # | Guia |
 |---|---|
 | 1 | [Visão geral, requisitos e portas](docs/instalacao/01-visao-geral.md) |
-| — | [Instalar o PostgreSQL](deploy/postgres/README.md) |
-| 2 | [Instalar o servidor no IIS](docs/instalacao/02-instalar-servidor-iis.md) |
-| 3 | [Instalar o agente](docs/instalacao/03-instalar-agente.md) |
-| 4 | [Primeiro acesso, cadastros, importar do Zabbix, link da TV](docs/instalacao/04-primeiro-acesso.md) |
-| 5 | [Avisos por e-mail e Teams](docs/instalacao/05-avisos-email-teams.md) |
+| — | [Instalar o PostgreSQL (Windows)](deploy/postgres/README.md) |
+| 2 | [Instalar o servidor no IIS (Windows Server)](docs/instalacao/02-instalar-servidor-iis.md) |
+| 2b | [Instalar numa VPS Linux com domínio e HTTPS](docs/instalacao/02b-instalar-em-vps.md) |
+| 3 | [Instalar o agente (Windows ou Linux)](docs/instalacao/03-instalar-agente.md) |
+| 4 | [Primeiro acesso, lojas, equipamentos, procurar na rede, O que monitorar](docs/instalacao/04-primeiro-acesso.md) |
+| 5 | [Avisos por e-mail, Teams e Telegram (níveis)](docs/instalacao/05-avisos-email-teams-telegram.md) |
 | 6 | [TV em modo painel](docs/instalacao/06-tv-modo-painel.md) |
 | 7 | [Solução de problemas](docs/instalacao/07-solucao-de-problemas.md) |
-| 8 | [Migrar para VPS / SaaS](docs/instalacao/08-migrar-para-vps-saas.md) |
+| 8 | [Migrar do IIS para a VPS / SaaS](docs/instalacao/08-migrar-para-vps-saas.md) |
+| 9 | [Usuários e login pelo Active Directory](docs/instalacao/09-usuarios-e-ad.md) |
 
-Gerar os pacotes de instalação (`out/AtivosTI-Servidor.zip` e `out/AtivosTI-Agente.zip`):
+Gerar os pacotes do IIS (`out/AtivosTI-Servidor.zip` e `out/AtivosTI-Agente.zip`):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
@@ -68,12 +85,11 @@ powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
 
 ## Para desenvolvedores
 
-Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+.
+Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+. Os projetos de código mantêm o nome interno `NetMap.*`.
 
 ```bash
-# 1. Banco (uma vez)
-sudo -u postgres psql -c "CREATE USER ativosti WITH PASSWORD 'ativosti';"
-sudo -u postgres psql -c "CREATE DATABASE ativosti OWNER ativosti;"
+# 1. Banco (uma vez) - usuário/banco de desenvolvimento netmap/netmap
+sudo -u postgres psql -c "CREATE USER netmap WITH PASSWORD 'netmap';" -c "CREATE DATABASE netmap OWNER netmap;"
 
 # 2. Servidor (cria as tabelas sozinho; em Development liga o modo demonstração)
 dotnet run --project src/NetMap.Server --urls http://localhost:5080
@@ -86,7 +102,7 @@ dotnet test
 ```
 
 - Login de desenvolvimento: `admin@ativosti.local` / `admin123` (veja `src/NetMap.Server/appsettings.Development.json`).
-- **Modo demonstração** (`Demo:Enabled = true`): cria filiais de exemplo no Nordeste e simula quedas e voltas —
+- **Modo demonstração** (`Demo:Enabled = true`): cria lojas de exemplo e simula quedas e voltas —
   útil para apresentar o produto sem rede real. Nunca ligue em produção.
 - O Vite encaminha `/api` e `/hubs` para `http://localhost:5080`.
 - `npm run build` (em `web/`) gera a tela dentro de `src/NetMap.Server/wwwroot`.

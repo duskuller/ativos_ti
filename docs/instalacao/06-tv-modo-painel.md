@@ -1,18 +1,20 @@
 # 6. TV em modo painel
 
-O painel da TV mostra o mapa, os quadros por categoria e os eventos recentes, em tela cheia,
-**sem pedir senha** e atualizando sozinho em tempo real.
+O painel da TV mostra as lojas e os equipamentos com problema (ou o mapa), em tela cheia,
+**sem pedir senha** e atualizando sozinho em tempo real. O logotipo e o nome da empresa aparecem no topo.
 
 ## O que a TV precisa
 
 - [ ] Um computador ligado à TV (mini PC, notebook, PC antigo) ou uma TV com navegador moderno.
 - [ ] Navegador **Microsoft Edge** ou **Google Chrome**.
-- [ ] Acesso ao Ativos TI (rede interna) **e à internet** (as imagens do mapa vêm da internet).
+- [ ] Acesso ao Ativos TI (rede interna, ou internet se estiver numa VPS) **e à internet** se for usar a visão
+  **Mapa** (as imagens do mapa vêm da internet).
 
 ## 1. Pegar o link da TV
 
 No Ativos TI: **Configurações** → **Link da TV** → **Copiar**.
-O link é parecido com `http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX`.
+O link é parecido com `http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX`
+(na VPS: `https://ativosti.suaempresa.com.br/api/tv/enter?k=XXXXXXXX`).
 
 > Quem tiver o link vê o painel (somente leitura). Se ele vazar, use **Gerar novo link** e atualize a TV.
 
@@ -43,7 +45,7 @@ O modo quiosque do Edge abre direto em tela cheia, sem barras, e volta mesmo se 
 2. Em "Digite o local do item", cole (troque o link):
 
    ```
-   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://ativosti.empresa.local/tv?k=XXXXXXXX" --edge-kiosk-type=fullscreen --no-first-run
+   "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --kiosk "http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX&visao=destaques" --edge-kiosk-type=fullscreen --no-first-run
    ```
 
 3. **Avançar** → nome `Painel Ativos TI` → **Concluir**.
@@ -79,4 +81,6 @@ Se a empresa aplica bloqueio de tela por GPO, peça uma exceção para o computa
   (**Ctrl +** / **Ctrl −**) se os textos ficarem grandes ou pequenos demais.
 - **Faixa vermelha "Monitoramento parado"**: o agente parou de mandar sinal. Não confie no verde até ela sumir.
 - **Mapa sem fundo (cinza)**: a TV está sem internet — o painel funciona, mas sem as imagens do mapa.
+- **Tipos que não aparecem**: confira **Configurações → O que monitorar** — tipos desmarcados somem da TV.
+- **Abriu a tela de login**: o link da TV foi trocado (**Gerar novo link**). Copie o novo link e atualize o atalho.
 - O painel se reconecta sozinho se a rede ou o servidor cair por um momento.

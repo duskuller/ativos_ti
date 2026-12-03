@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# NetMap.Server (API + SignalR + tela React) em container Linux.
+# Ativos TI - servidor (projeto NetMap.Server: API + SignalR + tela React) em container Linux.
 # Build a partir da RAIZ do repositorio:
-#   docker build -f deploy/docker/server.Dockerfile -t netmap-server .
+#   docker build -f deploy/docker/server.Dockerfile -t ativosti-server .
 # (o docker-compose.yml desta pasta ja faz isso)
 
 # ---------- 1. Frontend React -> src/NetMap.Server/wwwroot
@@ -26,10 +26,16 @@ RUN dotnet publish src/NetMap.Server/NetMap.Server.csproj -c Release -o /app --n
 
 # ---------- 3. Runtime
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+# OpenLDAP client: o login pelo Active Directory (System.DirectoryServices.Protocols) precisa da
+# libldap no Linux. O nome do pacote muda conforme a distribuicao da imagem base (Ubuntu/Debian).
+RUN apt-get update \
+    && (apt-get install -y --no-install-recommends libldap2 \
+        || apt-get install -y --no-install-recommends libldap-2.5-0) \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production
-# (as chaves dos cookies de login ficam no banco - nao precisa de volume)
+# As chaves dos cookies/segredos (Data Protection) e o logotipo ficam no banco: nao precisa de volume.
 COPY --from=build /app ./
 USER $APP_UID
 EXPOSE 8080

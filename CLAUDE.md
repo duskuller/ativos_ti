@@ -28,8 +28,8 @@ or Portuguese (existing code uses Portuguese comments — follow the file you ar
 | `src/NetMap.Agent/` | Worker Service, runs as Windows Service "Ativos TI - Agente". Downloads config every 30 s (`GET /api/agent/config`), checks devices (ICMP/TCP, SNMP printers/links/switch ports), keeps hysteresis, posts changes + 30 s full snapshot (`POST /api/agent/report`, header `X-Agent-Key`). Options: `AgentOptions.cs` (section `Agent`). |
 | `web/` | React 18 + TypeScript + Vite, react-leaflet (CARTO dark tiles), `@microsoft/signalr`. `npm run build` writes into `src/NetMap.Server/wwwroot` (see `vite.config.ts`). UI text in pt-BR. |
 | `tests/NetMap.Tests/` | xUnit tests (shared rules, agent logic with fakes, server logic). |
-| `deploy/` | `publish.ps1`/`publish.sh` (build zips into `out/`), `iis/install-iis.ps1`, `agent/install-agent.ps1` + `uninstall-agent.ps1`, `postgres/` (Windows DB setup), `docker/` (VPS: `server.Dockerfile`, `agent.Dockerfile`, `docker-compose.yml` with Postgres + Caddy HTTPS, `.env.example`). |
-| `docs/instalacao/` | End-user install/operation guides, pt-BR, numbered 01–08. |
+| `deploy/` | `publish.ps1`/`publish.sh` (build zips into `out/`), `iis/install-iis.ps1`, `agent/install-agent.ps1` + `uninstall-agent.ps1`, `postgres/` (Windows DB setup), `docker/` (`server.Dockerfile`, `agent.Dockerfile`, `docker-compose.yml` with Postgres + Caddy HTTPS, `docker-compose.agent.yml`, `.env.example`), `vps/` (`install-vps.sh`, `update.sh`, `backup.sh`, `restore.sh`). Overview: `deploy/README.md`. |
+| `docs/instalacao/` | End-user install/operation guides, pt-BR, numbered 01–09 (+ `02b` VPS). `docs/apresentacao/`: PDF and video of the system. |
 
 ## Build, test, run (Linux dev container)
 
@@ -68,7 +68,13 @@ Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChe
 `SnmpTimeoutMs`, `SnmpRetries`, `SnmpMaxRepetitions` (see `AgentOptions.cs`).
 
 If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsettings.Production.json`),
-`deploy/agent/install-agent.ps1`, `deploy/docker/docker-compose.yml` + `.env.example`, and the pt-BR docs.
+`deploy/agent/install-agent.ps1`, `deploy/docker/docker-compose.yml` + `.env.example`, `deploy/vps/install-vps.sh`
+(writes `deploy/docker/.env`; on re-run it keeps `.env` and only appends missing keys), and the pt-BR docs.
+SMTP is normally configured in the UI (Configurações → E-mail, stored per tenant, password via `SecretBox`); the
+`Smtp:*` keys are only the fallback when the UI is empty, so install-iis no longer writes them.
+VPS `.env` keys: `DOMAIN`, `ACME_EMAIL` (Let's Encrypt; empty = `ADMIN_EMAIL`), `DB_PASSWORD`, `ADMIN_EMAIL|PASSWORD`,
+`TENANT_NAME`, `SMTP_*`, `ALLOW_PRIVATE_OUTBOUND` (false), `DEMO_ENABLED` (false), `SERVER_LOCAL_PORT` (8080, bound to
+127.0.0.1 only, used by the scripts for `/healthz`), `AGENT_KEY`. The server image needs `libldap` for AD login on Linux.
 
 ## Conventions
 
@@ -97,7 +103,15 @@ If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsetting
    `appsettings.Production.json`, firewall, `/healthz` test). Re-running = update (uses `app_offline.htm`, keeps config).
 3. Agent: `install-agent.ps1 -ServerUrl ... -Key ...` → service `AtivosTIAgent` (display "Ativos TI - Agente"),
    auto start, restart on failure. Re-run without params to update.
-4. VPS/SaaS: `deploy/docker` (`docker compose up -d --build`), Caddy gets HTTPS for `DOMAIN`.
+4. VPS/SaaS: `deploy/vps/install-vps.sh` (Ubuntu 22.04/24.04, root; one command: Docker from the official apt repo,
+   ufw 80/443, clone/pull `duskuller/ativos_ti` branch `ativos-ti` into `/opt/ativosti` — `--token` for a private repo,
+   stored in `/root/.config/ativosti/git-credentials` —, writes `deploy/docker/.env` chmod 600, `docker compose up -d
+   --build`, waits for `/healthz`, installs `/etc/cron.d/ativosti-backup`). Idempotent: re-run = update.
+   `deploy/vps/update.sh` (backup + re-run installer), `backup.sh` (pg_dump → `/var/backups/ativosti`, 14 days),
+   `restore.sh`. Compose: `deploy/docker` (Postgres + server + Caddy HTTPS for `DOMAIN`);
+   `docker-compose.agent.yml` = agent container for a Linux box inside the company network. A VPS cannot reach
+   company devices: an agent must run inside each company network pointing to `https://DOMAIN`.
+   Summary of both paths: `deploy/README.md`; user guides `docs/instalacao/02-*` (IIS) and `02b-*` (VPS).
    If you add a project/`Directory.Build.props`/`global.json` that the server or agent build needs, update the
    `COPY` lines in `deploy/docker/*.Dockerfile`.
 
