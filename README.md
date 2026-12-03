@@ -15,7 +15,7 @@ e-mail, Microsoft Teams e Telegram.
 [**Baixar**](https://github.com/duskuller/ativos_ti/releases/latest) ·
 [Instalar](#instalação) ·
 [Apresentação (PDF)](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
-[Vídeo](docs/apresentacao/Ativos-TI-apresentacao-sem-audio.mp4) ·
+[Vídeo](docs/apresentacao/Ativos-TI-apresentacao.mp4) ·
 [Sugestões e problemas](https://github.com/duskuller/ativos_ti/issues)
 
 <img src="docs/img/tv-destaques.jpg" alt="Painel do Ativos TI na TV" width="100%">
