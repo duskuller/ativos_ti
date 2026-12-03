@@ -169,8 +169,28 @@ public sealed class ZabbixClient(IHttpClientFactory http)
             return DeviceCategory.Switch;
         if (Has("access point", "ap-", "unifi", "wifi", "wi-fi", "wlan"))
             return DeviceCategory.AccessPoint;
-        if (Has("camera", "câmera", "cftv", "dvr", "nvr", "hikvision", "dahua"))
+        if (Has("camera", "câmera", "cftv", "hikvision", "dahua"))
             return DeviceCategory.Camera;
+        if (Has("nobreak", "no-break", "ups", "smart-ups", "apc"))
+            return DeviceCategory.Ups;
+        if (Has("nvr", "dvr", "gravador"))
+            return DeviceCategory.Recorder;
+        if (Has("storage", "nas", "synology", "qnap"))
+            return DeviceCategory.Storage;
+        if (Has("pabx", "asterisk", "3cx", "central telef"))
+            return DeviceCategory.Pbx;
+        if (Has("sat-", "sat ", "nfce", "nfc-e"))
+            return DeviceCategory.FiscalSat;
+        if (Has("relogio", "relógio", "ponto", "rep-"))
+            return DeviceCategory.TimeClock;
+        if (Has("catraca", "controle de acesso", "acesso-"))
+            return DeviceCategory.AccessControl;
+        if (Has("sensor", "temperatura", "temp-"))
+            return DeviceCategory.TemperatureSensor;
+        if (Has("radio", "rádio", "enlace", "nanostation", "airmax"))
+            return DeviceCategory.Radio;
+        if (Has("pdv", "checkout"))
+            return DeviceCategory.Pos;
         if (Has("balança", "balanca", "toledo", "filizola", "urano", "scale"))
             return DeviceCategory.Scale;
         if (Has("leitor", "barcode", "scanner", "coletor", "honeywell", "datalogic"))

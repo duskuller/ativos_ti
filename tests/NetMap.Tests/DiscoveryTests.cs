@@ -60,6 +60,9 @@ public class DiscoveryTests
     [InlineData(new[] { 443 }, "FortiGate-60F", null, DeviceCategory.Firewall)]
     [InlineData(new int[0], null, "balanca-acougue", DeviceCategory.Scale)]
     [InlineData(new[] { 80 }, null, null, DeviceCategory.Other)]
+    [InlineData(new[] { 80 }, "APC Web/SNMP Management Card (Smart-UPS 1500)", null, DeviceCategory.Ups)]
+    [InlineData(new[] { 5000, 445 }, "Linux DiskStation", null, DeviceCategory.Storage)]
+    [InlineData(new[] { 80 }, null, "nvr-matriz", DeviceCategory.Recorder)]
     public void Suggests_category(int[] ports, string? descr, string? host, DeviceCategory expected) =>
         Assert.Equal(expected, Discovery.Suggest(ports, descr, host));
 }

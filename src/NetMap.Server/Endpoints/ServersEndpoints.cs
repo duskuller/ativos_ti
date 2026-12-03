@@ -11,6 +11,8 @@ public static class ServersEndpoints
     public sealed record ServiceInput(string Name, int Port);
     public sealed record ServerConfigInput(IReadOnlyList<ServiceInput>? Services, bool MonitorResources, int CpuLimit, int MemoryLimit, int DiskLimit);
 
+    public sealed record SensorInput(int UpsWarnBelowPercent, string? Oid, double Divisor, double WarnAbove, double CriticalAbove);
+
     public const int MaxServices = 20;
 
     /// <summary>Serviços comuns para sugerir na tela.</summary>
@@ -26,6 +28,31 @@ public static class ServersEndpoints
     public static void MapServers(this WebApplication app)
     {
         var admin = app.MapGroup("/api").RequireAuthorization("admin");
+
+        // Nobreak e sensor de temperatura (leitura por SNMP).
+        admin.MapGet("/devices/{id:guid}/sensor", async (Guid id, AppDb db) =>
+        {
+            var d = await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+            return d is null ? Results.NotFound() : Results.Ok(new
+            {
+                d.Id, d.Name, d.Category, d.SnmpEnabled, d.UpsWarnBelowPercent, oid = d.SensorOid, divisor = d.SensorDivisor,
+                warnAbove = d.TempWarnAbove, criticalAbove = d.TempCriticalAbove,
+            });
+        });
+
+        admin.MapPut("/devices/{id:guid}/sensor", async (Guid id, SensorInput input, AppDb db, StatusBroadcaster b) =>
+        {
+            var d = await db.Devices.FirstOrDefaultAsync(x => x.Id == id);
+            if (d is null) return Results.NotFound();
+            if (ValidateSensor(input) is { } err) return Results.BadRequest(new { error = err });
+            d.UpsWarnBelowPercent = input.UpsWarnBelowPercent;
+            d.SensorOid = string.IsNullOrWhiteSpace(input.Oid) ? null : input.Oid.Trim().TrimStart('.');
+            d.SensorDivisor = input.Divisor;
+            (d.TempWarnAbove, d.TempCriticalAbove) = (input.WarnAbove, input.CriticalAbove);
+            await db.SaveChangesAsync();
+            b.RequestUpdate(d.TenantId);
+            return Results.NoContent();
+        });
 
         admin.MapGet("/servers/config/{id:guid}", async (Guid id, AppDb db) =>
         {
@@ -56,6 +83,17 @@ public static class ServersEndpoints
             b.RequestUpdate(d.TenantId);
             return Results.NoContent();
         });
+    }
+
+    internal static string? ValidateSensor(SensorInput i)
+    {
+        if (i.UpsWarnBelowPercent is < 0 or > 100) return "Carga mínima do nobreak entre 0% e 100%.";
+        if (!string.IsNullOrWhiteSpace(i.Oid) && !System.Text.RegularExpressions.Regex.IsMatch(i.Oid.Trim(), @"^\.?\d+(\.\d+){3,40}$"))
+            return "OID inválido (ex.: 1.3.6.1.4.1.318.1.1.10.2.3.2.1.4.1).";
+        if (i.Divisor is <= 0 or > 1000) return "Divisor inválido (use 1, 10 ou 100).";
+        if (i.WarnAbove >= i.CriticalAbove) return "O limite de atenção deve ser menor que o crítico.";
+        if (i.WarnAbove is < -20 or > 120 || i.CriticalAbove is < -20 or > 120) return "Limites de temperatura fora da faixa (−20 a 120 °C).";
+        return null;
     }
 
     internal static string? Validate(ServerConfigInput i)

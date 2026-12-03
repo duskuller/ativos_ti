@@ -161,6 +161,13 @@ public class Device : ITenantOwned
     public int CpuLimit { get; set; } = 90;
     public int MemoryLimit { get; set; } = 90;
     public int DiskLimit { get; set; } = 90;
+    /// <summary>Nobreak: carga (%) abaixo da qual fica em atenção.</summary>
+    public int UpsWarnBelowPercent { get; set; } = 30;
+    /// <summary>Sensor de temperatura: OID SNMP lido, divisor (valor ÷ divisor = °C) e limites.</summary>
+    public string? SensorOid { get; set; }
+    public double SensorDivisor { get; set; } = 1;
+    public double TempWarnAbove { get; set; } = 32;
+    public double TempCriticalAbove { get; set; } = 40;
     /// <summary>Serviços (portas TCP) verificados além do ping.</summary>
     public List<DeviceService> Services { get; set; } = [];
     public DeviceGroup? Group { get; set; }

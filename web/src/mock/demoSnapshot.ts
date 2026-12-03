@@ -3,6 +3,7 @@
 // Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok)
 // | ?mock=1&cenario=muitos (13 lojas com problema, para conferir se cabe na TV).
 import type {
+  ServerView,
   CategoryView, DashboardSnapshot, DeviceCategory, DeviceStatus, EventView, GroupDef, ProblemView, SiteGroupView,
   SiteItemView, SiteView,
 } from '../api/types';
@@ -200,5 +201,27 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
       sitesLinkDown: sites.filter((s) => s.status === 'LinkDown').length,
     },
     sites, categories, recentEvents, groups: defs,
+    servers: online ? demoServers(sites[0].id, sites[0].name, allOk) : [],
   };
+}
+
+function demoServers(siteId: string, siteName: string, allOk: boolean): ServerView[] {
+  const at = new Date().toISOString();
+  const limits = { cpuPercent: 90, memoryPercent: 90, diskPercent: 90 };
+  const srv = (deviceId: string, name: string, ip: string, status: ServerView['status'], reason: string | null,
+    services: [string, number, boolean][], cpu: number, mem: number, disks: [string, number, number][], isCritical = false): ServerView => ({
+    deviceId, name, ip, siteId, siteName, status, reason, since: minAgo(status === 'Up' ? 3000 : 9), isCritical,
+    services: services.map(([n, port, up]) => ({ name: n, port, up, latencyMs: up ? 2 : null })),
+    configuredServices: services.map(([n, port]) => `${n} (${port})`),
+    resources: { cpuPercent: cpu, memoryPercent: mem, disks: disks.map(([dn, percent, totalGb]) => ({ name: dn, percent, totalGb })), at },
+    limits,
+  });
+  return [
+    allOk ? srv('srv-web', 'SRV-WEB', '10.1.1.13', 'Up', null, [['Web (HTTPS)', 443, true], ['Web (HTTP)', 80, true]], 8, 33, [['/', 22, 80]])
+      : srv('srv-web', 'SRV-WEB', '10.1.1.13', 'Down', 'Serviço Web (HTTPS) (porta 443) não responde', [['Web (HTTPS)', 443, false], ['Web (HTTP)', 80, true]], 8, 33, [['/', 22, 80]]),
+    allOk ? srv('srv-arq', 'SRV-ARQUIVOS', '10.1.1.12', 'Up', null, [['Compartilhamento de arquivos (SMB)', 445, true]], 18, 62, [['C:', 49, 128], ['E:', 71, 4000]])
+      : srv('srv-arq', 'SRV-ARQUIVOS', '10.1.1.12', 'Degraded', 'Disco E: 93%', [['Compartilhamento de arquivos (SMB)', 445, true]], 18, 62, [['C:', 49, 128], ['E:', 93, 4000]]),
+    srv('srv-ad', 'SRV-AD01', '10.1.1.11', 'Up', null, [['Active Directory (LDAP)', 389, true], ['DNS', 53, true]], 12, 54, [['C:', 41, 120]], true),
+    srv('srv-erp', 'SRV-ERP', '10.1.1.14', 'Up', null, [['SQL Server', 1433, true], ['Área remota (RDP)', 3389, true]], 37, 81, [['C:', 58, 256], ['D:', 66, 1000]]),
+  ];
 }

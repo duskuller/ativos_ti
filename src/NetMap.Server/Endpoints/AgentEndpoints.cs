@@ -69,8 +69,16 @@ public static class AgentEndpoints
                 var services = d.Services.Count == 0 ? null
                     : d.Services.OrderBy(x => x.Order).Select(x => new ServiceCheck(x.Name, x.Port)).ToList();
                 var resources = d.MonitorResources && d.SnmpEnabled ? new ResourceLimits(d.CpuLimit, d.MemoryLimit, d.DiskLimit) : null;
+                // Leituras especiais por SNMP (nobreak e sensor de temperatura).
+                SensorSettings? sensor = !d.SnmpEnabled ? null : d.Category switch
+                {
+                    DeviceCategory.Ups => new SensorSettings(SensorKind.Ups, WarnBelow: d.UpsWarnBelowPercent),
+                    DeviceCategory.TemperatureSensor when !string.IsNullOrWhiteSpace(d.SensorOid) =>
+                        new SensorSettings(SensorKind.Temperature, d.SensorOid, d.SensorDivisor, d.TempWarnAbove, d.TempCriticalAbove),
+                    _ => null,
+                };
                 return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink,
-                    services, resources);
+                    services, resources, sensor);
             }).ToList();
 
             // Varreduras pedidas na tela: entrega as pendentes/em andamento; as esquecidas há 30 min viram falha.

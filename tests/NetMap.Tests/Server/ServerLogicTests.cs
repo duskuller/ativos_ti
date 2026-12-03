@@ -133,7 +133,13 @@ public class MonitoringAndNamesTests
     [Theory]
     [InlineData("BALANCA-ACOUGUE-01", DeviceCategory.Scale)]
     [InlineData("Leitor Caixa 3", DeviceCategory.BarcodeReader)]
-    [InlineData("PDV-CAIXA-02", DeviceCategory.Desktop)]
+    [InlineData("PDV-CAIXA-02", DeviceCategory.Pos)]
+    [InlineData("NOBREAK-LOJA-RECIFE", DeviceCategory.Ups)]
+    [InlineData("NVR-MATRIZ", DeviceCategory.Recorder)]
+    [InlineData("SAT-CAIXA-01", DeviceCategory.FiscalSat)]
+    [InlineData("Relogio de Ponto Entrada", DeviceCategory.TimeClock)]
+    [InlineData("STORAGE-BACKUP", DeviceCategory.Storage)]
+    [InlineData("PABX-MATRIZ", DeviceCategory.Pbx)]
     [InlineData("TV-OFERTAS", DeviceCategory.Tv)]
     public void Zabbix_guesses_new_categories(string name, DeviceCategory expected) =>
         Assert.Equal(expected, ZabbixClient.GuessCategory(name, [], null));

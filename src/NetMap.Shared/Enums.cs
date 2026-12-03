@@ -39,6 +39,16 @@ public enum DeviceCategory
     Scale = 10,
     BarcodeReader = 11,
     Tv = 12,
+    Ups = 13,
+    FiscalSat = 14,
+    Pos = 15,
+    Recorder = 16,
+    TimeClock = 17,
+    AccessControl = 18,
+    TemperatureSensor = 19,
+    Radio = 20,
+    Pbx = 21,
+    Storage = 22,
 }
 
 public enum CheckMethod
@@ -54,10 +64,11 @@ public static class CategoryInfo
     /// <summary>Ordem de exibição dos tipos no painel e nas configurações.</summary>
     public static readonly DeviceCategory[] DisplayOrder =
     [
-        DeviceCategory.Link, DeviceCategory.Firewall, DeviceCategory.Switch, DeviceCategory.AccessPoint,
-        DeviceCategory.Printer, DeviceCategory.IpPhone, DeviceCategory.Camera, DeviceCategory.Desktop,
-        DeviceCategory.Server, DeviceCategory.Tv, DeviceCategory.Scale, DeviceCategory.BarcodeReader,
-        DeviceCategory.Other,
+        DeviceCategory.Link, DeviceCategory.Firewall, DeviceCategory.Switch, DeviceCategory.AccessPoint, DeviceCategory.Radio,
+        DeviceCategory.Ups, DeviceCategory.Pos, DeviceCategory.FiscalSat, DeviceCategory.Printer, DeviceCategory.IpPhone,
+        DeviceCategory.Pbx, DeviceCategory.Camera, DeviceCategory.Recorder, DeviceCategory.Desktop, DeviceCategory.Server,
+        DeviceCategory.Storage, DeviceCategory.Tv, DeviceCategory.Scale, DeviceCategory.BarcodeReader,
+        DeviceCategory.TimeClock, DeviceCategory.AccessControl, DeviceCategory.TemperatureSensor, DeviceCategory.Other,
     ];
 
     public static string Label(DeviceCategory c) => c switch
@@ -74,6 +85,16 @@ public static class CategoryInfo
         DeviceCategory.Scale => "Balanças",
         DeviceCategory.BarcodeReader => "Leitores de código de barras",
         DeviceCategory.Tv => "TVs",
+        DeviceCategory.Ups => "Nobreaks",
+        DeviceCategory.FiscalSat => "SAT / NFC-e",
+        DeviceCategory.Pos => "PDVs / Caixas",
+        DeviceCategory.Recorder => "DVR / NVR",
+        DeviceCategory.TimeClock => "Relógios de ponto",
+        DeviceCategory.AccessControl => "Controle de acesso",
+        DeviceCategory.TemperatureSensor => "Sensores de temperatura",
+        DeviceCategory.Radio => "Rádios / enlaces",
+        DeviceCategory.Pbx => "Centrais telefônicas (PABX)",
+        DeviceCategory.Storage => "Storage / NAS",
         _ => "Outros",
     };
 
@@ -92,6 +113,16 @@ public static class CategoryInfo
         DeviceCategory.Scale => "scale",
         DeviceCategory.BarcodeReader => "barcode",
         DeviceCategory.Tv => "tv",
+        DeviceCategory.Ups => "battery",
+        DeviceCategory.FiscalSat => "receipt",
+        DeviceCategory.Pos => "pos",
+        DeviceCategory.Recorder => "recorder",
+        DeviceCategory.TimeClock => "clock",
+        DeviceCategory.AccessControl => "door",
+        DeviceCategory.TemperatureSensor => "thermometer",
+        DeviceCategory.Radio => "antenna",
+        DeviceCategory.Pbx => "pbx",
+        DeviceCategory.Storage => "database",
         _ => "box",
     };
 
@@ -107,10 +138,13 @@ public static class CategoryInfo
         DeviceCategory.Firewall => 443,
         DeviceCategory.AccessPoint => 443,
         DeviceCategory.Camera => 554,
+        DeviceCategory.Recorder => 554,
+        DeviceCategory.Pbx => 5060,
+        DeviceCategory.Storage => 445,
         _ => null,
     };
 
     /// <summary>Ícones que um grupo personalizado pode usar.</summary>
     public static readonly string[] GroupIcons =
-        ["box", "tag", "cpu", "plug", "monitor", "desktop", "tv", "scale", "barcode", "camera", "phone", "printer", "wifi", "server", "shield", "switch", "link", "card", "lock", "speaker"];
+        ["box", "tag", "cpu", "plug", "monitor", "desktop", "tv", "scale", "barcode", "camera", "phone", "printer", "wifi", "server", "shield", "switch", "link", "card", "lock", "speaker", "battery", "receipt", "pos", "recorder", "clock", "door", "thermometer", "antenna", "pbx", "database"];
 }

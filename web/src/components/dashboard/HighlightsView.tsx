@@ -2,6 +2,7 @@
 import type { DashboardSnapshot, GroupDef, SiteItemView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
+import { ServersSection } from '../ServerBits';
 import {
   cardSubtitle, fmtMinAgo, fmtTimer, gatewayItem, isProblem, itemReason, itemTone, itemsOf, plural, siteTone,
 } from './siteModel';
@@ -36,6 +37,7 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
             <p>{plural(snapshot.totals.up, 'equipamento respondendo', 'equipamentos respondendo')} · atualizado {fmtMinAgo(snapshot.generatedAt, now)}</p>
           </div>
         </section>
+        <ServersSection servers={snapshot.servers ?? []} />
         {noData.length > 0 && <OkBand title="Sem dados" count={noData.length} sites={noData} />}
       </>
     );
@@ -53,6 +55,7 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
           </section>
         </>
       )}
+      <ServersSection servers={snapshot.servers ?? []} />
       {rest.length > 0 && (okCount > 0
         ? <OkBand title="Operando normalmente" count={okCount} sites={rest} />
         : <OkBand title="Sem dados" count={rest.length} sites={rest} />)}

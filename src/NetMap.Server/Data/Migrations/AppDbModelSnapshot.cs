@@ -123,6 +123,12 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<string>("Sector")
                         .HasColumnType("text");
 
+                    b.Property<double>("SensorDivisor")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("SensorOid")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid");
 
@@ -138,6 +144,12 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<int?>("TcpPort")
                         .HasColumnType("integer");
 
+                    b.Property<double>("TempCriticalAbove")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TempWarnAbove")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -146,6 +158,9 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<Guid?>("UplinkSwitchId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("UpsWarnBelowPercent")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ZabbixHostId")
                         .HasColumnType("text");

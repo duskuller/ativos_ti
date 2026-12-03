@@ -1,6 +1,7 @@
 // Endpoints da API (ver docs/api-contract.md).
 import { request } from './client';
 import type {
+  ServerConfig, ServerConfigInput,
   EmailSettings, EmailSettingsInput,
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
   UserCreate, UserDto, UserUpdate,
@@ -53,6 +54,11 @@ export const api = {
       request<{ id: string; enabled: boolean }>(`/api/devices/${id}/enabled`, { method: 'PATCH', body: { enabled } }),
     bulk: (siteId: string, devices: BulkDevice[]) =>
       request<BulkResult>('/api/devices/bulk', { method: 'POST', body: { siteId, devices } }),
+  },
+
+  servers: {
+    config: (id: string) => request<ServerConfig>(`/api/servers/config/${id}`),
+    saveConfig: (id: string, input: ServerConfigInput) => request<void>(`/api/servers/config/${id}`, { method: 'PUT', body: input }),
   },
 
   scans: {

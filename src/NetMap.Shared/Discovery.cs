@@ -60,6 +60,22 @@ public static class Discovery
         bool Has(params string[] w) => w.Any(text.Contains);
         bool Port(params int[] p) => p.Any(openPorts.Contains);
 
+        if (Has("ups", "smart-ups", "nobreak", "no-break", "apc web", "sms ", "eaton", "upsman"))
+            return DeviceCategory.Ups;
+        if (Has("nvr", "dvr", "network video recorder"))
+            return DeviceCategory.Recorder;
+        if (Has("synology", "qnap", "diskstation", "nas", "truenas", "netapp"))
+            return DeviceCategory.Storage;
+        if (Has("asterisk", "freepbx", "3cx", "pabx", "issabel", "elastix"))
+            return DeviceCategory.Pbx;
+        if (Has("sat ", "sat-", "nfce", "nfc-e", "dimep sat", "tanca sat"))
+            return DeviceCategory.FiscalSat;
+        if (Has("relogio", "relógio", "rep-", "henry", "dimep", "control id", "controlid"))
+            return DeviceCategory.TimeClock;
+        if (Has("airmax", "airos", "nanostation", "litebeam", "powerbeam", "mimosa", "cambium", "radio"))
+            return DeviceCategory.Radio;
+        if (Has("pdv", "caixa", "checkout"))
+            return DeviceCategory.Pos;
         if (Has("printer", "laserjet", "ricoh", "kyocera", "lexmark", "brother", "xerox", "epson", "impressora") || Port(9100, 515, 631))
             return DeviceCategory.Printer;
         if (Has("yealink", "grandstream", "polycom", "voip", "sip phone", "ramal") || Port(5060))

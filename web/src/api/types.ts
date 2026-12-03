@@ -25,7 +25,29 @@ export interface DashboardSnapshot {
   recentEvents: EventView[];
   /** Grupos MONITORADOS, na ordem de exibição (tipos padrão, depois os da empresa). */
   groups: GroupDef[];
+  /** Servidores em destaque (tipo Servidores ou com serviços), problemas primeiro. */
+  servers?: ServerView[];
 }
+
+export interface ServiceStatus { name: string; port: number; up: boolean; latencyMs: number | null }
+export interface DiskUsage { name: string; percent: number; totalGb: number | null }
+export interface ResourceUsage { cpuPercent: number | null; memoryPercent: number | null; disks: DiskUsage[] | null; at: string }
+export interface ResourceLimits { cpuPercent: number; memoryPercent: number; diskPercent: number }
+export interface ServerView {
+  deviceId: string; name: string; ip: string; siteId: string; siteName: string;
+  status: DeviceStatus; reason: string | null; since: string; isCritical: boolean;
+  services: ServiceStatus[]; configuredServices: string[];
+  resources: ResourceUsage | null;
+  /** null = não monitora recursos. */
+  limits: ResourceLimits | null;
+}
+export interface ServerServiceDef { name: string; port: number }
+export interface ServerConfig {
+  id: string; name: string; snmpEnabled: boolean; monitorResources: boolean;
+  cpuLimit: number; memoryLimit: number; diskLimit: number;
+  services: ServerServiceDef[]; common: ServerServiceDef[];
+}
+export interface ServerConfigInput { services: ServerServiceDef[]; monitorResources: boolean; cpuLimit: number; memoryLimit: number; diskLimit: number }
 
 /** Um grupo do painel: tipo padrão (key = "Printer") ou grupo da empresa (key = "g:<guid>"). */
 export interface GroupDef { key: string; label: string; icon: string; custom: boolean }
@@ -87,6 +109,8 @@ export interface DeviceDetails {
   printerAlerts?: string[];
   supplies?: { name: string; percent: number | null }[];
   portDiagnosis?: string;
+  services?: ServiceStatus[] | null;
+  resources?: ResourceUsage | null;
 }
 export interface DeviceDto {
   id: string; siteId: string; siteName: string; name: string; sector: string | null; ip: string;

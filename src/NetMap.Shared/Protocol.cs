@@ -44,7 +44,18 @@ public sealed record AgentDevice(
     /// <summary>Serviços (portas TCP) a verificar além do ping — servidores (campo opcional).</summary>
     IReadOnlyList<ServiceCheck>? Services = null,
     /// <summary>Ler CPU, memória e disco por SNMP e comparar com os limites (campo opcional).</summary>
-    ResourceLimits? Resources = null);
+    ResourceLimits? Resources = null,
+    /// <summary>Leitura especial por SNMP: nobreak (UPS-MIB) ou sensor de temperatura (campo opcional).</summary>
+    SensorSettings? Sensor = null);
+
+public enum SensorKind { Ups = 0, Temperature = 1 }
+
+/// <summary>
+/// Nobreak: lê UPS-MIB (RFC 1628) — na bateria, carga e autonomia; <see cref="WarnBelow"/> = carga (%) que gera atenção.
+/// Temperatura: lê o <see cref="Oid"/> informado (valor ÷ <see cref="Divisor"/> = °C); atenção ≥ <see cref="WarnAbove"/>, crítico ≥ <see cref="CriticalAbove"/>.
+/// </summary>
+public sealed record SensorSettings(SensorKind Kind, string? Oid = null, double Divisor = 1, double? WarnAbove = null,
+    double? CriticalAbove = null, double? WarnBelow = null);
 
 /// <summary>Serviço de um servidor: nome amigável e porta TCP (ex.: "SQL Server", 1433).</summary>
 public sealed record ServiceCheck(string Name, int Port);
@@ -78,7 +89,12 @@ public sealed record DeviceDetails(
     IReadOnlyList<SupplyLevel>? Supplies = null,
     string? PortDiagnosis = null,
     IReadOnlyList<ServiceStatus>? Services = null,
-    ResourceUsage? Resources = null);
+    ResourceUsage? Resources = null,
+    PowerStatus? Power = null,
+    double? TemperatureC = null);
+
+/// <summary>Nobreak (UPS-MIB): na bateria, estado da bateria, carga (%) e autonomia (min).</summary>
+public sealed record PowerStatus(bool OnBattery, string BatteryStatus, int? ChargePercent, int? MinutesRemaining, int? SecondsOnBattery);
 
 public sealed record ServiceStatus(string Name, int Port, bool Up, double? LatencyMs);
 
