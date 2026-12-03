@@ -122,3 +122,23 @@ sem monitoramento (não inventa verde).
 Nomes de tabelas/colunas e rotas; o horário exato
 do envio mensal (sugestão 08:00 do dia 1º no fuso da empresa, com proteção contra envio duplicado); o desenho do
 gráfico de 6 meses; feriados ficam fora desta versão.
+
+## Implementação (decisões tomadas durante a construção)
+
+- **"Link fora"** = o equipamento porta de entrada da filial em `Down`. Link `Degraded` (instável) não absorve os demais
+  equipamentos. **Volta do link** = o gateway sai de `Down` para `Up` ou `Degraded`; equipamentos que continuam com problema
+  ganham incidente próprio a partir daí.
+- **Vencimento (`DueAt`) é calculado na leitura**, não gravado: pausas por monitoramento parado podem empurrá-lo.
+- **Disponibilidade mostra "—"** quando não há nada medível: nenhum agente visto ainda, período inteiro sem monitoramento,
+  nenhuma filial com link definido, ou período no futuro. Nunca 100% por falta de dado.
+- **`MonitoringGap`** é conciliado pelo vigia (`AgentWatchdog`) a cada ciclo (15 s): abre quando nenhum agente da empresa está
+  online, fecha quando algum volta. Em modo demonstração o vigia não roda.
+- **A configuração (e `MeasuredSince`) é criada** na primeira mudança de estado da empresa ou no primeiro acesso à tela SLA,
+  o que ocorrer primeiro.
+- **Tempo médio de solução** é tempo de relógio (início → volta), não o tempo contado do prazo.
+- **"Abertos agora"** lista os incidentes abertos neste momento, qualquer que seja o período escolhido (exceto os que começaram
+  depois do fim do período).
+- **Relatório mensal**: enviado a partir do dia 1º às 08:00 no fuso da empresa (verificação a cada 15 min), com o mês
+  anterior; se falhar, tenta de novo até dar certo (guarda o último mês enviado).
+- **Demonstração**: o modo demo cria operadoras fictícias, incidentes dos últimos 3 meses, quedas de link correspondentes e um
+  agente "visto" que o simulador mantém atualizado.

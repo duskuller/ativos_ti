@@ -51,6 +51,12 @@ public static class Seeder
                 await db.SaveChangesAsync();
                 log.LogInformation("Dados de demonstração criados.");
             }
+            // SLA da demonstração: só uma vez (também completa bancos de demonstração criados antes do SLA).
+            if (!await db.SlaIncidents.AnyAsync(i => i.TenantId == tenant.Id))
+            {
+                await DemoData.SeedSlaAsync(db, tenant.Id, DateTimeOffset.UtcNow);
+                log.LogInformation("Dados de demonstração do SLA criados.");
+            }
         }
     }
 }
@@ -219,6 +225,101 @@ public static class DemoData
         }
     }
 
+    /// <summary>Hash que nunca bate com uma chave real: o agente de demonstração não autentica ninguém.</summary>
+    public const string DemoAgentKeyHash = "demo-agent-no-key";
+
+    /// <summary>
+    /// SLA da demonstração (só em Demo:Enabled; quem chama garante que ainda não há incidentes): operadoras fictícias
+    /// nas filiais, medição iniciada há ~3 meses, incidentes históricos (no prazo e fora, TI e Operadora), quedas
+    /// de link correspondentes, alguns incidentes abertos e um agente "visto" (o simulador mantém o sinal fresco).
+    /// </summary>
+    public static async Task SeedSlaAsync(AppDb db, Guid tenantId, DateTimeOffset now)
+    {
+        var rnd = new Random(7);
+        var sites = await db.Sites.Where(s => s.TenantId == tenantId).OrderBy(s => s.Name).ToListAsync();
+        var devices = await db.Devices.Where(d => d.TenantId == tenantId).ToListAsync();
+        if (sites.Count == 0) return;
+
+        string[] providers = ["Operadora A", "Operadora B", "Operadora C"];
+        for (var i = 0; i < sites.Count; i++) sites[i].LinkProvider ??= providers[i % providers.Length];
+
+        var since = now.AddMonths(-3).AddDays(-1);
+        var settings = await db.SlaSettings.FirstOrDefaultAsync(s => s.TenantId == tenantId);
+        if (settings is null) db.SlaSettings.Add(settings = new SlaSettings { TenantId = tenantId });
+        settings.MeasuredSince = since;
+        settings.ShowOnTv = false;
+        var calendar = settings.ToCalendar().Serialize();
+
+        if (!await db.Agents.AnyAsync(a => a.TenantId == tenantId))
+            db.Agents.Add(new Agent
+            {
+                TenantId = tenantId, Name = "Agente de demonstração", KeyHash = DemoAgentKeyHash, KeyPrefix = "demo",
+                LastSeen = now, Version = "demo", MarkedOffline = false,
+            });
+
+        int Target(SlaLevel l) => SlaRules.TargetFor(l, settings.CriticalMinutes, settings.HighMinutes, settings.WarningMinutes);
+        var gateways = sites.Where(s => s.GatewayDeviceId != null).ToList();
+        var siteById = sites.ToDictionary(s => s.Id);
+        var others = devices.Where(d => siteById.TryGetValue(d.SiteId, out var s) && s.GatewayDeviceId != d.Id).ToList();
+        var historyDays = (now - since).TotalDays - 2;
+
+        for (var n = 0; n < 62; n++)
+        {
+            var start = now.AddDays(-2 - rnd.NextDouble() * historyDays).AddMinutes(-rnd.Next(0, 600));
+            // Os meses mais antigos tiveram mais atrasos: o gráfico mostra a TI melhorando.
+            var age = (now - start).TotalDays / historyDays;
+            var late = rnd.NextDouble() < 0.10 + 0.30 * age;
+            var isLink = rnd.NextDouble() < 0.30;
+            Device d; Site site; SlaLevel level; var cause = SlaCause.Ti;
+            if (isLink)
+            {
+                site = gateways[rnd.Next(gateways.Count)];
+                d = devices.First(x => x.Id == site.GatewayDeviceId);
+                level = SlaLevel.Critical; cause = SlaCause.Operadora;
+            }
+            else
+            {
+                d = others[rnd.Next(others.Count)];
+                site = siteById[d.SiteId];
+                level = d.IsCritical ? SlaLevel.Critical
+                    : d.Category == DeviceCategory.Printer && rnd.NextDouble() < 0.5 ? SlaLevel.Warning : SlaLevel.High;
+            }
+            var target = Target(level);
+            var minutes = late ? target * (1.2 + rnd.NextDouble() * 1.8) : target * (0.1 + rnd.NextDouble() * 0.85);
+            var end = start.AddMinutes(Math.Round(minutes));
+            db.SlaIncidents.Add(new SlaIncident
+            {
+                TenantId = tenantId, DeviceId = d.Id, SiteId = site.Id, DeviceName = d.Name, Level = level, Cause = cause,
+                StartedAt = start, EndedAt = end, TargetMinutes = target, Calendar = calendar, State = SlaIncidentState.Resolved,
+            });
+            // Queda do link correspondente: alimenta a disponibilidade das filiais e das operadoras.
+            if (isLink)
+                db.Outages.Add(new Outage
+                {
+                    TenantId = tenantId, DeviceId = d.Id, SiteId = site.Id, Status = DeviceStatus.Down,
+                    Reason = "Sem resposta ao ping", StartedAt = start, EndedAt = end,
+                });
+        }
+
+        // Abertos agora: equipamentos que o simulador derruba na partida (SRV-WEB, telefone de Maceió). O servidor nunca é
+        // "consertado" pelo simulador, então o incidente perto do prazo (Alto = 8 h, aberto há 7 h) continua na tela.
+        void Open(Func<Device, bool> pick, SlaLevel level, TimeSpan ago)
+        {
+            var d = devices.FirstOrDefault(pick);
+            if (d is null) return;
+            db.SlaIncidents.Add(new SlaIncident
+            {
+                TenantId = tenantId, DeviceId = d.Id, SiteId = d.SiteId, DeviceName = d.Name, Level = level,
+                Cause = SlaCause.Ti, StartedAt = now - ago, TargetMinutes = Target(level), Calendar = calendar,
+                State = SlaIncidentState.Open,
+            });
+        }
+        Open(d => d.Name == "SRV-WEB", SlaLevel.High, TimeSpan.FromHours(7));
+        Open(d => siteById[d.SiteId].City == "Maceió" && d.Category == DeviceCategory.IpPhone, SlaLevel.High, TimeSpan.FromMinutes(95));
+
+        await db.SaveChangesAsync();
+    }
+
     private static string Short(string city) =>
         new string(city.Split(' ').Select(w => char.ToUpperInvariant(w[0])).ToArray()) is { Length: >= 2 } a
             ? a : city[..3].ToUpperInvariant();
@@ -244,12 +345,21 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         }
     }
 
+    /// <summary>
+    /// Mantém o agente de demonstração "visto" (sem ele a disponibilidade do SLA aparece como "—"). O vigia não roda
+    /// em modo demonstração, então nunca marca esse agente como offline nem abre intervalos sem monitoramento.
+    /// </summary>
+    private static Task<int> RefreshDemoAgentAsync(AppDb db, Guid tenantId, CancellationToken ct) =>
+        db.Agents.Where(a => a.TenantId == tenantId && a.KeyHash == DemoData.DemoAgentKeyHash)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.LastSeen, DateTimeOffset.UtcNow).SetProperty(a => a.MarkedOffline, false), ct);
+
     /// <summary>Um cenário inicial realista para a primeira impressão do painel.</summary>
     private async Task ApplyInitialScenarioAsync(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         var tenantId = (await db.Tenants.OrderBy(t => t.CreatedAt).FirstAsync(ct)).Id;
+        await RefreshDemoAgentAsync(db, tenantId, ct);
         var devices = await db.Devices.Include(d => d.Site).Where(d => d.TenantId == tenantId).ToListAsync(ct);
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
@@ -309,6 +419,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         var tenantId = (await db.Tenants.OrderBy(t => t.CreatedAt).FirstAsync(ct)).Id;
+        await RefreshDemoAgentAsync(db, tenantId, ct);
         var devices = await db.Devices.Include(d => d.State).Include(d => d.Site)
             .Where(d => d.TenantId == tenantId && d.Enabled).ToListAsync(ct);
         if (devices.Count == 0) return;

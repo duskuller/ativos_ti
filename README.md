@@ -55,6 +55,7 @@ tela só o que está fora e avisa a equipe no canal certo.
 | **Checagem a cada 5 s** | Ping ou porta TCP; cai após 3 falhas, volta após 2 sucessos (sem alarme falso). |
 | **23 tipos de equipamento** | Links, firewalls, switches, Wi-Fi, rádios, nobreaks, PDVs, SAT/NFC-e, impressoras, telefones IP, PABX, câmeras, DVR/NVR, desktops, servidores, storage/NAS, TVs, balanças, leitores, relógios de ponto, controle de acesso, sensores de temperatura + grupos próprios. |
 | **SNMP** | Impressoras (sem papel, atolada, toner), qualidade dos links, diagnóstico pela porta do switch, CPU/memória/disco de servidores, nobreak (na bateria, carga, autonomia), temperatura. |
+| **SLA de incidentes** | Cada queda vira um incidente com prazo (Crítico 4 h, Alto 8 h, Atenção 24 h), com a culpa separada entre TI e operadora do link; % no prazo, disponibilidade por filial, versão para imprimir, relatório mensal por e-mail e quadro opcional na TV. |
 | **Servidores** | Serviços por porta (ERP, SQL, AD, web...), limites de uso e destaque próprio na TV. |
 | **Avisos** | E-mail, Microsoft Teams (Workflows) e Telegram; cada canal escolhe os níveis (Crítico, Alto, Atenção) e se avisa a volta. Quedas simultâneas são agrupadas. |
 | **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa) e importação do **Zabbix**. |
@@ -111,6 +112,7 @@ Guias passo a passo, em português:
 | 7 | [Solução de problemas](docs/instalacao/07-solucao-de-problemas.md) |
 | 8 | [Migrar do IIS para a VPS](docs/instalacao/08-migrar-para-vps-saas.md) |
 | 9 | [Usuários e login pelo Active Directory](docs/instalacao/09-usuarios-e-ad.md) |
+| 10 | [SLA de incidentes e relatório mensal](docs/instalacao/10-sla.md) |
 
 Resumo técnico dos dois caminhos: [deploy/README.md](deploy/README.md).
 

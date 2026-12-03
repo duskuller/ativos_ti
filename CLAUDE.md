@@ -23,13 +23,13 @@ or Portuguese (existing code uses Portuguese comments — follow the file you ar
 
 | Path | What it is |
 |---|---|
-| `src/NetMap.Shared/` | Agent↔server protocol DTOs (`Protocol.cs`), enums (`Enums.cs`), pure rules (`StatusRules.cs`: hysteresis, site status, printer error decoding), `JsonDefaults` (camelCase + string enums). |
-| `src/NetMap.Server/` | ASP.NET Core (.NET 10). `Program.cs` (DI, auth cookie, SignalR, `/healthz`, SPA fallback), `Data/` (EF Core `AppDb`, entities, `Migrations/`), `Endpoints/` (`AuthEndpoints`, `AgentEndpoints` = `/api/agent/*`, `ManagementEndpoints` = CRUD/dashboard/zabbix/geocode/settings), `Services/` (Dashboard, Ingestion, Realtime/StatusHub, Notifications e-mail+Teams, AgentWatchdog, Zabbix, Geocoder, Seeder + DemoSimulator, Tenancy). Serves the built SPA from `wwwroot/`. |
+| `src/NetMap.Shared/` | Agent↔server protocol DTOs (`Protocol.cs`), enums (`Enums.cs`), pure rules (`StatusRules.cs`: hysteresis, site status, printer error decoding; `SlaRules.cs`: SLA levels, deadlines, business-hours counting, on-time %, availability), `JsonDefaults` (camelCase + string enums). |
+| `src/NetMap.Server/` | ASP.NET Core (.NET 10). `Program.cs` (DI, auth cookie, SignalR, `/healthz`, SPA fallback), `Data/` (EF Core `AppDb`, entities, `Migrations/`), `Endpoints/` (`AuthEndpoints`, `AgentEndpoints` = `/api/agent/*`, `ManagementEndpoints` = CRUD/dashboard/zabbix/geocode/settings, `SlaEndpoints` = `/api/sla/*`), `Services/` (Dashboard, Ingestion, Realtime/StatusHub, Notifications e-mail+Teams, AgentWatchdog, MonitoringGapRecorder (periods without agent), SlaTracker (opens/escalates/closes incidents inside ingestion), SlaReport/SlaReportEmail (report + monthly e-mail HTML), SlaMonthlyReporter, Zabbix, Geocoder, Seeder + DemoSimulator, Tenancy). Serves the built SPA from `wwwroot/`. |
 | `src/NetMap.Agent/` | Worker Service, runs as Windows Service "Ativos TI - Agente". Downloads config every 30 s (`GET /api/agent/config`), checks devices (ICMP/TCP, SNMP printers/links/switch ports), keeps hysteresis, posts changes + 30 s full snapshot (`POST /api/agent/report`, header `X-Agent-Key`). Options: `AgentOptions.cs` (section `Agent`). |
 | `web/` | React 18 + TypeScript + Vite, react-leaflet (CARTO dark tiles), `@microsoft/signalr`. `npm run build` writes into `src/NetMap.Server/wwwroot` (see `vite.config.ts`). UI text in pt-BR. |
 | `tests/NetMap.Tests/` | xUnit tests (shared rules, agent logic with fakes, server logic). |
 | `deploy/` | `publish.ps1`/`publish.sh` (build zips into `out/`), `iis/install-iis.ps1`, `agent/install-agent.ps1` + `uninstall-agent.ps1`, `postgres/` (Windows DB setup), `docker/` (`server.Dockerfile`, `agent.Dockerfile`, `docker-compose.yml` with Postgres + Caddy HTTPS, `docker-compose.agent.yml`, `.env.example`), `vps/` (`install-vps.sh`, `update.sh`, `backup.sh`, `restore.sh`). Overview: `deploy/README.md`. |
-| `docs/instalacao/` | End-user install/operation guides, pt-BR, numbered 01–09 (+ `02b` VPS). `docs/apresentacao/`: PDF and video of the system. |
+| `docs/instalacao/` | End-user install/operation guides, pt-BR, numbered 01–10 (+ `02b` VPS). `docs/apresentacao/`: PDF and video of the system. |
 
 ## Build, test, run (Linux dev container)
 

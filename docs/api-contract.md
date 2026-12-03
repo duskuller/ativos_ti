@@ -48,6 +48,7 @@ DashboardSnapshot {
   sites: SiteView[]; categories: CategoryView[]; recentEvents: EventView[];
   groups: GroupDef[];          // grupos MONITORADOS, na ordem de exibição (tipos padrão, depois os da empresa)
   servers: ServerView[];       // servidores em destaque (tipo Servidores ou com serviços), problemas primeiro
+  sla?: SlaIncidentRow[] | null; // quadro "SLA · prazos": até 5 incidentes abertos, vencimento mais próximo primeiro; só vem quando Configurações → SLA tem "mostrar na TV" ligado (senão ausente/null)
 }
 ServerView { deviceId; name; ip; siteId; siteName; status: DeviceStatus; reason: string|null; since; isCritical;
   services: { name; port; up: boolean; latencyMs: number|null }[];     // estado atual de cada serviço (vazio se o servidor está fora)
@@ -80,8 +81,8 @@ Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". 
   "Já existe uma filial com esse nome". TV e avisos passam a usar o novo nome.
 ```ts
 SiteDto { id; name; city; state; address; latitude; longitude; isHeadquarters: boolean;
-  gatewayDeviceId: string|null; deviceCount: number }
-SiteInput { name; city?; state?; address?; latitude?; longitude?; isHeadquarters: boolean; gatewayDeviceId?: string|null }
+  gatewayDeviceId: string|null; deviceCount: number; linkProvider: string|null /* "Operadora do link", até 60 caracteres */ }
+SiteInput { name; city?; state?; address?; latitude?; longitude?; isHeadquarters: boolean; gatewayDeviceId?: string|null; linkProvider?: string|null }
 ```
 
 ## Equipamentos
@@ -212,6 +213,48 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
   devices: { hostId; groupId; name; ip; category; sector?; snmpEnabled; snmpCommunity? }[] }
 → { sitesCreated: number; devicesCreated: number }
 ```
+
+## SLA de incidentes (menu SLA)
+Desenho: `docs/superpowers/specs/2026-12-03-sla-design.md`. Datas no fuso da empresa; `from`/`to` = `yyyy-MM-dd`, "até" inclusivo,
+de ≤ até, início não pode ser no futuro, no máximo 366 dias (senão `400 {error}` em pt-BR).
+- `GET /api/sla/report?from=&to=` → `SlaReport` — qualquer usuário logado.
+- `GET /api/sla/settings` → `SlaSettingsDto`; `PUT /api/sla/settings` `SlaSettingsDto` → `SlaSettingsDto` | `400 {error}` — Admin.
+  `measuredSince` é só leitura (ignorado no PUT). A linha de configuração (e `measuredSince`) nasce na primeira mudança de estado da
+  empresa ou no primeiro acesso à tela SLA.
+- `POST /api/sla/report/send` `{ from, to }` → `200 {ok: true}` | `200 {ok: false, error}` (erro do SMTP) | `400 {error}` — Admin;
+  envia o relatório do período para `reportRecipients` (precisa de Configurações → E-mail); limitado por frequência (mesma regra do "testar e-mail").
+O envio automático (dia 1º, mês anterior) não tem rota: roda no servidor.
+```ts
+SlaReport { tenantName; from; to; measuredSince: string; totals: SlaTotals; byLevel: SlaLevelRow[];
+  open: SlaIncidentRow[];        // abertos agora (início antes do fim do período), vencimento mais próximo primeiro
+  incidents: SlaIncidentRow[];   // incidentes contados no período, na ordem em que foram decididos
+  sites: SlaSiteRow[];           // só filiais com link (porta de entrada) definido
+  providers: SlaProviderRow[];   // só operadoras preenchidas nas filiais
+  months: { month: "yyyy-MM"; onTimePercent: number|null }[];   // até 6 meses, só desde o início da medição
+  unmonitoredHours: number;      // horas sem monitoramento (agente parado) no período
+  targets: { criticalMinutes; highMinutes; warningMinutes; businessHoursOnly: boolean; businessStart: "HH:mm"; businessEnd: "HH:mm";
+    businessDays: number[] /* 0 = domingo */; timeZoneId: string; availabilityTargetPercent: number } }  // metas atuais
+SlaTotals { onTimePercent: number|null; tiPercent: number|null; operadoraPercent: number|null;   // null = nenhum incidente contado → "—"
+  onTime: number; late: number; openCount: number; openLate: number;
+  avgResolutionMinutes: number|null;     // média do tempo de relógio dos resolvidos contados; null → "—"
+  availabilityPercent: number|null }     // null = nada medível (nenhum agente visto, período sem monitoramento, sem filiais com link, futuro) → "—"
+SlaLevelRow { level: SlaLevel; targetMinutes: number; onTime: number; late: number }
+SlaIncidentRow { id: number; siteName; deviceName; level: SlaLevel; cause: SlaCause; startedAt: string; endedAt: string|null;
+  outcome: SlaOutcome; countedMinutes: number;      // tempo contado (sem pausas por monitoramento parado / fora do horário comercial)
+  remainingMinutes: number|null; dueAt: string|null /* calculado na leitura */ }
+SlaSiteRow { siteId; siteName; provider: string|null; availabilityPercent: number|null; targetPercent: number;
+  downMinutes: number; allowedMinutes: number }   // allowedMinutes = queda permitida no período inteiro; restante = allowed − down
+SlaProviderRow { provider; sites: number; availabilityPercent: number|null; outages: number; avgRepairMinutes: number|null; late: number }
+SlaSettingsDto { criticalMinutes; highMinutes; warningMinutes: number /* 1–43200 */; businessHoursOnly: boolean;
+  businessStart: "HH:mm"; businessEnd: "HH:mm"; businessDays: number[] /* 0 = domingo; ≥ 1 dia */; timeZoneId: string;
+  availabilityTargetPercent: number /* 90–100 */; reportEnabled: boolean; reportRecipients: string|null /* até 20 e-mails */;
+  showOnTv: boolean; measuredSince?: string }
+SlaLevel = "Critical" | "High" | "Warning"            // Crítico | Alto | Atenção
+SlaCause = "Ti" | "Operadora"
+SlaOutcome = "OpenOnTime" | "OpenLate" | "OnTime" | "Late"
+```
+Campos `null` aparecem como "—" na tela e no e-mail (nunca como 0% ou 100%). Mudar as metas não altera incidentes já abertos ou
+encerrados (cada um guarda o prazo da abertura).
 
 ## Histórico
 - `GET /api/outages?days=30` →

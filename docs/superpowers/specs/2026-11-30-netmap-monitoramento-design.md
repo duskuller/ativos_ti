@@ -176,3 +176,10 @@ Layout fino das telas, mensagens exatas, estrutura de pastas, testes.
   (`DeviceGroup`: nome, ícone, monitorado) e `Device.GroupId`. Desligado = o agente não verifica e o painel não mostra.
   Os tipos novos chegam aos agentes antigos como `Other` (compatibilidade do protocolo).
 - "Unidades" passa a se chamar **Lojas** na interface.
+
+## Atualização 03/12/2026 — SLA de incidentes
+
+Cada queda vira um incidente com prazo (Crítico 4 h, Alto 8 h, Atenção 24 h), com a culpa separada entre TI e Operadora,
+tela **SLA**, relatório mensal por e-mail e quadro opcional na TV. Os limiares desta fase (5 s, 3 falhas, 2 OK, 90 s...)
+continuam valendo; o protocolo do agente não mudou. Desenho e decisões: `docs/superpowers/specs/2026-12-03-sla-design.md`;
+rotas: `docs/api-contract.md` (seção SLA); guia: `docs/instalacao/10-sla.md`.
