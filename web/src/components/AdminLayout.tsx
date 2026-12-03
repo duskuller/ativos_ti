@@ -57,6 +57,7 @@ export function AdminLayout() {
             <Icon name="logout" size={18} />
             <span>Sair</span>
           </button>
+          <a className="source-link" href="https://github.com/duskuller/ativos_ti" target="_blank" rel="noopener noreferrer" title="Licença AGPL-3.0">Software livre · código-fonte</a>
         </div>
       </aside>
       <div className="admin-content">

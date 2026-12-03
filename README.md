@@ -7,7 +7,7 @@ Monitoramento em tempo real de links, servidores e equipamentos, com painel para
 e-mail, Microsoft Teams e Telegram.
 
 [![Versão](https://img.shields.io/github/v/release/duskuller/ativos_ti?label=vers%C3%A3o&color=0071e3)](https://github.com/duskuller/ativos_ti/releases)
-[![Licença: GPL v3](https://img.shields.io/badge/licen%C3%A7a-GPLv3-248a3d)](LICENSE)
+[![Licença: AGPL v3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-248a3d)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com/)
 [![React 18](https://img.shields.io/badge/React-18-61dafb)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org/)
@@ -170,6 +170,10 @@ dotnet test
 
 ## Licença
 
-O Ativos TI é software livre, distribuído sob a **[GNU General Public License v3.0](LICENSE)**.
-Você pode usar, estudar, modificar e redistribuir. Se distribuir uma versão modificada, ela também precisa ser
-GPLv3 e vir com o código-fonte. O software é fornecido sem garantia.
+O Ativos TI é software livre, distribuído sob a **[GNU Affero General Public License v3.0](LICENSE)** (AGPL-3.0).
+
+- Você pode usar, estudar, modificar e redistribuir, inclusive dentro da sua empresa, sem custo.
+- Se distribuir uma versão modificada **ou oferecê-la a outras pessoas pela rede** (por exemplo, como serviço
+  online/SaaS), precisa disponibilizar o código-fonte dessa versão sob a mesma licença. Por isso o sistema mostra
+  o link "código-fonte" na tela de entrada e no menu.
+- O software é fornecido sem garantia.

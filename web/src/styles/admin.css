@@ -464,3 +464,8 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .temp-limits .lim-warn { color: var(--warn-ink); font-weight: 600; }
 .temp-limits .lim-down { color: var(--down-ink); font-weight: 600; }
 .device-config-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; align-self: flex-start; }
+
+/* Link para o código-fonte (exigência da licença AGPL-3.0) */
+.source-link { display: block; margin: 8px 12px 2px; font-size: 11px; color: var(--text-3, #8e8e93); text-decoration: none; }
+.source-link:hover { text-decoration: underline; }
+.source-link-login { text-align: center; margin-top: 16px; }

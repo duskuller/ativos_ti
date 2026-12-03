@@ -20,4 +20,4 @@ cd web && npm ci && npm run build
 - Mudou um comportamento? Atualize `docs/api-contract.md`, o desenho em `docs/superpowers/specs/` e os guias em `docs/instalacao/`.
 - **Nunca** envie senhas, chaves, `.env` ou `appsettings.Production.json`.
 
-Ao contribuir, você concorda que sua contribuição será distribuída sob a [GPLv3](LICENSE).
+Ao contribuir, você concorda que sua contribuição será distribuída sob a [AGPL-3.0](LICENSE).

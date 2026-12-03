@@ -22,4 +22,4 @@ com painel para a TV da TI e avisos por e-mail, Microsoft Teams e Telegram.
 
 VPS Linux: use `deploy/vps/install-vps.sh` (veja o guia `docs/instalacao/02b-instalar-em-vps.md`).
 
-Requisitos do servidor Windows: ASP.NET Core 10 Hosting Bundle e PostgreSQL 16+. Licença: GPL-3.0.
+Requisitos do servidor Windows: ASP.NET Core 10 Hosting Bundle e PostgreSQL 16+. Licença: AGPL-3.0.

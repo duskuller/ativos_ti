@@ -59,6 +59,7 @@ export function LoginPage() {
         {error && <div className="alert alert-down" role="alert">{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
       </form>
+      <a className="source-link source-link-login" href="https://github.com/duskuller/ativos_ti" target="_blank" rel="noopener noreferrer">Ativos TI · software livre (AGPL-3.0) · código-fonte</a>
     </div>
   );
 }
