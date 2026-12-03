@@ -143,6 +143,8 @@ public class Site : ITenantOwned
     /// <summary>Equipamento "porta de entrada" (roteador/firewall/link) da unidade.</summary>
     public Guid? GatewayDeviceId { get; set; }
     public string? ZabbixGroupId { get; set; }
+    /// <summary>Operadora do link da unidade (texto livre, exibido nos relatórios de SLA).</summary>
+    public string? LinkProvider { get; set; }
     public List<Device> Devices { get; set; } = [];
 }
 
@@ -258,4 +260,66 @@ public class DeviceService : ITenantOwned
     public string Name { get; set; } = "";
     public int Port { get; set; }
     public int Order { get; set; }
+}
+
+public enum SlaIncidentState { Open, Resolved, Canceled, Absorbed }
+
+/// <summary>Configuração de SLA de incidentes. Uma por empresa; criada na primeira consulta (começa a medição).</summary>
+public class SlaSettings : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public int CriticalMinutes { get; set; } = 240;
+    public int HighMinutes { get; set; } = 480;
+    public int WarningMinutes { get; set; } = 1440;
+    public bool BusinessHoursOnly { get; set; }
+    public TimeOnly BusinessStart { get; set; } = new(8, 0);
+    public TimeOnly BusinessEnd { get; set; } = new(18, 0);
+    /// <summary>Dias úteis como DayOfWeek (0 = domingo). Padrão segunda a sábado.</summary>
+    public int[] BusinessDays { get; set; } = [1, 2, 3, 4, 5, 6];
+    public string TimeZoneId { get; set; } = "America/Fortaleza";
+    public double AvailabilityTargetPercent { get; set; } = 99.5;
+    public bool ReportEnabled { get; set; }
+    public string? ReportRecipients { get; set; }
+    /// <summary>Último mês cujo relatório foi enviado, "yyyy-MM".</summary>
+    public string? LastReportMonth { get; set; }
+    public bool ShowOnTv { get; set; }
+    /// <summary>Início da medição (criação da configuração).</summary>
+    public DateTimeOffset MeasuredSince { get; set; }
+
+    public SlaCalendar ToCalendar() => new(
+        TimeZoneId, BusinessHoursOnly, BusinessStart, BusinessEnd,
+        BusinessDays.Select(d => (DayOfWeek)d).ToList());
+}
+
+/// <summary>Incidente medido pelo SLA (um por queda relevante de equipamento).</summary>
+public class SlaIncident : ITenantOwned
+{
+    public long Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid DeviceId { get; set; }
+    public Guid SiteId { get; set; }
+    public SlaLevel Level { get; set; }
+    public SlaCause Cause { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+    public int TargetMinutes { get; set; }
+    public DateTimeOffset? EscalatedAt { get; set; }
+    public int? EscalatedTargetMinutes { get; set; }
+    /// <summary>Calendário vigente na abertura (<see cref="SlaCalendar.Serialize"/>).</summary>
+    public string Calendar { get; set; } = "";
+    public SlaIncidentState State { get; set; }
+    /// <summary>Nome do equipamento no momento da abertura (relatórios continuam legíveis se ele for excluído).</summary>
+    public string DeviceName { get; set; } = "";
+
+    public SlaFacts ToFacts() => new(
+        StartedAt, EndedAt, TargetMinutes, EscalatedAt, EscalatedTargetMinutes, SlaCalendar.Parse(Calendar));
+}
+
+/// <summary>Período em que o monitoramento esteve parado (agente offline); não conta como queda do equipamento.</summary>
+public class MonitoringGap : ITenantOwned
+{
+    public long Id { get; set; }
+    public Guid TenantId { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
 }

@@ -29,6 +29,9 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<DirectorySettings> DirectorySettings => Set<DirectorySettings>();
     public DbSet<ScanJob> ScanJobs => Set<ScanJob>();
     public DbSet<DeviceService> DeviceServices => Set<DeviceService>();
+    public DbSet<SlaSettings> SlaSettings => Set<SlaSettings>();
+    public DbSet<SlaIncident> SlaIncidents => Set<SlaIncident>();
+    public DbSet<MonitoringGap> MonitoringGaps => Set<MonitoringGap>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -61,6 +64,16 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<DeviceService>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DeviceService>().HasIndex(x => x.DeviceId);
         b.Entity<Device>().HasMany(d => d.Services).WithOne().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SlaSettings>().HasKey(x => x.TenantId);
+        b.Entity<SlaSettings>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<SlaIncident>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<SlaIncident>().HasIndex(x => new { x.TenantId, x.DeviceId, x.State });
+        b.Entity<SlaIncident>().HasIndex(x => new { x.TenantId, x.StartedAt });
+        b.Entity<SlaIncident>().Property(x => x.DeviceName).HasMaxLength(200);
+        b.Entity<SlaIncident>().Property(x => x.Calendar).HasMaxLength(100);
+        b.Entity<MonitoringGap>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<MonitoringGap>().HasIndex(x => new { x.TenantId, x.StartedAt });
+        b.Entity<Site>().Property(s => s.LinkProvider).HasMaxLength(60);
         b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
     }
 }

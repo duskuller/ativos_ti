@@ -318,6 +318,30 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("DirectorySettings");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.MonitoringGap", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "StartedAt");
+
+                    b.ToTable("MonitoringGaps");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.NotificationChannel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -465,6 +489,10 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("LinkProvider")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision");
 
@@ -486,6 +514,121 @@ namespace NetMap.Server.Data.Migrations
                     b.HasIndex("TenantId");
 
                     b.ToTable("Sites");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.SlaIncident", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Calendar")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Cause")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EscalatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EscalatedTargetMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "StartedAt");
+
+                    b.HasIndex("TenantId", "DeviceId", "State");
+
+                    b.ToTable("SlaIncidents");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.SlaSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("AvailabilityTargetPercent")
+                        .HasColumnType("double precision");
+
+                    b.PrimitiveCollection<int[]>("BusinessDays")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<TimeOnly>("BusinessEnd")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<bool>("BusinessHoursOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeOnly>("BusinessStart")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<int>("CriticalMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HighMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LastReportMonth")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("MeasuredSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ReportEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReportRecipients")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("ShowOnTv")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("WarningMinutes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("SlaSettings");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.Tenant", b =>
