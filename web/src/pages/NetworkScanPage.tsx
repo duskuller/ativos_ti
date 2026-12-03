@@ -1,4 +1,4 @@
-// Equipamentos → "Procurar na rede": o agente varre uma faixa de IPs da loja e sugere o que encontrou.
+// Equipamentos → "Procurar na rede": o agente varre uma faixa de IPs da filial e sugere o que encontrou.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage, type BulkResult, type DeviceCategory, type ScanHost, type ScanView } from '../api';
@@ -20,7 +20,7 @@ export function NetworkScanPage() {
   const groups = useAsync(() => api.groups.get().catch(() => null));
   const custom = groups.data?.custom ?? [];
 
-  const [siteId, setSiteId] = useState(params.get('loja') ?? '');
+  const [siteId, setSiteId] = useState(params.get('filial') ?? '');
   const [target, setTarget] = useState('');
   const [touched, setTouched] = useState(false);
   const [scan, setScan] = useState<ScanView | null>(null);
@@ -33,7 +33,7 @@ export function NetworkScanPage() {
   const stop = useRef<() => void>();
   useEffect(() => () => stop.current?.(), []);
 
-  // Loja padrão + faixa sugerida pela porta de entrada (até a pessoa digitar outra).
+  // Filial padrão + faixa sugerida pela porta de entrada (até a pessoa digitar outra).
   useEffect(() => {
     if (!siteId && sites.data?.length) setSiteId(sites.data[0].id);
   }, [sites.data, siteId]);
@@ -56,7 +56,7 @@ export function NetworkScanPage() {
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
-    if (!siteId) return setError('Escolha a loja.');
+    if (!siteId) return setError('Escolha a filial.');
     if (!target.trim()) return setError('Informe a faixa de IPs (ex.: 10.2.1.0/24).');
     stop.current?.();
     setError(null); setScan(null); setPicks({}); setResult(null); setAddError(null);
@@ -109,13 +109,13 @@ export function NetworkScanPage() {
   return (
     <div className="page">
       <Link to="/cadastro/equipamentos" className="back-link"><Icon name="arrowLeft" size={14} /> Equipamentos</Link>
-      <PageHeader title="Procurar na rede" subtitle="O agente da loja testa cada IP da faixa (ping, portas comuns e SNMP) e sugere o tipo de cada equipamento encontrado. Nada é alterado nos equipamentos." />
+      <PageHeader title="Procurar na rede" subtitle="O agente da filial testa cada IP da faixa (ping, portas comuns e SNMP) e sugere o tipo de cada equipamento encontrado. Nada é alterado nos equipamentos." />
       {sites.error && <ErrorBox error={sites.error} onRetry={sites.reload} />}
       {sites.loading && !sites.data && <Loading />}
       {sites.data && (
         <form className="panel scan-form" onSubmit={start} noValidate>
           <div className="scan-form-row">
-            <Field label="Loja">
+            <Field label="Filial">
               <select value={siteId} onChange={(e) => { setSiteId(e.target.value); setTouched(false); }} disabled={running}>
                 {sites.data.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
@@ -148,7 +148,7 @@ export function NetworkScanPage() {
           </div>
           {scan.status === 'Failed' && <div className="alert alert-down" role="alert"><Icon name="alert" size={16} /><span>{scan.error ?? 'O agente não conseguiu concluir a varredura.'}</span></div>}
           {scan.status === 'Done' && hosts.length === 0 && (
-            <div className="empty" style={{ marginTop: 14 }}><Icon name="radar" size={28} /><h3>Nenhum equipamento respondeu nessa faixa</h3><div className="empty-body">Confira a faixa de IPs ou se o agente está na mesma rede da loja.</div></div>
+            <div className="empty" style={{ marginTop: 14 }}><Icon name="radar" size={28} /><h3>Nenhum equipamento respondeu nessa faixa</h3><div className="empty-body">Confira a faixa de IPs ou se o agente está na mesma rede da filial.</div></div>
           )}
 
           {hosts.length > 0 && (
@@ -181,7 +181,7 @@ export function NetworkScanPage() {
               <Icon name="checkCircle" size={16} />
               <span>
                 {result.created} {result.created === 1 ? 'adicionado' : 'adicionados'}{result.skipped > 0 ? `, ${result.skipped} já ${result.skipped === 1 ? 'existia' : 'existiam'}` : ''}.{' '}
-                <Link to={`/cadastro/equipamentos?unidade=${scan.siteId}`}>Ver os equipamentos de {siteName ?? 'loja'}</Link>
+                <Link to={`/cadastro/equipamentos?unidade=${scan.siteId}`}>Ver os equipamentos de {siteName ?? 'filial'}</Link>
               </span>
             </div>
           )}

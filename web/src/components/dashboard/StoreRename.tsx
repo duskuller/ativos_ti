@@ -1,4 +1,4 @@
-// Renomear loja direto no painel (só no admin; nunca na TV): lápis → campo → PATCH /api/sites/{id}/name.
+// Renomear filial direto no painel (só no admin; nunca na TV): lápis → campo → PATCH /api/sites/{id}/name.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../../api';
@@ -15,7 +15,7 @@ interface Ctx {
   save: (id: string, oldName: string, newName: string) => Promise<string | null>;
   /** Nome que acabou de ser salvo (antes do próximo snapshot chegar). */
   nameOf: (id: string, name: string) => string;
-  /** Link para o detalhe da loja (painel do admin). */
+  /** Link para o detalhe da filial (painel do admin). */
   linkTo?: (id: string) => string;
 }
 
@@ -57,7 +57,7 @@ export function RenameProvider({ enabled, linkTo, siteNames, children }: {
       const r = await api.sites.rename(id, clean);
       setOverrides((o) => ({ ...o, [id]: r?.name ?? clean }));
       setEditingId(null);
-      showToast({ id, oldName, msg: 'Nome da loja atualizado' });
+      showToast({ id, oldName, msg: 'Nome da filial atualizado' });
       return null;
     } catch (e) {
       return errorMessage(e);
@@ -98,14 +98,14 @@ export function RenameProvider({ enabled, linkTo, siteNames, children }: {
   );
 }
 
-/** Nome da loja + lápis (admin). Em edição, vira o campo de renomear. */
+/** Nome da filial + lápis (admin). Em edição, vira o campo de renomear. */
 export function StoreName({ id, name, short, suffix, className, compact }: {
   id: string; name: string; short?: boolean; suffix?: string; className?: string; compact?: boolean;
 }) {
   const r = useRename();
   const current = r.nameOf(id, name);
   if (r.enabled && r.editingId === id) return <RenameForm id={id} name={current} />;
-  const shown = (short ? current.replace(/^Loja\s+/i, '') || current : current) + (suffix ?? '');
+  const shown = (short ? current.replace(/^Filial\s+/i, '') || current : current) + (suffix ?? '');
   return (
     <div className={className}>
       {r.linkTo ? <Link className="store-link" to={r.linkTo(id)}>{shown}</Link> : <span>{shown}</span>}
@@ -139,7 +139,7 @@ function RenameForm({ id, name }: { id: string; name: string }) {
   const errId = `rename-err-${id}`;
   return (
     <form className="rename-form" onSubmit={submit} noValidate onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); r.cancel(); } }}>
-      <label className="sr-only" htmlFor={inputId}>Nome da loja</label>
+      <label className="sr-only" htmlFor={inputId}>Nome da filial</label>
       <div className="rename-row">
         <input
           id={inputId} ref={ref} value={value} maxLength={MAX} autoComplete="off"

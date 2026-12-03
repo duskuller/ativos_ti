@@ -150,7 +150,7 @@ Fica em `C:\AtivosTI\server\appsettings.Production.json`. Exemplo do que o scrip
 | `App:PublicUrl` | Endereço que as pessoas digitam. Usado no link da TV e nos links dos avisos. |
 | `Security:AllowPrivateOutbound` | `true` na empresa: o servidor pode acessar endereços internos (ex.: Zabbix em `10.x`). |
 | `Security:TeamsAllowedHosts` | Endereços aceitos para o webhook do Teams (Workflows). Não mude sem motivo. |
-| `Demo:Enabled` | `true` cria lojas de exemplo e simula quedas. **Só para demonstração — nunca em produção.** |
+| `Demo:Enabled` | `true` cria filiais de exemplo e simula quedas. **Só para demonstração — nunca em produção.** |
 
 Não estão no arquivo porque agora se configuram **na tela**: servidor de e-mail (**Configurações → E-mail**),
 canais de aviso (**Avisos**), usuários e Active Directory (**Configurações**). Se o arquivo tiver uma seção

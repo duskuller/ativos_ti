@@ -299,7 +299,7 @@ public static class AdminEndpoints
         admin.MapPost("/devices/bulk", async (BulkInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
         {
             var tenantId = Tenant(u);
-            if (!await db.Sites.AnyAsync(s => s.Id == input.SiteId)) return Problem("Loja não encontrada.");
+            if (!await db.Sites.AnyAsync(s => s.Id == input.SiteId)) return Problem("Filial não encontrada.");
             if ((input.Devices?.Count ?? 0) is 0 or > 1024) return Problem("Selecione de 1 a 1024 equipamentos.");
             var existing = (await db.Devices.Where(d => d.SiteId == input.SiteId).Select(d => d.Ip).ToListAsync()).ToHashSet();
             var groups = (await db.DeviceGroups.Select(g => g.Id).ToListAsync()).ToHashSet();
@@ -330,7 +330,7 @@ public static class AdminEndpoints
         admin.MapPost("/scans", async (ScanInput input, AppDb db, ClaimsPrincipal u) =>
         {
             var tenantId = Tenant(u);
-            if (!await db.Sites.AnyAsync(s => s.Id == input.SiteId)) return Problem("Loja não encontrada.");
+            if (!await db.Sites.AnyAsync(s => s.Id == input.SiteId)) return Problem("Filial não encontrada.");
             if (!Discovery.TryExpand(input.Target, out var ips, out var err)) return Problem(err!);
             var now = DateTimeOffset.UtcNow;
             if (!await db.Agents.AnyAsync(a => a.LastSeen != null && a.LastSeen > now - DashboardBuilder.AgentOfflineAfter))
@@ -359,7 +359,7 @@ public static class AdminEndpoints
 
     public sealed record DirectoryTestBody(DirectoryInput Settings, string Username, string Password);
 
-    /// <summary>Varredura com os resultados e a marcação dos IPs que já estão cadastrados na loja.</summary>
+    /// <summary>Varredura com os resultados e a marcação dos IPs que já estão cadastrados na filial.</summary>
     private static async Task<object> ScanViewAsync(AppDb db, ScanJob job)
     {
         var hosts = job.ResultsJson is null ? [] : JsonSerializer.Deserialize<List<DiscoveredHost>>(job.ResultsJson, JsonDefaults.Options) ?? [];

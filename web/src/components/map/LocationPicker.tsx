@@ -24,8 +24,8 @@ export function LocationPicker({ lat, lon, onPick }: Props) {
           <CircleMarker center={[lat!, lon!]} radius={9} pathOptions={{ color: '#ffffff', weight: 2.5, fillColor: '#007aff', fillOpacity: 1 }} />
         )}
       </MapContainer>
-      {!has && <div className="picker-hint" aria-hidden><span>Clique no mapa para marcar a loja</span></div>}
-      <small className="help">{has ? 'Clique em outro ponto para ajustar a posição.' : 'Clique no mapa para marcar onde fica a loja.'}</small>
+      {!has && <div className="picker-hint" aria-hidden><span>Clique no mapa para marcar a filial</span></div>}
+      <small className="help">{has ? 'Clique em outro ponto para ajustar a posição.' : 'Clique no mapa para marcar onde fica a filial.'}</small>
     </div>
   );
 }

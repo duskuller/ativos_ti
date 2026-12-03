@@ -107,14 +107,14 @@ public class MonitoringAndNamesTests
     [Theory]
     [InlineData("", "Informe um nome")]
     [InlineData("   ", "Informe um nome")]
-    [InlineData("loja sao luis", "Já existe uma loja com esse nome")]
-    [InlineData("Uma loja com um nome comprido demais para caber", "Use no máximo 40 caracteres")]
+    [InlineData("filial sao luis", "Já existe uma filial com esse nome")]
+    [InlineData("Uma filial com um nome comprido demais para caber", "Use no máximo 40 caracteres")]
     [InlineData("Recife – Boa Viagem", null)]
     public void Store_rename_rules(string name, string? error) =>
-        Assert.Equal(error, SiteNames.Validate(name, ["Loja São Luís", "Loja Natal"]));
+        Assert.Equal(error, SiteNames.Validate(name, ["Filial São Luís", "Filial Natal"]));
 
     [Fact]
-    public void Rename_cleans_spaces() => Assert.Equal("Loja Recife Centro", SiteNames.Clean("  Loja   Recife Centro "));
+    public void Rename_cleans_spaces() => Assert.Equal("Filial Recife Centro", SiteNames.Clean("  Filial   Recife Centro "));
 
     [Fact]
     public void Alerts_group_by_site_id_even_after_rename()
@@ -122,7 +122,7 @@ public class MonitoringAndNamesTests
         var t = Guid.NewGuid(); var site = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
         var events = new List<NotifyEvent>
         {
-            new(t, NotifyKind.LinkDown, "Loja Recife", "LINK FORA – Loja Recife", "", now, SiteId: site),
+            new(t, NotifyKind.LinkDown, "Filial Recife", "LINK FORA – Filial Recife", "", now, SiteId: site),
             new(t, NotifyKind.LinkUp, "Recife Boa Viagem", "Link normalizado – Recife Boa Viagem", "", now.AddSeconds(5), SiteId: site),
         };
         var result = NotificationDispatcher.Collapse(events);
@@ -134,7 +134,7 @@ public class MonitoringAndNamesTests
     [InlineData("BALANCA-ACOUGUE-01", DeviceCategory.Scale)]
     [InlineData("Leitor Caixa 3", DeviceCategory.BarcodeReader)]
     [InlineData("PDV-CAIXA-02", DeviceCategory.Pos)]
-    [InlineData("NOBREAK-LOJA-RECIFE", DeviceCategory.Ups)]
+    [InlineData("NOBREAK-FILIAL-RECIFE", DeviceCategory.Ups)]
     [InlineData("NVR-MATRIZ", DeviceCategory.Recorder)]
     [InlineData("SAT-CAIXA-01", DeviceCategory.FiscalSat)]
     [InlineData("Relogio de Ponto Entrada", DeviceCategory.TimeClock)]
@@ -149,7 +149,7 @@ public class AlertLevelTests
 {
     private static readonly Guid T = Guid.NewGuid();
     private static NotifyEvent Ev(NotifyKind k, AlertLevel l, string subject = "d1") =>
-        new(T, k, "Loja X", "t", "d", DateTimeOffset.UtcNow, subject, Guid.NewGuid(), l);
+        new(T, k, "Filial X", "t", "d", DateTimeOffset.UtcNow, subject, Guid.NewGuid(), l);
 
     [Fact]
     public void Channel_receives_only_chosen_levels_and_optionally_recoveries()

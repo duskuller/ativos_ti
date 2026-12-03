@@ -1,4 +1,4 @@
-// Equipamentos → "Adicionar por IP": loja + IP (+ nome e tipo opcionais). "Detectar automaticamente"
+// Equipamentos → "Adicionar por IP": filial + IP (+ nome e tipo opcionais). "Detectar automaticamente"
 // pede ao agente para olhar o IP (POST /api/scans com um único IP) e sugere tipo e nome.
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, type DeviceCategory, type ScanHost, type SiteDto } from '../api';
@@ -29,7 +29,7 @@ export function QuickAddDevice({ sites, defaultSiteId, onAdded }: { sites: SiteD
         setIp(''); setName(''); setKind('auto');
         onAdded();
       } else {
-        setMsg({ tone: 'warn', text: 'IP já cadastrado nesta loja.' });
+        setMsg({ tone: 'warn', text: 'IP já cadastrado nesta filial.' });
       }
     } catch (e) {
       setMsg({ tone: 'down', text: errorMessage(e) });
@@ -42,7 +42,7 @@ export function QuickAddDevice({ sites, defaultSiteId, onAdded }: { sites: SiteD
     e.preventDefault();
     setMsg(null);
     const target = ip.trim();
-    if (!siteId) return setMsg({ tone: 'down', text: 'Escolha a loja.' });
+    if (!siteId) return setMsg({ tone: 'down', text: 'Escolha a filial.' });
     if (!IPV4.test(target)) return setMsg({ tone: 'down', text: 'Informe um IP válido (ex.: 10.2.1.50).' });
     if (kind !== 'auto') return create(kind, name.trim());
 
@@ -57,7 +57,7 @@ export function QuickAddDevice({ sites, defaultSiteId, onAdded }: { sites: SiteD
           const h: ScanHost | undefined = s.hosts[0];
           setPhase('idle');
           if (!h) { setMsg({ tone: 'warn', text: 'Nenhuma resposta nesse IP — escolha o tipo e clique em Adicionar.' }); setKind('Other'); return; }
-          if (h.existingName) { setMsg({ tone: 'warn', text: `IP já cadastrado nesta loja: ${h.existingName}.` }); return; }
+          if (h.existingName) { setMsg({ tone: 'warn', text: `IP já cadastrado nesta filial: ${h.existingName}.` }); return; }
           setKind(h.suggestedCategory);
           const n = name.trim() || h.suggestedName;
           setName(n);
@@ -77,7 +77,7 @@ export function QuickAddDevice({ sites, defaultSiteId, onAdded }: { sites: SiteD
     <form className="quick-add" onSubmit={submit} noValidate aria-label="Adicionar equipamento por IP">
       <div className="quick-add-title"><Icon name="plus" size={15} /> Adicionar por IP</div>
       <div className="quick-add-row">
-        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label="Loja" disabled={busy}>
+        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label="Filial" disabled={busy}>
           {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <input className="mono qa-ip" value={ip} onChange={(e) => { setIp(e.target.value); setMsg(null); }} placeholder="IP (ex.: 10.2.1.50)" aria-label="IP" spellCheck={false} autoComplete="off" disabled={busy} />

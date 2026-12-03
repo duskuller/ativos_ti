@@ -17,7 +17,7 @@ interface Props {
   snapshot: DashboardSnapshot;
   connection: RealtimeState;
   tv: boolean;
-  /** Admin: mostra o lápis para renomear lojas (nunca na TV). */
+  /** Admin: mostra o lápis para renomear filiais (nunca na TV). */
   canRename?: boolean;
   onSiteClick?: (site: SiteView) => void;
   siteLink?: (id: string) => string;
@@ -48,7 +48,7 @@ function useRootScale(cls: string) {
 }
 
 /**
- * TV: se o conteúdo não couber na tela (muitas lojas com problema), reduz a escala (variável --fit no <html>)
+ * TV: se o conteúdo não couber na tela (muitas filiais com problema), reduz a escala (variável --fit no <html>)
  * até caber — a TV nunca precisa rolar. Recalcula a cada snapshot, troca de visão e redimensionamento.
  */
 function useFitToScreen(enabled: boolean, deps: unknown[]) {
@@ -128,19 +128,19 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
   let headline: ReactNode;
   let calm = false;
   if (total === 0) {
-    headline = 'Nenhuma loja cadastrada';
+    headline = 'Nenhuma filial cadastrada';
   } else if (!monitoringOk) {
     headline = <><em>Monitoramento parado</em></>;
   } else if (problems > 0) {
     headline = view === 'completa'
-      ? <><em>{problems} de {total} {total === 1 ? 'loja' : 'lojas'}</em> com problema</>
-      : problems === 1 ? <><em>1 loja</em> precisa de atenção</> : <><em>{problems} lojas</em> precisam de atenção</>;
+      ? <><em>{problems} de {total} {total === 1 ? 'filial' : 'filiais'}</em> com problema</>
+      : problems === 1 ? <><em>1 filial</em> precisa de atenção</> : <><em>{problems} filiais</em> precisam de atenção</>;
   } else if (noData > 0) {
     calm = true;
-    headline = <><em>{total - noData} de {total} lojas</em> operando</>;
+    headline = <><em>{total - noData} de {total} filiais</em> operando</>;
   } else {
     calm = true;
-    headline = total === 1 ? <>A <em>loja</em> está operando</> : <>Todas as <em>{total} lojas</em> operando</>;
+    headline = total === 1 ? <>A <em>filial</em> está operando</> : <>Todas as <em>{total} filiais</em> operando</>;
   }
 
   useRootScale(tv ? 'dash-scale-tv' : 'dash-scale-admin');
@@ -161,8 +161,8 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
         <div className="allgood empty">
           <div>
             <div className="allgood-icon neutral"><Icon name="building" /></div>
-            <h2>Nenhuma loja cadastrada ainda</h2>
-            {!tv && <p>Cadastre em <b>Lojas</b> e <b>Equipamentos</b> no menu ao lado.</p>}
+            <h2>Nenhuma filial cadastrada ainda</h2>
+            {!tv && <p>Cadastre em <b>Filiais</b> e <b>Equipamentos</b> no menu ao lado.</p>}
           </div>
         </div>
       ) : (

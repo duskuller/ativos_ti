@@ -60,59 +60,59 @@ public static class DemoData
     private static readonly (string Name, string City, string Uf, double Lat, double Lon, bool Hq)[] Sites =
     [
         ("Matriz Fortaleza", "Fortaleza", "CE", -3.7319, -38.5267, true),
-        ("Loja Recife", "Recife", "PE", -8.0476, -34.8770, false),
-        ("Loja Natal", "Natal", "RN", -5.7945, -35.2110, false),
-        ("Loja João Pessoa", "João Pessoa", "PB", -7.1195, -34.8450, false),
-        ("Loja Salvador", "Salvador", "BA", -12.9714, -38.5014, false),
-        ("Loja Maceió", "Maceió", "AL", -9.6658, -35.7350, false),
-        ("Loja Aracaju", "Aracaju", "SE", -10.9472, -37.0731, false),
-        ("Loja Teresina", "Teresina", "PI", -5.0892, -42.8019, false),
-        ("Loja São Luís", "São Luís", "MA", -2.5307, -44.3068, false),
-        ("Loja Campina Grande", "Campina Grande", "PB", -7.2307, -35.8817, false),
-        ("Loja Juazeiro do Norte", "Juazeiro do Norte", "CE", -7.2131, -39.3151, false),
-        ("Loja Petrolina", "Petrolina", "PE", -9.3891, -40.5030, false),
-        ("Loja Fortaleza Aldeota", "Fortaleza", "CE", -3.7372, -38.4997, false),
-        ("Loja Fortaleza Messejana", "Fortaleza", "CE", -3.8317, -38.492, false),
-        ("Loja Caucaia", "Caucaia", "CE", -3.7361, -38.6531, false),
-        ("Loja Maracanaú", "Maracanaú", "CE", -3.877, -38.6256, false),
-        ("Loja Sobral", "Sobral", "CE", -3.688, -40.3497, false),
-        ("Loja Crato", "Crato", "CE", -7.2342, -39.4094, false),
-        ("Loja Iguatu", "Iguatu", "CE", -6.3611, -39.2989, false),
-        ("Loja Mossoró", "Mossoró", "RN", -5.1878, -37.3442, false),
-        ("Loja Parnamirim", "Parnamirim", "RN", -5.9156, -35.2628, false),
-        ("Loja Caicó", "Caicó", "RN", -6.4594, -37.0975, false),
-        ("Loja Patos", "Patos", "PB", -7.0244, -37.28, false),
-        ("Loja Sousa", "Sousa", "PB", -6.7592, -38.2311, false),
-        ("Loja Bayeux", "Bayeux", "PB", -7.1253, -34.9322, false),
-        ("Loja Olinda", "Olinda", "PE", -8.0089, -34.8553, false),
-        ("Loja Jaboatão", "Jaboatão dos Guararapes", "PE", -8.113, -35.015, false),
-        ("Loja Caruaru", "Caruaru", "PE", -8.2828, -35.9761, false),
-        ("Loja Garanhuns", "Garanhuns", "PE", -8.8828, -36.4969, false),
-        ("Loja Paulista", "Paulista", "PE", -7.9408, -34.8731, false),
-        ("Loja Arapiraca", "Arapiraca", "AL", -9.7525, -36.6611, false),
-        ("Loja Palmeira dos Índios", "Palmeira dos Índios", "AL", -9.4072, -36.6283, false),
-        ("Loja Lagarto", "Lagarto", "SE", -10.9172, -37.6503, false),
-        ("Loja Itabaiana", "Itabaiana", "SE", -10.685, -37.4253, false),
-        ("Loja Feira de Santana", "Feira de Santana", "BA", -12.2664, -38.9663, false),
-        ("Loja Vitória da Conquista", "Vitória da Conquista", "BA", -14.8619, -40.8444, false),
-        ("Loja Camaçari", "Camaçari", "BA", -12.6996, -38.3263, false),
-        ("Loja Ilhéus", "Ilhéus", "BA", -14.7936, -39.0464, false),
-        ("Loja Itabuna", "Itabuna", "BA", -14.7856, -39.2803, false),
-        ("Loja Barreiras", "Barreiras", "BA", -12.1528, -44.99, false),
-        ("Loja Juazeiro", "Juazeiro", "BA", -9.4111, -40.4986, false),
-        ("Loja Lauro de Freitas", "Lauro de Freitas", "BA", -12.8944, -38.3272, false),
-        ("Loja Parnaíba", "Parnaíba", "PI", -2.9047, -41.7767, false),
-        ("Loja Picos", "Picos", "PI", -7.0769, -41.4669, false),
-        ("Loja Floriano", "Floriano", "PI", -6.7669, -43.0228, false),
-        ("Loja Imperatriz", "Imperatriz", "MA", -5.5264, -47.4919, false),
-        ("Loja Caxias", "Caxias", "MA", -4.8589, -43.3561, false),
-        ("Loja Timon", "Timon", "MA", -5.0942, -42.8369, false),
-        ("Loja Bacabal", "Bacabal", "MA", -4.225, -44.78, false),
-        ("Loja Codó", "Codó", "MA", -4.4553, -43.8856, false),
-        ("Loja Santa Inês", "Santa Inês", "MA", -3.6667, -45.38, false),
-        ("Loja Balsas", "Balsas", "MA", -7.5325, -46.0356, false),
-        ("Loja Fortaleza Benfica", "Fortaleza", "CE", -3.7425, -38.5381, false),
-        ("Loja Aracaju Jardins", "Aracaju", "SE", -10.9425, -37.0606, false),
+        ("Filial Recife", "Recife", "PE", -8.0476, -34.8770, false),
+        ("Filial Natal", "Natal", "RN", -5.7945, -35.2110, false),
+        ("Filial João Pessoa", "João Pessoa", "PB", -7.1195, -34.8450, false),
+        ("Filial Salvador", "Salvador", "BA", -12.9714, -38.5014, false),
+        ("Filial Maceió", "Maceió", "AL", -9.6658, -35.7350, false),
+        ("Filial Aracaju", "Aracaju", "SE", -10.9472, -37.0731, false),
+        ("Filial Teresina", "Teresina", "PI", -5.0892, -42.8019, false),
+        ("Filial São Luís", "São Luís", "MA", -2.5307, -44.3068, false),
+        ("Filial Campina Grande", "Campina Grande", "PB", -7.2307, -35.8817, false),
+        ("Filial Juazeiro do Norte", "Juazeiro do Norte", "CE", -7.2131, -39.3151, false),
+        ("Filial Petrolina", "Petrolina", "PE", -9.3891, -40.5030, false),
+        ("Filial Fortaleza Aldeota", "Fortaleza", "CE", -3.7372, -38.4997, false),
+        ("Filial Fortaleza Messejana", "Fortaleza", "CE", -3.8317, -38.492, false),
+        ("Filial Caucaia", "Caucaia", "CE", -3.7361, -38.6531, false),
+        ("Filial Maracanaú", "Maracanaú", "CE", -3.877, -38.6256, false),
+        ("Filial Sobral", "Sobral", "CE", -3.688, -40.3497, false),
+        ("Filial Crato", "Crato", "CE", -7.2342, -39.4094, false),
+        ("Filial Iguatu", "Iguatu", "CE", -6.3611, -39.2989, false),
+        ("Filial Mossoró", "Mossoró", "RN", -5.1878, -37.3442, false),
+        ("Filial Parnamirim", "Parnamirim", "RN", -5.9156, -35.2628, false),
+        ("Filial Caicó", "Caicó", "RN", -6.4594, -37.0975, false),
+        ("Filial Patos", "Patos", "PB", -7.0244, -37.28, false),
+        ("Filial Sousa", "Sousa", "PB", -6.7592, -38.2311, false),
+        ("Filial Bayeux", "Bayeux", "PB", -7.1253, -34.9322, false),
+        ("Filial Olinda", "Olinda", "PE", -8.0089, -34.8553, false),
+        ("Filial Jaboatão", "Jaboatão dos Guararapes", "PE", -8.113, -35.015, false),
+        ("Filial Caruaru", "Caruaru", "PE", -8.2828, -35.9761, false),
+        ("Filial Garanhuns", "Garanhuns", "PE", -8.8828, -36.4969, false),
+        ("Filial Paulista", "Paulista", "PE", -7.9408, -34.8731, false),
+        ("Filial Arapiraca", "Arapiraca", "AL", -9.7525, -36.6611, false),
+        ("Filial Palmeira dos Índios", "Palmeira dos Índios", "AL", -9.4072, -36.6283, false),
+        ("Filial Lagarto", "Lagarto", "SE", -10.9172, -37.6503, false),
+        ("Filial Itabaiana", "Itabaiana", "SE", -10.685, -37.4253, false),
+        ("Filial Feira de Santana", "Feira de Santana", "BA", -12.2664, -38.9663, false),
+        ("Filial Vitória da Conquista", "Vitória da Conquista", "BA", -14.8619, -40.8444, false),
+        ("Filial Camaçari", "Camaçari", "BA", -12.6996, -38.3263, false),
+        ("Filial Ilhéus", "Ilhéus", "BA", -14.7936, -39.0464, false),
+        ("Filial Itabuna", "Itabuna", "BA", -14.7856, -39.2803, false),
+        ("Filial Barreiras", "Barreiras", "BA", -12.1528, -44.99, false),
+        ("Filial Juazeiro", "Juazeiro", "BA", -9.4111, -40.4986, false),
+        ("Filial Lauro de Freitas", "Lauro de Freitas", "BA", -12.8944, -38.3272, false),
+        ("Filial Parnaíba", "Parnaíba", "PI", -2.9047, -41.7767, false),
+        ("Filial Picos", "Picos", "PI", -7.0769, -41.4669, false),
+        ("Filial Floriano", "Floriano", "PI", -6.7669, -43.0228, false),
+        ("Filial Imperatriz", "Imperatriz", "MA", -5.5264, -47.4919, false),
+        ("Filial Caxias", "Caxias", "MA", -4.8589, -43.3561, false),
+        ("Filial Timon", "Timon", "MA", -5.0942, -42.8369, false),
+        ("Filial Bacabal", "Bacabal", "MA", -4.225, -44.78, false),
+        ("Filial Codó", "Codó", "MA", -4.4553, -43.8856, false),
+        ("Filial Santa Inês", "Santa Inês", "MA", -3.6667, -45.38, false),
+        ("Filial Balsas", "Balsas", "MA", -7.5325, -46.0356, false),
+        ("Filial Fortaleza Benfica", "Fortaleza", "CE", -3.7425, -38.5381, false),
+        ("Filial Aracaju Jardins", "Aracaju", "SE", -10.9425, -37.0606, false),
     ];
 
     private static readonly string[] Sectors = ["Financeiro", "Recepção", "Comercial", "RH", "Estoque", "Diretoria"];
@@ -143,7 +143,7 @@ public static class DemoData
                 };
                 d.State = new DeviceState
                 {
-                    // Petrolina simula uma loja sem dados (agente ainda não alcança).
+                    // Petrolina simula uma filial sem dados (agente ainda não alcança).
                     DeviceId = d.Id, TenantId = tenantId, Status = s.City == "Petrolina" ? DeviceStatus.Unknown : DeviceStatus.Up,
                     LatencyMs = Math.Round(5 + rnd.NextDouble() * 40, 1), LossPercent = 0,
                     Since = now.AddDays(-3), LastUpdate = now,
@@ -181,9 +181,9 @@ public static class DemoData
                 Add("SAT Caixa 1", DeviceCategory.FiscalSat, $"{net}.35", "Caixa");
                 Add("Balança Açougue", DeviceCategory.Scale, $"{net}.40", "Açougue");
                 Add("Leitor Caixa 1", DeviceCategory.BarcodeReader, $"{net}.45", "Caixa");
-                Add("TV Ofertas", DeviceCategory.Tv, $"{net}.48", "Loja");
+                Add("TV Ofertas", DeviceCategory.Tv, $"{net}.48", "Filial");
             }
-            // Nobreak em todas as lojas (lido por SNMP).
+            // Nobreak em todas as filiais (lido por SNMP).
             var ups = Add(s.Hq ? "Nobreak CPD" : "Nobreak Rack", DeviceCategory.Ups, $"{net}.5", "TI", s.Hq);
             ups.SnmpEnabled = true; ups.SnmpCommunity = "public";
             if (s.Hq)
@@ -274,7 +274,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         Set(d => d.Site!.City == "Maceió" && d.Category == DeviceCategory.IpPhone, DeviceStatus.Down, "Sem resposta (ping e porta 5060)", 41,
             new DeviceDetails(PortDiagnosis: "Porta 7 do switch SW-MAC-01 ativa, mas o equipamento não responde → provável travamento ou IP alterado"));
 
-        // Nobreak na bateria numa loja e CPD esquentando (demonstração).
+        // Nobreak na bateria numa filial e CPD esquentando (demonstração).
         Set(d => d.Site!.City == "Caruaru" && d.Category == DeviceCategory.Ups, DeviceStatus.Down,
             "Nobreak na bateria (queda de energia) · 78% · 23 min", 6,
             new DeviceDetails(Power: new PowerStatus(true, "Normal", 78, 23, 360)));

@@ -1,4 +1,4 @@
-// Painel dentro do admin ("/"): clicar numa loja abre o detalhe; o admin pode renomear lojas.
+// Painel dentro do admin ("/"): clicar numa filial abre o detalhe; o admin pode renomear filiais.
 import { useNavigate } from 'react-router-dom';
 import { DashboardView } from '../components/dashboard/DashboardView';
 import { useDashboard } from '../lib/useDashboard';

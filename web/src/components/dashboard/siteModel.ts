@@ -1,9 +1,9 @@
-// Regras de apresentação das lojas no painel (Destaques / Completa): gravidade, ordem estável, textos.
+// Regras de apresentação das filiais no painel (Destaques / Completa): gravidade, ordem estável, textos.
 import { useMemo, useRef } from 'react';
 import type { DashboardSnapshot, DeviceStatus, GroupDef, SiteItemView, SiteView } from '../../api/types';
 import { DEVICE_STATUS_LABELS } from '../../lib/labels';
 
-/** Tom visual da loja: down = link fora ou item fora; warn = só alertas; ok; nodata = sem dados. */
+/** Tom visual da filial: down = link fora ou item fora; warn = só alertas; ok; nodata = sem dados. */
 export type SiteTone = 'down' | 'warn' | 'ok' | 'nodata';
 
 export const itemsOf = (s: SiteView): SiteItemView[] => s.items ?? [];
@@ -12,7 +12,7 @@ export function isProblem(s: SiteView) {
   return s.status === 'LinkDown' || s.status === 'Warning';
 }
 
-/** Pior item (para o selo): vermelho se a loja está com link fora ou algum item está Fora. */
+/** Pior item (para o selo): vermelho se a filial está com link fora ou algum item está Fora. */
 export function siteTone(s: SiteView): SiteTone {
   if (s.status === 'LinkDown') return 'down';
   if (s.status === 'Warning') return itemsOf(s).some((i) => i.status === 'Down') ? 'down' : 'warn';
@@ -35,15 +35,15 @@ export const itemTone = (i: SiteItemView): 'down' | 'warn' => (i.status === 'Dow
 /** Motivo exibido para um item (o servidor manda o texto pronto; senão, o status). */
 export const itemReason = (i: SiteItemView) => i.reason || DEVICE_STATUS_LABELS[i.status as DeviceStatus];
 
-/** "Loja Natal" → "Natal" (só para exibir nos blocos compactos). */
-export const shortName = (name: string) => name.replace(/^Loja\s+/i, '') || name;
+/** "Filial Natal" → "Natal" (só para exibir nos blocos compactos). */
+export const shortName = (name: string) => name.replace(/^Filial\s+/i, '') || name;
 
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
 
 const HOLD_MS = 120_000;
 
 /**
- * Ordena as lojas por gravidade com estabilidade: quem PIORA sobe na hora; quem MELHORA mantém
+ * Ordena as filiais por gravidade com estabilidade: quem PIORA sobe na hora; quem MELHORA mantém
  * a posição anterior por 120 s antes de descer (evita a TV "pulando" quando algo oscila).
  */
 export function useStableOrder(sites: SiteView[], now: number): SiteView[] {
@@ -98,7 +98,7 @@ export function fmtMinAgo(iso: string | null | undefined, now: number): string {
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Item que representa o link da loja (porta de entrada), se houver. */
+/** Item que representa o link da filial (porta de entrada), se houver. */
 export const gatewayItem = (s: SiteView) => itemsOf(s).find((i) => i.isGateway) ?? null;
 
 /** Subtítulo do cartão (Destaques). */

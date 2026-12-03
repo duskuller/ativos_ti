@@ -1,4 +1,4 @@
-// Visão "Completa": todas as lojas — com problema em cartões com subcategorias, as ok em blocos verdes.
+// Visão "Completa": todas as filiais — com problema em cartões com subcategorias, as ok em blocos verdes.
 import type { DashboardSnapshot, GroupDef, SiteGroupView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -25,7 +25,7 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
       {problems.length > 0 && (
         <>
           <h2 className="section-h">Com problema <span className="count">{problems.length}</span></h2>
-          <section className="full-problems" aria-label="Lojas com problema">
+          <section className="full-problems" aria-label="Filiais com problema">
             {problems.map((s) => <FullCard key={s.id} site={s} groups={groups} now={now} />)}
           </section>
         </>
@@ -34,7 +34,7 @@ export function FullView({ snapshot, sites, groups, now }: Props) {
       {rest.length > 0 && (
         <>
           <h2 className="section-h">{okCount > 0 ? 'Operando normalmente' : 'Sem dados'} <span className="count">{okCount > 0 ? okCount : rest.length}</span></h2>
-          <section className="mini-grid" aria-label="Lojas sem problema">
+          <section className="mini-grid" aria-label="Filiais sem problema">
             {rest.map((s) => {
               const nodata = s.status !== 'Ok';
               return (

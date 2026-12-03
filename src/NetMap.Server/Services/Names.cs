@@ -3,7 +3,7 @@ using System.Text;
 
 namespace NetMap.Server.Services;
 
-/// <summary>Regras para nomes de loja (renomear) e de grupos.</summary>
+/// <summary>Regras para nomes de filial (renomear) e de grupos.</summary>
 public static class SiteNames
 {
     public const int MaxLength = 40;
@@ -20,13 +20,13 @@ public static class SiteNames
         return sb.ToString().ToLowerInvariant();
     }
 
-    public static string? Validate(string? name, IEnumerable<string> otherNames, string what = "loja")
+    public static string? Validate(string? name, IEnumerable<string> otherNames, string what = "filial")
     {
         var n = Clean(name);
         if (n.Length == 0) return "Informe um nome";
         if (n.Length > MaxLength) return $"Use no máximo {MaxLength} caracteres";
         var key = Normalize(n);
-        if (otherNames.Any(o => Normalize(o) == key)) return $"Já existe {(what == "loja" ? "uma loja" : "um grupo")} com esse nome";
+        if (otherNames.Any(o => Normalize(o) == key)) return $"Já existe {(what == "filial" ? "uma filial" : "um grupo")} com esse nome";
         return null;
     }
 }

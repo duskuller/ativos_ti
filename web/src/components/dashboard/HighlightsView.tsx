@@ -1,4 +1,4 @@
-// Visão "Destaques": manchete do problema mais grave → lojas que precisam de atenção → faixa das lojas ok.
+// Visão "Destaques": manchete do problema mais grave → filiais que precisam de atenção → faixa das filiais ok.
 import type { DashboardSnapshot, GroupDef, SiteItemView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -49,8 +49,8 @@ export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: P
       {attention.length > 0 && (
         <>
           <h2 className="section-h">Precisam de atenção <span className="count">{attention.length}</span></h2>
-          {/* Muitas lojas ao mesmo tempo (ex.: queda geral da operadora): cartões compactos, sem a lista de itens. */}
-          <section className={`attention${attention.length > 10 ? ' compact' : ''}`} aria-label="Lojas que precisam de atenção">
+          {/* Muitas filiais ao mesmo tempo (ex.: queda geral da operadora): cartões compactos, sem a lista de itens. */}
+          <section className={`attention${attention.length > 10 ? ' compact' : ''}`} aria-label="Filiais que precisam de atenção">
             {attention.map((s) => <AttentionCard key={s.id} site={s} groups={groups} now={now} max={attention.length > 10 ? 0 : attention.length > 5 ? 2 : 3} />)}
           </section>
         </>
@@ -138,7 +138,7 @@ function OkBand({ title, count, sites }: { title: string; count: number; sites: 
   return (
     <div className="ok-wrap">
       <h2 className="section-h">{title} <span className="count">{count}</span></h2>
-      <section className="ok-band" aria-label="Lojas sem problema">
+      <section className="ok-band" aria-label="Filiais sem problema">
         {sites.map((s) => {
           const nodata = s.status !== 'Ok';
           return (

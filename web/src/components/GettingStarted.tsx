@@ -31,9 +31,9 @@ export function GettingStarted() {
     s.gatewayDeviceId || devices.some((d) => d.siteId === s.id && d.isGateway));
 
   const steps = [
-    { done: sites.length > 0, label: 'Cadastrar a matriz e as lojas', to: '/cadastro/unidades' },
+    { done: sites.length > 0, label: 'Cadastrar a matriz e as filiais', to: '/cadastro/unidades' },
     { done: devices.length > 0, label: 'Cadastrar os equipamentos (nome + IP)', to: '/cadastro/equipamentos?novo=1' },
-    { done: gatewaysOk, label: 'Marcar a porta de entrada (link) de cada loja', to: '/cadastro/unidades' },
+    { done: gatewaysOk, label: 'Marcar a porta de entrada (link) de cada filial', to: '/cadastro/unidades' },
     { done: agents.some((a) => a.online), label: agents.length > 0 ? 'Instalar o agente (aguardando o primeiro sinal)' : 'Gerar a chave e instalar o agente', to: '/cadastro/agentes' },
     { done: channels.length > 0, label: 'Configurar avisos (e-mail, Teams ou Telegram)', to: '/cadastro/avisos' },
     { done: readFlag(TV_DONE_KEY), label: 'Abrir o painel na TV', to: '/configuracoes' },

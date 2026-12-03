@@ -7,7 +7,7 @@ import { Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader, Switch } from
 import { useAsync } from '../lib/useAsync';
 
 export const LEVELS: { key: AlertLevel; label: string; tone: string; help: ReactNode }[] = [
-  { key: 'Critical', label: 'Crítico', tone: 'critical', help: 'Link de loja fora, equipamento marcado como crítico fora, monitoramento parado.' },
+  { key: 'Critical', label: 'Crítico', tone: 'critical', help: 'Link de filial fora, equipamento marcado como crítico fora, monitoramento parado.' },
   { key: 'High', label: 'Alto', tone: 'high', help: 'Qualquer outro equipamento fora (pode gerar mais mensagens).' },
   { key: 'Warning', label: 'Atenção', tone: 'attention', help: 'Impressora sem papel/toner, link lento ou com perda.' },
 ];

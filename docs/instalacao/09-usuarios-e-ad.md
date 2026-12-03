@@ -9,7 +9,7 @@ Cada pessoa deve ter o **próprio acesso** ao Ativos TI. Há dois jeitos, que po
 
 | Perfil | O que pode fazer |
 |---|---|
-| **Administrador** | Tudo: lojas, equipamentos, avisos, agentes, configurações, usuários. |
+| **Administrador** | Tudo: filiais, equipamentos, avisos, agentes, configurações, usuários. |
 | **Visualização** | Só vê o **Painel**. Bom para gerentes, NOC, recepção. |
 
 A TV não precisa de usuário: ela usa o **Link da TV** ([guia 6](06-tv-modo-painel.md)).
@@ -62,7 +62,7 @@ Teste no servidor (PowerShell): `Test-NetConnection dc01.empresa.local -Port 636
 | Nome NetBIOS | `EMPRESA` | O que vem antes da barra em `EMPRESA\joao`. |
 | Base DN (opcional) | `OU=Usuarios,DC=empresa,DC=local` | Onde procurar os usuários. Vazio = o domínio inteiro. |
 | Grupo dos administradores | `TI-Admins` | Quem está nele entra como **Administrador**. Nome do grupo ou o DN completo. |
-| Grupo de visualização (opcional) | `Gerentes-Lojas` | Quem está nele entra como **Visualização**. **Vazio = qualquer usuário do domínio** entra para visualizar. |
+| Grupo de visualização (opcional) | `Gerentes-Filiais` | Quem está nele entra como **Visualização**. **Vazio = qualquer usuário do domínio** entra para visualizar. |
 
 Antes de salvar, use **Testar conexão**: informe um usuário do AD (`EMPRESA\joao`) e a senha dele. O teste usa os
 valores preenchidos (mesmo sem salvar), confere a senha e mostra os **grupos** do usuário — útil para escrever o

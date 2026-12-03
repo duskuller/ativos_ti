@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File .\install-iis.ps1 `
 Cria o pool e o site **AtivosTI** em `C:\AtivosTI\server`, grava `appsettings.Production.json`, libera a porta
 no firewall e testa `/healthz`. Rodar de novo com um zip novo = **atualizar** (a configuração é mantida).
 
-**3. Agente** (no mesmo servidor ou em outro que alcance as lojas):
+**3. Agente** (no mesmo servidor ou em outro que alcance as filiais):
 
 ```powershell
 cd C:\Temp\AtivosTI-Agente

@@ -53,14 +53,14 @@ export interface ServerConfigInput { services: ServerServiceDef[]; monitorResour
 /** Um grupo do painel: tipo padrão (key = "Printer") ou grupo da empresa (key = "g:<guid>"). */
 export interface GroupDef { key: string; label: string; icon: string; custom: boolean }
 
-/** Subcategoria da loja (só as que ela tem), na ordem de GroupDef. */
+/** Subcategoria da filial (só as que ela tem), na ordem de GroupDef. */
 export interface SiteGroupView {
   key: string; total: number; up: number; problems: number; unreachable: number;
   /** Pior estado do grupo. */
   status: DeviceStatus;
 }
 
-/** Equipamento da loja com problema (Down/Degraded); porta de entrada primeiro. */
+/** Equipamento da filial com problema (Down/Degraded); porta de entrada primeiro. */
 export interface SiteItemView {
   deviceId: string; name: string; sector: string | null; ip: string; groupKey: string;
   status: DeviceStatus; reason: string | null; since: string; isCritical: boolean; isGateway: boolean;
@@ -93,7 +93,7 @@ export interface EventView {
   reason: string | null; ended: boolean; endedAt: string | null;
 }
 
-// ---- Lojas (unidades) ----
+// ---- Filiais (unidades) ----
 export interface SiteDto {
   id: string; name: string; city: string | null; state: string | null; address: string | null;
   latitude: number | null; longitude: number | null; isHeadquarters: boolean;

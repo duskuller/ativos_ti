@@ -50,7 +50,7 @@ public class SecurityRound3Tests(PostgresFixture fx) : IClassFixture<PostgresFix
     [Theory]
     [InlineData("Impressora [clique](http://mal.example)", @"Impressora \[clique\](http://mal.example)")]
     [InlineData("**negrito** _it_ `code` ~x~", @"\*\*negrito\*\* \_it\_ \`code\` \~x\~")]
-    [InlineData("Loja 10.2.1.1 - Caixa 01", "Loja 10.2.1.1 - Caixa 01")]
+    [InlineData("Filial 10.2.1.1 - Caixa 01", "Filial 10.2.1.1 - Caixa 01")]
     [InlineData(@"a\b", @"a\\b")]
     public void Teams_card_text_escapes_markdown(string input, string expected) => Assert.Equal(expected, TeamsSender.Md(input));
 

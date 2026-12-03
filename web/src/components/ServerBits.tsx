@@ -122,7 +122,7 @@ export function ServersSection({ servers }: { servers: ServerView[] }) {
                 <span className="ok-ic" aria-hidden>{!nodata && <Icon name="check" strokeWidth={3} />}</span>
                 <span className="srv-mini-text">
                   <span className="mini-name">{s.name}</span>
-                  <span className="srv-mini-site">{s.siteName.replace(/^Loja\s+/i, '')}</span>
+                  <span className="srv-mini-site">{s.siteName.replace(/^Filial\s+/i, '')}</span>
                 </span>
                 {nodata && <span className="sr-only"> (sem dados)</span>}
               </div>

@@ -147,7 +147,7 @@ export function DirectoryPage() {
               <input value={form.adminGroup ?? ''} onChange={(e) => set('adminGroup', e.target.value)} placeholder="TI-Admins" spellCheck={false} />
             </Field>
             <Field label="Grupo de visualização (opcional)" help="Vazio = qualquer usuário do domínio entra só para visualizar o painel.">
-              <input value={form.viewerGroup ?? ''} onChange={(e) => set('viewerGroup', e.target.value)} placeholder="Ex.: Gerentes-Lojas" spellCheck={false} />
+              <input value={form.viewerGroup ?? ''} onChange={(e) => set('viewerGroup', e.target.value)} placeholder="Ex.: Gerentes-Filiais" spellCheck={false} />
             </Field>
 
             {error && <div className="alert alert-down" role="alert"><Icon name="alert" size={16} /><span>{error}</span></div>}

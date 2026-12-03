@@ -189,7 +189,7 @@ ICMP, não para responder ping. O único cuidado é a proteção anti-DoS citada
 ## Agente em Linux / Docker (opcional)
 
 Alternativa ao serviço do Windows: rodar o agente em container num **Linux da empresa** (Ubuntu com Docker)
-que alcance as lojas. Útil principalmente quando o Ativos TI está numa VPS.
+que alcance as filiais. Útil principalmente quando o Ativos TI está numa VPS.
 
 1. Instale o Docker no Linux (`curl -fsSL https://get.docker.com | sh` ou o
    [guia oficial](https://docs.docker.com/engine/install/ubuntu/)) e o `git`.
@@ -211,7 +211,7 @@ que alcance as lojas. Útil principalmente quando o Ativos TI está numa VPS.
 3. Log: `docker compose -f docker-compose.agent.yml --env-file agent.env logs -f`.
    Atualizar: `git pull` e o mesmo comando `up -d --build`.
 
-Na VPS, se ela tiver VPN até as lojas, dá para subir o agente junto com o servidor:
+Na VPS, se ela tiver VPN até as filiais, dá para subir o agente junto com o servidor:
 `docker compose --profile agent up -d --build` (com `AGENT_KEY` no `.env`).
 
 ### Permissão para ping no Linux

@@ -7,7 +7,7 @@ os avisos (e-mail, um canal do Teams, um grupo do Telegram) e **quais níveis** 
 
 | Nível | Quando acontece | Exemplos |
 |---|---|---|
-| 🔴 **Crítico** | Link de uma loja caiu (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
+| 🔴 **Crítico** | Link de uma filial caiu (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
 | 🟠 **Alto** | Qualquer **outro equipamento** ficou fora | Impressora, telefone IP, câmera fora do ar |
 | 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, porta TCP fechada |
 | ✅ **Normalização** | O problema acabou ("voltou", com a duração) | "Voltou – Filial Recife (fora por 12 min)" |

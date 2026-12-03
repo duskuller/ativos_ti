@@ -14,7 +14,7 @@ Para trocar a senha depois, use **Minha senha**, no canto inferior esquerdo do m
 computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
-**Painel · Lojas · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+**Painel · Filiais · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
 (dentro de Configurações: **Usuários**, **Active Directory** e **E-mail**) e, embaixo, **Minha senha** e **Sair**.
 Quem tem perfil *Visualização* vê só o **Painel**.
 
@@ -22,14 +22,14 @@ Quem tem perfil *Visualização* vê só o **Painel**.
 
 - [ ] 1. **Agentes** → criar a chave e instalar o agente ([passo 3](03-instalar-agente.md)).
 - [ ] 2. **Configurações** → nome da empresa, logotipo e **O que monitorar** (abaixo).
-- [ ] 3. **Lojas** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
+- [ ] 3. **Filiais** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
 - [ ] 4. **Equipamentos** → cadastrar, **Adicionar por IP**, **Procurar na rede** ou importar; marcar a
-  **porta de entrada** de cada loja.
+  **porta de entrada** de cada filial.
 - [ ] 5. **Configurações → E-mail** e **Avisos** → e-mail, Teams e/ou Telegram ([passo 5](05-avisos-email-teams-telegram.md)).
 - [ ] 6. **Configurações → Usuários / Active Directory** → acesso da equipe ([guia 9](09-usuarios-e-ad.md)).
 - [ ] 7. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
 
-Se tiver Zabbix, comece pela importação (abaixo) — ela cria lojas e equipamentos de uma vez.
+Se tiver Zabbix, comece pela importação (abaixo) — ela cria filiais e equipamentos de uma vez.
 
 ---
 
@@ -52,12 +52,12 @@ O Ativos TI só **lê** o Zabbix; nada é alterado lá.
 2. **URL do Zabbix**: o endereço da tela do Zabbix, ex.: `http://zabbix.empresa.local/zabbix`.
 3. **Token de API**: cole o token → avance.
 4. Na **prévia e revisão**:
-   - cada **grupo de hosts** vira uma **loja** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
+   - cada **grupo de hosts** vira uma **filial** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
    - cada **host** vira um **equipamento**: confira a **categoria** sugerida e preencha o **setor** se quiser;
    - hosts já importados aparecem como **JÁ IMPORTADO**.
 5. Confirme. Aparece **Importação concluída** com o total criado.
 
-Depois da importação, confira cada loja (próximas seções): **localização no mapa** e
+Depois da importação, confira cada filial (próximas seções): **localização no mapa** e
 **porta de entrada**.
 
 > O servidor do Ativos TI precisa alcançar o endereço do Zabbix.
@@ -66,9 +66,9 @@ Depois da importação, confira cada loja (próximas seções): **localização 
 
 ## Opção B — Cadastrar à mão
 
-### Lojas
+### Filiais
 
-Menu **Lojas** → **Nova loja**:
+Menu **Filiais** → **Nova filial**:
 
 | Campo | Exemplo | Observação |
 |---|---|---|
@@ -82,15 +82,15 @@ Menu **Lojas** → **Nova loja**:
 
 ### Equipamentos
 
-Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma loja, **Gerenciar equipamentos**):
+Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma filial, **Gerenciar equipamentos**):
 
 | Campo | O que colocar |
 |---|---|
-| Loja, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
+| Filial, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
 | IP | IP ou nome do equipamento |
 | Categoria | Link, Firewall / Roteador, Switch, Antena / Wi-Fi, Impressora, Telefone IP, Câmera IP, Desktop, Servidor, TV, Balança, Leitor de código de barras, Outro |
 | Grupo da empresa | Opcional: um grupo criado em **O que monitorar** (ex.: "Catracas"). |
-| **Porta de entrada da loja** | Marque no **roteador/firewall do link** da loja. Se ele cair, a loja fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
+| **Porta de entrada da filial** | Marque no **roteador/firewall do link** da filial. Se ele cair, a filial fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
 | **Crítico (gera aviso)** | Marque nos equipamentos mais importantes (ex.: servidor, central telefônica): a queda deles vira aviso de nível **Crítico**. Os demais equipamentos fora geram nível **Alto** ([níveis](05-avisos-email-teams-telegram.md#níveis-de-aviso)). |
 | Ativo | Desmarque para pausar o monitoramento desse equipamento. |
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
@@ -100,7 +100,7 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma loja, **Gerenc
 
 Em até 30 segundos o equipamento novo começa a ser testado.
 
-### Dica: toda loja precisa de uma porta de entrada
+### Dica: toda filial precisa de uma porta de entrada
 
 Sem ela, o Ativos TI não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
 e pode mandar vários avisos em vez de um.
@@ -120,9 +120,9 @@ Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
 
 ## Adicionar equipamentos pelo IP ou procurando na rede
 
-- **Adicionar por IP** (no topo de **Equipamentos**): escolha a loja, digite o IP e deixe o tipo em
+- **Adicionar por IP** (no topo de **Equipamentos**): escolha a filial, digite o IP e deixe o tipo em
   **Detectar automaticamente**. O agente testa o IP e sugere o tipo e o nome; confirme e pronto.
-- **Procurar na rede**: escolha a loja e a faixa (ex.: `10.2.1.0/24`, até `/22`). O agente varre a faixa, testa ping e
+- **Procurar na rede**: escolha a filial e a faixa (ex.: `10.2.1.0/24`, até `/22`). O agente varre a faixa, testa ping e
   algumas portas (impressão 9100, telefone 5060, câmera 554, área remota 3389…) e lista o que encontrou com o tipo
   sugerido. Marque os que quer acompanhar e clique em **Adicionar**. Os que já estão cadastrados aparecem desmarcados.
   A varredura é feita pelo agente, então ele precisa estar online e alcançar essa rede.
@@ -140,21 +140,21 @@ Servidores, TVs, Balanças, Leitores de código de barras e Outros.
   escolha um ícone e depois, no cadastro do equipamento, selecione o grupo em **Grupo da empresa**.
   O grupo aparece como uma subcategoria na TV e também pode ser ligado/desligado.
 
-## Renomear uma loja
+## Renomear uma filial
 
-No **Painel**, passe o mouse no nome da loja e clique no **lápis**. Digite o novo nome (até 40 caracteres)
+No **Painel**, passe o mouse no nome da filial e clique no **lápis**. Digite o novo nome (até 40 caracteres)
 e aperte **Enter** (ou **Esc** para cancelar). Aparece **Desfazer** por alguns segundos, caso tenha sido engano.
 O novo nome vale na hora para a TV, os avisos e o histórico. Não é permitido repetir o nome
-de outra loja. Também dá para renomear em **Lojas** → editar.
+de outra filial. Também dá para renomear em **Filiais** → editar.
 
 ## Entendendo as cores
 
-| Cor | Equipamento / subcategoria | Loja na TV |
+| Cor | Equipamento / subcategoria | Filial na TV |
 |---|---|---|
 | Verde | Respondendo | Bloco verde "operando normalmente" |
 | Laranja | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Cartão em "Precisam de atenção" |
 | Vermelho | Fora (3 falhas seguidas) | **LINK FORA** em destaque (faixa vermelha) |
-| Tracejado / cinza | Sem acesso (o link da loja caiu) ou sem dados | Bloco branco tracejado |
+| Tracejado / cinza | Sem acesso (o link da filial caiu) ou sem dados | Bloco branco tracejado |
 
 Faixa vermelha **"Monitoramento parado"** no topo = o agente parou de mandar sinal.
 Veja [Solução de problemas](07-solucao-de-problemas.md#agente-parado--monitoramento-parado).
@@ -168,4 +168,4 @@ Como usar na TV: [passo 6](06-tv-modo-painel.md).
 ## Histórico
 
 Menu **Histórico**: lista as quedas com início, fim e duração, e a **disponibilidade (%)**
-do link de cada loja no período.
+do link de cada filial no período.

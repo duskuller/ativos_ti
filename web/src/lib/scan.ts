@@ -9,7 +9,7 @@ export const PORT_LABELS: Record<number, string> = {
 };
 export const portLabel = (p: number) => (PORT_LABELS[p] ? `${p} · ${PORT_LABELS[p]}` : String(p));
 
-/** Faixa sugerida para a loja: a /24 do IP da porta de entrada (ex.: 10.2.1.1 → 10.2.1.0/24). */
+/** Faixa sugerida para a filial: a /24 do IP da porta de entrada (ex.: 10.2.1.1 → 10.2.1.0/24). */
 export function suggestRange(site: SiteDto | undefined, devices: DeviceDto[]): string {
   if (!site) return '';
   const gw = devices.find((d) => d.id === site.gatewayDeviceId) ?? devices.find((d) => d.siteId === site.id && d.isGateway)

@@ -146,7 +146,7 @@ public static class ManagementEndpoints
             return Results.NoContent();
         });
 
-        // ---------- Renomear loja ----------
+        // ---------- Renomear filial ----------
         admin.MapPatch("/sites/{id:guid}/name", async (Guid id, RenameInput input, AppDb db, StatusBroadcaster b) =>
         {
             var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == id);

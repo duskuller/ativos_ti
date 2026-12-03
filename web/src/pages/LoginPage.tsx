@@ -43,7 +43,7 @@ export function LoginPage() {
           <BrandMark size={48} />
           <div>
             <h1>{brand.name || 'Ativos TI'}</h1>
-            <p>{brand.name ? 'Ativos TI · monitoramento de lojas e equipamentos' : 'Monitoramento de lojas e equipamentos'}</p>
+            <p>{brand.name ? 'Ativos TI · monitoramento de filiais e equipamentos' : 'Monitoramento de filiais e equipamentos'}</p>
           </div>
         </div>
         <label className="field">

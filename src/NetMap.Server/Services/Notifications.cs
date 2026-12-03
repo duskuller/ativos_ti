@@ -16,7 +16,7 @@ public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, A
 /// <summary>Nível do problema. Cada canal escolhe quais níveis recebe.</summary>
 public enum AlertLevel
 {
-    /// <summary>Link de loja fora, equipamento marcado como crítico fora, monitoramento parado.</summary>
+    /// <summary>Link de filial fora, equipamento marcado como crítico fora, monitoramento parado.</summary>
     Critical = 0,
     /// <summary>Qualquer outro equipamento fora.</summary>
     High = 1,
@@ -110,7 +110,7 @@ public sealed class NotificationDispatcher(
     }
 
     /// <summary>Se algo caiu e voltou dentro da mesma janela, mantém só o último evento por assunto.</summary>
-    // A loja pode ser renomeada no meio de uma queda: agrupa pelo Id quando houver.
+    // A filial pode ser renomeada no meio de uma queda: agrupa pelo Id quando houver.
     private static string SiteKey(NotifyEvent e) => e.SiteId?.ToString() ?? e.SiteName;
 
     internal static List<NotifyEvent> Collapse(List<NotifyEvent> events)
@@ -255,7 +255,7 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
     public ChannelType Type => ChannelType.Teams;
 
     /// <summary>
-    /// O TextBlock do Adaptive Card interpreta markdown: nomes de equipamentos/lojas e textos vindos do agente
+    /// O TextBlock do Adaptive Card interpreta markdown: nomes de equipamentos/filiais e textos vindos do agente
     /// não podem virar links ([texto](url)), negrito, listas etc. Escapa os caracteres especiais com barra invertida.
     /// </summary>
     internal static string Md(string? s)

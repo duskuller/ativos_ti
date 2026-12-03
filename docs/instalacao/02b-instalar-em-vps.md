@@ -14,13 +14,13 @@ Tempo estimado: 20 minutos (a maior parte é esperar a compilação).
  │ Agente (Windows ou Linux)     │─ HTTPS 443 ►│ Caddy (HTTPS automático, Let's Encrypt)         │
  │   │ ping / TCP / SNMP         │             │   └─► Ativos TI ──► PostgreSQL                  │
  │   ▼                           │             │          └─► e-mail / Teams / Telegram          │
- │ lojas, switches, impressoras  │             └─────────────────────────────────────────────────┘
+ │ filiais, switches, impressoras  │             └─────────────────────────────────────────────────┘
  └───────────────────────────────┘                        ▲
                       TVs e navegadores ── HTTPS 443 ─────┘
 ```
 
 > **Importante — a VPS não enxerga os equipamentos da empresa.** Ela está na internet; os IPs `10.x`,
-> `192.168.x` das lojas não são alcançáveis de lá. Por isso o **agente** (quem faz o ping/SNMP) precisa ser
+> `192.168.x` das filiais não são alcançáveis de lá. Por isso o **agente** (quem faz o ping/SNMP) precisa ser
 > instalado **dentro da rede da empresa** — num Windows (serviço) ou num Linux com Docker — apontando para
 > `https://SEU_DOMINIO`. O agente só faz conexões de **saída** (HTTPS 443): não é preciso abrir portas na empresa.
 
@@ -143,7 +143,7 @@ Se o endereço não abrir, veja [Problemas na VPS](#problemas-na-vps) no fim des
 Sem agente, o painel mostra **"Nenhum agente instalado"** — a VPS sozinha não testa nada.
 
 1. No Ativos TI: **Agentes** → **Novo agente** → copie a chave.
-2. Escolha uma máquina **da empresa** que alcance as lojas (VPN/MPLS) e instale:
+2. Escolha uma máquina **da empresa** que alcance as filiais (VPN/MPLS) e instale:
    - **Windows** (recomendado): gere o `AtivosTI-Agente.zip` (veja o [guia do agente](03-instalar-agente.md)) e rode
      ```powershell
      powershell -ExecutionPolicy Bypass -File .\install-agent.ps1 -ServerUrl 'https://ativosti.suaempresa.com.br' -Key 'CHAVE'
@@ -221,7 +221,7 @@ e os tokens. As chaves antigas (sem certificado) são trocadas automaticamente e
 | `SMTP_*` | Opcional. O normal é configurar o e-mail na tela (**Configurações → E-mail**). `SMTP_SECURITY`: `StartTls` (587), `SslOnConnect` (465) ou `None` (sem criptografia); vazio = pela porta. |
 | `KEY_CERT_PATH`, `KEY_CERT_PASSWORD` | Opcional (recomendado): certificado `.pfx` que protege as chaves de criptografia no banco ([acima](#proteger-os-segredos-com-um-certificado-recomendado)). |
 | `ALLOW_PRIVATE_OUTBOUND` | `false` (padrão na VPS): o servidor não acessa endereços de rede privada — protege a VPS. Vale também para o servidor de e-mail (SMTP) e o Active Directory digitados na tela: com `false`, eles precisam ter endereço público. Só coloque `true` se a VPS tiver VPN com a empresa e você precisar de um Zabbix, SMTP ou AD interno. |
-| `DEMO_ENABLED` | Sempre `false` (o `true` cria lojas falsas de demonstração). |
+| `DEMO_ENABLED` | Sempre `false` (o `true` cria filiais falsas de demonstração). |
 
 Depois de editar: `cd /opt/ativosti/deploy/docker && docker compose up -d`.
 

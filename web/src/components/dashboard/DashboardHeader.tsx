@@ -29,7 +29,7 @@ export function TopBar({ tenantName, storeCount, headline, calm, view, onView, c
         <BrandMark size={40} className="logo" />
         <div className="brand-text">
           <div className="brand-name">Ativos TI</div>
-          <div className="brand-sub">{tenantName} · {storeCount} {storeCount === 1 ? 'loja' : 'lojas'}</div>
+          <div className="brand-sub">{tenantName} · {storeCount} {storeCount === 1 ? 'filial' : 'filiais'}</div>
         </div>
       </div>
       <h1 className={`headline${calm ? ' calm' : ''}`} aria-live="polite">{headline}</h1>

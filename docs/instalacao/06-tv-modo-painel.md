@@ -1,6 +1,6 @@
 # 6. TV em modo painel
 
-O painel da TV mostra as lojas e os equipamentos com problema (ou o mapa), em tela cheia,
+O painel da TV mostra as filiais e os equipamentos com problema (ou o mapa), em tela cheia,
 **sem pedir senha** e atualizando sozinho em tempo real. O logotipo e o nome da empresa aparecem no topo.
 
 ## O que a TV precisa
@@ -22,10 +22,10 @@ O link é parecido com `http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX`
 
 A TV tem três visões (botões no topo da tela):
 
-- **Destaques** (padrão): o problema mais grave em destaque, as lojas com problema em cartões e as lojas OK em verde no rodapé.
-- **Completa**: todas as lojas na tela; as com problema em cartões com as subcategorias (Links, Impressoras, Telefones…)
+- **Destaques** (padrão): o problema mais grave em destaque, as filiais com problema em cartões e as filiais OK em verde no rodapé.
+- **Completa**: todas as filiais na tela; as com problema em cartões com as subcategorias (Links, Impressoras, Telefones…)
   e as OK em blocos verdes.
-- **Mapa**: o mapa com as lojas ligadas à matriz.
+- **Mapa**: o mapa com as filiais ligadas à matriz.
 
 Para a TV já abrir numa visão, acrescente ao final do link: `&visao=destaques`, `&visao=completa` ou `&visao=mapa`
 (ex.: `http://ativosti.empresa.local/api/tv/enter?k=XXXX&visao=completa`). A escolha também fica guardada no navegador da TV.

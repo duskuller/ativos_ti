@@ -180,7 +180,7 @@ function RoleHelp({ role }: { role: UserRole }): ReactNode {
   return (
     <small className="help block-help">
       <Icon name="info" size={13} /> {role === 'Admin'
-        ? 'Administrador: cadastra lojas, equipamentos, avisos, usuários e configurações.'
+        ? 'Administrador: cadastra filiais, equipamentos, avisos, usuários e configurações.'
         : 'Visualização: vê somente o painel (sem cadastros nem configurações).'}
     </small>
   );

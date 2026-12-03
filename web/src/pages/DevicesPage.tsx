@@ -24,7 +24,7 @@ export function DevicesPage() {
   const status = params.get('status') ?? '';
   const text = params.get('q') ?? '';
 
-  // "?novo=1" (vindo do cadastro de loja / primeiros passos) já abre o formulário.
+  // "?novo=1" (vindo do cadastro de filial / primeiros passos) já abre o formulário.
   useEffect(() => {
     if (params.get('novo') === '1' && sites.data && sites.data.length > 0) {
       setEditing('new');
@@ -81,7 +81,7 @@ export function DevicesPage() {
         title="Equipamentos"
         subtitle="Tudo o que o agente verifica a cada 5 segundos."
         actions={<>
-          <Link className={`btn btn-secondary${noSites ? ' disabled' : ''}`} to={`/cadastro/equipamentos/procurar${siteId ? `?loja=${siteId}` : ''}`}><Icon name="radar" size={16} /> Procurar na rede</Link>
+          <Link className={`btn btn-secondary${noSites ? ' disabled' : ''}`} to={`/cadastro/equipamentos/procurar${siteId ? `?filial=${siteId}` : ''}`}><Icon name="radar" size={16} /> Procurar na rede</Link>
           <button className="btn btn-primary" onClick={() => setEditing('new')} disabled={!!noSites}><Icon name="plus" size={16} /> Novo equipamento</button>
         </>}
       />
@@ -90,8 +90,8 @@ export function DevicesPage() {
       )}
 
       <div className="filters">
-        <select value={siteId} onChange={(e) => setFilter('unidade', e.target.value)} aria-label="Loja">
-          <option value="">Todas as lojas</option>
+        <select value={siteId} onChange={(e) => setFilter('unidade', e.target.value)} aria-label="Filial">
+          <option value="">Todas as filiais</option>
           {(sites.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <select value={category} onChange={(e) => setFilter('categoria', e.target.value)} aria-label="Categoria">
@@ -114,7 +114,7 @@ export function DevicesPage() {
         </select>
         <div className="search-input">
           <Icon name="search" size={16} />
-          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor, loja…" aria-label="Buscar equipamento" type="search" />
+          <input value={text} onChange={(e) => setFilter('q', e.target.value)} placeholder="Buscar por nome, IP, setor, filial…" aria-label="Buscar equipamento" type="search" />
         </div>
         <span className="muted filters-count">{filtered.length} de {devices.data?.length ?? 0}</span>
       </div>
@@ -124,17 +124,17 @@ export function DevicesPage() {
       {noSites && (
         <EmptyState
           icon="building"
-          title="Cadastre uma loja primeiro"
-          action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Lojas</Link>}
+          title="Cadastre uma filial primeiro"
+          action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Filiais</Link>}
         >
-          Cada equipamento pertence a uma loja (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
+          Cada equipamento pertence a uma filial (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
         </EmptyState>
       )}
       {devices.data && devices.data.length > 0 && (
         <div className="table-wrap">
           <table className="table cards-sm">
             <thead>
-              <tr><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Loja / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
@@ -149,7 +149,7 @@ export function DevicesPage() {
                     {d.enabled && d.monitored === false && <span className="tag tag-muted" title="Tipo ou grupo desligado em Configurações → O que monitorar">não monitorado</span>}
                   </td>
                   <td className="mono" data-label="IP">{d.ip}</td>
-                  <td data-label="Loja">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
+                  <td data-label="Filial">{d.siteName}{d.sector && <span className="muted"> · {d.sector}</span>}</td>
                   <td data-label="Categoria">
                     {groupName(d.groupId) ?? CATEGORY_LABELS[d.category]}
                     {groupName(d.groupId) && <span className="muted small"> · {CATEGORY_LABELS[d.category]}</span>}

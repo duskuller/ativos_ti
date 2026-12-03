@@ -13,15 +13,15 @@ Leia antes de começar — leva 5 minutos e evita surpresas.
 | Guia | [2. Servidor local (IIS)](02-instalar-servidor-iis.md) | [2b. VPS](02b-instalar-em-vps.md) |
 
 Nos dois casos o **agente** fica **dentro da rede da empresa**, porque é ele quem alcança os equipamentos.
-Na VPS isso é obrigatório: um servidor na internet não enxerga os IPs internos das lojas.
+Na VPS isso é obrigatório: um servidor na internet não enxerga os IPs internos das filiais.
 
 ## As peças
 
 | Peça | O que faz | Onde fica |
 |---|---|---|
 | **Ativos TI Server** (site) | Mostra o painel, o mapa e os cadastros; recebe os dados do agente; envia os avisos por e-mail, Teams e Telegram; faz o login (local ou Active Directory). | IIS (`C:\AtivosTI\server`) **ou** VPS (container `server`) |
-| **PostgreSQL** (banco de dados) | Guarda lojas, equipamentos, usuários, logotipo, histórico de quedas. | Mesmo servidor (IIS) ou container `db` (VPS) |
-| **Ativos TI - Agente** | A cada 5 segundos testa todos os links e equipamentos (ping, porta TCP, SNMP), faz a "procura na rede" e manda o resultado ao site. | Uma máquina **da empresa** que **alcança as lojas**: serviço do Windows (`C:\AtivosTI\agent`) ou container num Linux |
+| **PostgreSQL** (banco de dados) | Guarda filiais, equipamentos, usuários, logotipo, histórico de quedas. | Mesmo servidor (IIS) ou container `db` (VPS) |
+| **Ativos TI - Agente** | A cada 5 segundos testa todos os links e equipamentos (ping, porta TCP, SNMP), faz a "procura na rede" e manda o resultado ao site. | Uma máquina **da empresa** que **alcança as filiais**: serviço do Windows (`C:\AtivosTI\agent`) ou container num Linux |
 | **TV / navegador** | Abre o painel. A TV usa um link especial que não pede senha. | Qualquer computador/TV da rede |
 
 Por que o agente é separado do site? Porque ele precisa estar perto dos equipamentos, e porque o IIS desliga e recicla sites de tempos em tempos.
@@ -46,7 +46,7 @@ Na VPS o desenho é o mesmo, trocando o "Servidor da matriz" pela VPS na interne
                        └───────────┼─────────────────────────────────────────────────┘
                                    │ ping (ICMP), TCP, SNMP (UDP 161)
                                    ▼  via VPN / MPLS
-                 Lojas/filiais: roteadores, firewalls, switches, impressoras, telefones IP...
+                 Filiais: roteadores, firewalls, switches, impressoras, telefones IP...
 ```
 
 ## Requisitos
@@ -114,7 +114,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 
 **Depois, nos dois casos:**
 
-4. [Primeiro acesso, lojas, equipamentos, procurar na rede, O que monitorar](04-primeiro-acesso.md)
+4. [Primeiro acesso, filiais, equipamentos, procurar na rede, O que monitorar](04-primeiro-acesso.md)
 5. [Avisos por e-mail, Teams e Telegram (níveis)](05-avisos-email-teams-telegram.md)
 6. [TV em modo painel (Destaques / Completa / Mapa)](06-tv-modo-painel.md)
 7. [Usuários e login pelo Active Directory](09-usuarios-e-ad.md)
@@ -124,6 +124,6 @@ Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VP
 
 ## O menu do Ativos TI
 
-**Painel · Lojas · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+**Painel · Filiais · Equipamentos · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
 (com **Usuários**, **Active Directory** e **E-mail**), e embaixo **Minha senha** e **Sair**.
 Usuários com perfil *Visualização* veem só o **Painel**.

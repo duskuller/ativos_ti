@@ -1,8 +1,8 @@
 # Ativos TI
 
-**Monitoramento de lojas, links e equipamentos em tempo real, feito para a TV da TI.**
+**Monitoramento de filiais, links e equipamentos em tempo real, feito para a TV da TI.**
 
-O Ativos TI mostra num painel único, em tela cheia, se os **links das lojas/filiais** e os **equipamentos**
+O Ativos TI mostra num painel único, em tela cheia, se os **links das filiais** e os **equipamentos**
 (roteadores, switches, impressoras, telefones IP, câmeras, servidores, balanças...) estão funcionando — e avisa
 por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volta.
 
@@ -15,9 +15,9 @@ por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volt
 ## O que ele faz
 
 - **Painel da TV** com três visões: **Destaques** (o problema mais grave em destaque), **Completa** (todas as
-  lojas) e **Mapa** (lojas ligadas à matriz, tema escuro). Link próprio da TV, sem senha, com `&visao=`.
+  filiais) e **Mapa** (filiais ligadas à matriz, tema escuro). Link próprio da TV, sem senha, com `&visao=`.
 - **Checagem a cada 5 segundos** (ping ou porta TCP), com confirmação: cai após 3 falhas, volta após 2 sucessos.
-- **Link fora × equipamento fora**: se o roteador da loja cai, a loja vira **LINK FORA**, os demais equipamentos
+- **Link fora × equipamento fora**: se o roteador da filial cai, a filial vira **LINK FORA**, os demais equipamentos
   ficam "sem acesso" e sai **um aviso só**.
 - **Adicionar por IP** (detecta o tipo sozinho) e **Procurar na rede** (varre uma faixa como `10.2.1.0/24`).
 - **O que monitorar**: liga/desliga tipos de equipamento e cria grupos próprios (ex.: "Catracas").
@@ -31,7 +31,7 @@ por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volt
 - **Logotipo e nome da empresa** no painel, na TV e no login.
 - **Histórico** de quedas com duração e **disponibilidade (%)**.
 - Faixa **"Monitoramento parado"** se o agente parar — nunca um verde enganoso.
-- **Importação do Zabbix 6.0** (lojas e equipamentos) com prévia e revisão.
+- **Importação do Zabbix 6.0** (filiais e equipamentos) com prévia e revisão.
 - **Servidores**: serviços de cada servidor (portas), uso de **CPU, memória e disco** por SNMP com limites, e
   destaque próprio na TV (com problema = cartão grande; OK = quadradinho verde, cabem dezenas).
 - **Nobreaks** (na bateria, carga e autonomia pelo UPS-MIB/APC) e **sensores de temperatura** (OID e limites
@@ -41,7 +41,6 @@ por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volt
 - Pronto para **várias empresas** (multi-tenant) — base para o SaaS.
 
 Apresentação: [PDF](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
-[vídeo com música](docs/apresentacao/Ativos-TI-apresentacao.mp4) ·
 [vídeo sem áudio](docs/apresentacao/Ativos-TI-apresentacao-sem-audio.mp4).
 
 ## Como funciona
@@ -50,7 +49,7 @@ Apresentação: [PDF](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
  TV / navegador ──► Ativos TI Server (ASP.NET Core 10 + SignalR + React) ──► PostgreSQL
                           ▲          └──► e-mail / Teams / Telegram
                           │ HTTPS + chave do agente
- Ativos TI - Agente (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos das lojas
+ Ativos TI - Agente (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos das filiais
 ```
 
 - **Servidor** — site com API, tempo real (SignalR), telas e avisos. Roda no **IIS** (Windows Server) ou numa
@@ -77,7 +76,7 @@ Guias passo a passo (em português):
 | 2 | [Instalar o servidor no IIS (Windows Server)](docs/instalacao/02-instalar-servidor-iis.md) |
 | 2b | [Instalar numa VPS Linux com domínio e HTTPS](docs/instalacao/02b-instalar-em-vps.md) |
 | 3 | [Instalar o agente (Windows ou Linux)](docs/instalacao/03-instalar-agente.md) |
-| 4 | [Primeiro acesso, lojas, equipamentos, procurar na rede, O que monitorar](docs/instalacao/04-primeiro-acesso.md) |
+| 4 | [Primeiro acesso, filiais, equipamentos, procurar na rede, O que monitorar](docs/instalacao/04-primeiro-acesso.md) |
 | 5 | [Avisos por e-mail, Teams e Telegram (níveis)](docs/instalacao/05-avisos-email-teams-telegram.md) |
 | 6 | [TV em modo painel](docs/instalacao/06-tv-modo-painel.md) |
 | 7 | [Solução de problemas](docs/instalacao/07-solucao-de-problemas.md) |
@@ -97,10 +96,10 @@ powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
 
 1. **Entre** no endereço do servidor com o administrador criado na instalação (o sistema pede para trocar a
    senha no primeiro acesso).
-2. **Lojas**: cadastre a matriz e as filiais (ou importe do Zabbix em *Importar do Zabbix*).
+2. **Filiais**: cadastre a matriz e as filiais (ou importe do Zabbix em *Importar do Zabbix*).
 3. **Agentes**: crie a chave do agente e instale o agente numa máquina dentro da rede
    ([guia 3](docs/instalacao/03-instalar-agente.md)).
-4. **Equipamentos**: use **Adicionar por IP** ou **Procurar na rede**; marque o roteador de cada loja como
+4. **Equipamentos**: use **Adicionar por IP** ou **Procurar na rede**; marque o roteador de cada filial como
    *porta de entrada* (é ele que define "LINK FORA").
 5. **Configurações → O que monitorar**: deixe ligados só os tipos que interessam.
 6. **Avisos**: crie os canais (e-mail, Teams, Telegram) e escolha os níveis de cada um. Configure o servidor de
@@ -116,7 +115,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
 - `appsettings.Development.json` tem apenas credenciais de **desenvolvimento local** (`admin123`, banco
   `netmap/netmap`) — nunca use em produção.
 - Chaves de agente são guardadas com *hash*; senha do e-mail e tokens do Telegram/Teams ficam cifrados no banco.
-- Os nomes de lojas, IPs e equipamentos que aparecem nas imagens e no modo demonstração são **fictícios**.
+- Os nomes de filiais, IPs e equipamentos que aparecem nas imagens e no modo demonstração são **fictícios**.
 - Encontrou uma falha de segurança? Avise o mantenedor em particular (não abra uma *issue* pública).
 
 ## Para desenvolvedores
@@ -138,7 +137,7 @@ dotnet test
 ```
 
 - Login de desenvolvimento: `admin@ativosti.local` / `admin123` (veja `src/NetMap.Server/appsettings.Development.json`).
-- **Modo demonstração** (`Demo:Enabled = true`): cria lojas de exemplo e simula quedas e voltas —
+- **Modo demonstração** (`Demo:Enabled = true`): cria filiais de exemplo e simula quedas e voltas —
   útil para apresentar o produto sem rede real. Nunca ligue em produção.
 - O Vite encaminha `/api` e `/hubs` para `http://localhost:5080`.
 - `npm run build` (em `web/`) gera a tela dentro de `src/NetMap.Server/wwwroot`.
@@ -153,5 +152,3 @@ Documentos de projeto:
 
 Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE). Você pode usar, copiar, modificar e distribuir,
 mantendo o aviso de copyright. O software é fornecido "como está", sem garantia.
-
-A trilha sonora do vídeo de apresentação pertence aos seus autores e **não** está coberta pela licença MIT.

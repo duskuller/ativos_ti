@@ -1,5 +1,5 @@
 // Quadro de uma categoria (Links, Impressoras, ...) agregando todas as unidades.
-// Na TV ninguém passa o mouse: loja, setor, equipamento, IP e motivo aparecem por inteiro.
+// Na TV ninguém passa o mouse: filial, setor, equipamento, IP e motivo aparecem por inteiro.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import type { CategoryView } from '../../api/types';
@@ -48,7 +48,7 @@ export function CategoryBoard({ cat, now, tv }: { cat: CategoryView; now: number
           <li key={p.deviceId} className={`problem tone-${p.status === 'Down' ? 'down' : 'warn'}${p.isCritical ? ' critical' : ''}`}>
             <Icon name={statusIcon(p.status)} size={18} className="problem-icon" title={p.status === 'Down' ? 'Fora' : 'Com alerta'} />
             <div className="problem-where">
-              {tv ? p.siteName : <Link to={`/unidades/${p.siteId}`} className="problem-link" title="Ver a loja">{p.siteName}</Link>}
+              {tv ? p.siteName : <Link to={`/unidades/${p.siteId}`} className="problem-link" title="Ver a filial">{p.siteName}</Link>}
               {p.sector ? <span className="problem-sector"> – {p.sector}</span> : null}
             </div>
             <div className="problem-side">

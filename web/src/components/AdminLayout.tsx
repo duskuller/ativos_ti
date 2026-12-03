@@ -6,7 +6,7 @@ import { Icon, type IconName } from './Icon';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boolean; viewer?: boolean }[] = [
   { to: '/', label: 'Painel', icon: 'dashboard', end: true, viewer: true },
-  { to: '/cadastro/unidades', label: 'Lojas', icon: 'building' },
+  { to: '/cadastro/unidades', label: 'Filiais', icon: 'building' },
   { to: '/cadastro/equipamentos', label: 'Equipamentos', icon: 'cpu' },
   { to: '/servidores', label: 'Servidores', icon: 'server' },
   { to: '/historico', label: 'Histórico', icon: 'history' },

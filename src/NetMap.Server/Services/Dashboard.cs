@@ -31,10 +31,10 @@ public sealed record SiteView(
     DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable,
     IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items);
 
-/// <summary>Uma subcategoria dentro da loja (ex.: Impressoras 1/2).</summary>
+/// <summary>Uma subcategoria dentro da filial (ex.: Impressoras 1/2).</summary>
 public sealed record SiteGroupView(string Key, int Total, int Up, int Problems, int Unreachable, DeviceStatus Status);
 
-/// <summary>Equipamento da loja com problema.</summary>
+/// <summary>Equipamento da filial com problema.</summary>
 public sealed record SiteItemView(Guid DeviceId, string Name, string? Sector, string Ip, string GroupKey,
     DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical, bool IsGateway);
 

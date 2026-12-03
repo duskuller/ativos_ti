@@ -1,7 +1,7 @@
 // Snapshot de demonstração (usado só quando a URL tem ?mock=1).
-// Útil para demos e para conferir o layout sem servidor/agente (54 lojas do Nordeste).
+// Útil para demos e para conferir o layout sem servidor/agente (54 filiais do Nordeste).
 // Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok)
-// | ?mock=1&cenario=muitos (13 lojas com problema, para conferir se cabe na TV)
+// | ?mock=1&cenario=muitos (13 filiais com problema, para conferir se cabe na TV)
 // | ?mock=1&cenario=servidores (35 servidores: 3 com problema + 32 operando).
 import type {
   ServerView,
@@ -16,62 +16,62 @@ const minAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 type Seed = [string, string, string, number, number];
 const STORES: Seed[] = [
   ['Matriz Fortaleza', 'Fortaleza', 'CE', -3.7319, -38.5267],
-  ['Loja Teresina', 'Teresina', 'PI', -5.092, -42.8038],
-  ['Loja Salvador', 'Salvador', 'BA', -12.9714, -38.5014],
-  ['Loja Maceió', 'Maceió', 'AL', -9.6658, -35.7353],
-  ['Loja Natal', 'Natal', 'RN', -5.7945, -35.211],
-  ['Loja Recife', 'Recife', 'PE', -8.0476, -34.877],
-  ['Loja João Pessoa', 'João Pessoa', 'PB', -7.1195, -34.845],
-  ['Loja Aracaju', 'Aracaju', 'SE', -10.9472, -37.0731],
-  ['Loja São Luís', 'São Luís', 'MA', -2.5307, -44.3068],
-  ['Loja Campina Grande', 'Campina Grande', 'PB', -7.2307, -35.8817],
-  ['Loja Juazeiro do Norte', 'Juazeiro do Norte', 'CE', -7.2131, -39.3151],
-  ['Loja Petrolina', 'Petrolina', 'PE', -9.3887, -40.5027],
-  ['Loja Fortaleza Aldeota', 'Fortaleza', 'CE', -3.7365, -38.5003],
-  ['Loja Fortaleza Messejana', 'Fortaleza', 'CE', -3.8297, -38.4917],
-  ['Loja Caucaia', 'Caucaia', 'CE', -3.7361, -38.6531],
-  ['Loja Maracanaú', 'Maracanaú', 'CE', -3.8767, -38.6256],
-  ['Loja Sobral', 'Sobral', 'CE', -3.6889, -40.3497],
-  ['Loja Crato', 'Crato', 'CE', -7.2342, -39.4094],
-  ['Loja Iguatu', 'Iguatu', 'CE', -6.3597, -39.2986],
-  ['Loja Mossoró', 'Mossoró', 'RN', -5.1878, -37.3442],
-  ['Loja Parnamirim', 'Parnamirim', 'RN', -5.9156, -35.2628],
-  ['Loja Caicó', 'Caicó', 'RN', -6.4594, -37.0975],
-  ['Loja Patos', 'Patos', 'PB', -7.0244, -37.28],
-  ['Loja Sousa', 'Sousa', 'PB', -6.7592, -38.2311],
-  ['Loja Bayeux', 'Bayeux', 'PB', -7.125, -34.9325],
-  ['Loja Olinda', 'Olinda', 'PE', -8.0089, -34.8553],
-  ['Loja Jaboatão', 'Jaboatão', 'PE', -8.1128, -35.0147],
-  ['Loja Caruaru', 'Caruaru', 'PE', -8.2836, -35.9761],
-  ['Loja Garanhuns', 'Garanhuns', 'PE', -8.8903, -36.4928],
-  ['Loja Paulista', 'Paulista', 'PE', -7.9408, -34.8728],
-  ['Loja Arapiraca', 'Arapiraca', 'AL', -9.7525, -36.6611],
-  ['Loja Palmeira dos Índios', 'Palmeira dos Índios', 'AL', -9.4056, -36.6328],
-  ['Loja Lagarto', 'Lagarto', 'SE', -10.9172, -37.65],
-  ['Loja Itabaiana', 'Itabaiana', 'SE', -10.685, -37.4253],
-  ['Loja Feira de Santana', 'Feira de Santana', 'BA', -12.2664, -38.9663],
-  ['Loja Vitória da Conquista', 'Vitória da Conquista', 'BA', -14.8619, -40.8444],
-  ['Loja Camaçari', 'Camaçari', 'BA', -12.6996, -38.3263],
-  ['Loja Ilhéus', 'Ilhéus', 'BA', -14.7936, -39.0464],
-  ['Loja Itabuna', 'Itabuna', 'BA', -14.7856, -39.2803],
-  ['Loja Barreiras', 'Barreiras', 'BA', -12.1528, -44.99],
-  ['Loja Juazeiro', 'Juazeiro', 'BA', -9.4167, -40.5033],
-  ['Loja Lauro de Freitas', 'Lauro de Freitas', 'BA', -12.8978, -38.3214],
-  ['Loja Parnaíba', 'Parnaíba', 'PI', -2.9047, -41.7767],
-  ['Loja Picos', 'Picos', 'PI', -7.0769, -41.4669],
-  ['Loja Floriano', 'Floriano', 'PI', -6.7669, -43.0225],
-  ['Loja Imperatriz', 'Imperatriz', 'MA', -5.5264, -47.4917],
-  ['Loja Caxias', 'Caxias', 'MA', -4.8589, -43.3561],
-  ['Loja Timon', 'Timon', 'MA', -5.0942, -42.8367],
-  ['Loja Bacabal', 'Bacabal', 'MA', -4.2247, -44.78],
-  ['Loja Codó', 'Codó', 'MA', -4.4553, -43.8856],
-  ['Loja Santa Inês', 'Santa Inês', 'MA', -3.6667, -45.38],
-  ['Loja Balsas', 'Balsas', 'MA', -7.5325, -46.0356],
-  ['Loja Fortaleza Benfica', 'Fortaleza', 'CE', -3.7406, -38.5397],
-  ['Loja Aracaju Jardins', 'Aracaju', 'SE', -10.9461, -37.0569],
+  ['Filial Teresina', 'Teresina', 'PI', -5.092, -42.8038],
+  ['Filial Salvador', 'Salvador', 'BA', -12.9714, -38.5014],
+  ['Filial Maceió', 'Maceió', 'AL', -9.6658, -35.7353],
+  ['Filial Natal', 'Natal', 'RN', -5.7945, -35.211],
+  ['Filial Recife', 'Recife', 'PE', -8.0476, -34.877],
+  ['Filial João Pessoa', 'João Pessoa', 'PB', -7.1195, -34.845],
+  ['Filial Aracaju', 'Aracaju', 'SE', -10.9472, -37.0731],
+  ['Filial São Luís', 'São Luís', 'MA', -2.5307, -44.3068],
+  ['Filial Campina Grande', 'Campina Grande', 'PB', -7.2307, -35.8817],
+  ['Filial Juazeiro do Norte', 'Juazeiro do Norte', 'CE', -7.2131, -39.3151],
+  ['Filial Petrolina', 'Petrolina', 'PE', -9.3887, -40.5027],
+  ['Filial Fortaleza Aldeota', 'Fortaleza', 'CE', -3.7365, -38.5003],
+  ['Filial Fortaleza Messejana', 'Fortaleza', 'CE', -3.8297, -38.4917],
+  ['Filial Caucaia', 'Caucaia', 'CE', -3.7361, -38.6531],
+  ['Filial Maracanaú', 'Maracanaú', 'CE', -3.8767, -38.6256],
+  ['Filial Sobral', 'Sobral', 'CE', -3.6889, -40.3497],
+  ['Filial Crato', 'Crato', 'CE', -7.2342, -39.4094],
+  ['Filial Iguatu', 'Iguatu', 'CE', -6.3597, -39.2986],
+  ['Filial Mossoró', 'Mossoró', 'RN', -5.1878, -37.3442],
+  ['Filial Parnamirim', 'Parnamirim', 'RN', -5.9156, -35.2628],
+  ['Filial Caicó', 'Caicó', 'RN', -6.4594, -37.0975],
+  ['Filial Patos', 'Patos', 'PB', -7.0244, -37.28],
+  ['Filial Sousa', 'Sousa', 'PB', -6.7592, -38.2311],
+  ['Filial Bayeux', 'Bayeux', 'PB', -7.125, -34.9325],
+  ['Filial Olinda', 'Olinda', 'PE', -8.0089, -34.8553],
+  ['Filial Jaboatão', 'Jaboatão', 'PE', -8.1128, -35.0147],
+  ['Filial Caruaru', 'Caruaru', 'PE', -8.2836, -35.9761],
+  ['Filial Garanhuns', 'Garanhuns', 'PE', -8.8903, -36.4928],
+  ['Filial Paulista', 'Paulista', 'PE', -7.9408, -34.8728],
+  ['Filial Arapiraca', 'Arapiraca', 'AL', -9.7525, -36.6611],
+  ['Filial Palmeira dos Índios', 'Palmeira dos Índios', 'AL', -9.4056, -36.6328],
+  ['Filial Lagarto', 'Lagarto', 'SE', -10.9172, -37.65],
+  ['Filial Itabaiana', 'Itabaiana', 'SE', -10.685, -37.4253],
+  ['Filial Feira de Santana', 'Feira de Santana', 'BA', -12.2664, -38.9663],
+  ['Filial Vitória da Conquista', 'Vitória da Conquista', 'BA', -14.8619, -40.8444],
+  ['Filial Camaçari', 'Camaçari', 'BA', -12.6996, -38.3263],
+  ['Filial Ilhéus', 'Ilhéus', 'BA', -14.7936, -39.0464],
+  ['Filial Itabuna', 'Itabuna', 'BA', -14.7856, -39.2803],
+  ['Filial Barreiras', 'Barreiras', 'BA', -12.1528, -44.99],
+  ['Filial Juazeiro', 'Juazeiro', 'BA', -9.4167, -40.5033],
+  ['Filial Lauro de Freitas', 'Lauro de Freitas', 'BA', -12.8978, -38.3214],
+  ['Filial Parnaíba', 'Parnaíba', 'PI', -2.9047, -41.7767],
+  ['Filial Picos', 'Picos', 'PI', -7.0769, -41.4669],
+  ['Filial Floriano', 'Floriano', 'PI', -6.7669, -43.0225],
+  ['Filial Imperatriz', 'Imperatriz', 'MA', -5.5264, -47.4917],
+  ['Filial Caxias', 'Caxias', 'MA', -4.8589, -43.3561],
+  ['Filial Timon', 'Timon', 'MA', -5.0942, -42.8367],
+  ['Filial Bacabal', 'Bacabal', 'MA', -4.2247, -44.78],
+  ['Filial Codó', 'Codó', 'MA', -4.4553, -43.8856],
+  ['Filial Santa Inês', 'Santa Inês', 'MA', -3.6667, -45.38],
+  ['Filial Balsas', 'Balsas', 'MA', -7.5325, -46.0356],
+  ['Filial Fortaleza Benfica', 'Fortaleza', 'CE', -3.7406, -38.5397],
+  ['Filial Aracaju Jardins', 'Aracaju', 'SE', -10.9461, -37.0569],
 ];
 
-/** Subcategorias de cada loja (quantidade por tipo). */
+/** Subcategorias de cada filial (quantidade por tipo). */
 const BASE: [DeviceCategory, number][] = [
   ['Link', 1], ['Firewall', 1], ['Switch', 1], ['AccessPoint', 1], ['Printer', 2], ['IpPhone', 4],
   ['Desktop', 4], ['Tv', 1], ['Scale', 2], ['BarcodeReader', 3],
@@ -84,30 +84,30 @@ const HQ: [DeviceCategory, number][] = [
 type ItemSeed = { cat: DeviceCategory; name: string; sector?: string; ip: string; status: 'Down' | 'Degraded'; reason: string; min: number; gw?: boolean; crit?: boolean };
 
 const PROBLEMS: Record<string, ItemSeed[]> = {
-  'Loja Teresina': [{ cat: 'Link', name: 'Link Teresina', ip: '10.8.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 7, gw: true, crit: true }],
-  'Loja Salvador': [{ cat: 'Link', name: 'Link Salvador', ip: '10.5.1.1', status: 'Degraded', reason: 'Link lento · perda 25% · 340 ms', min: 4, gw: true, crit: true }],
-  'Loja Maceió': [
+  'Filial Teresina': [{ cat: 'Link', name: 'Link Teresina', ip: '10.8.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 7, gw: true, crit: true }],
+  'Filial Salvador': [{ cat: 'Link', name: 'Link Salvador', ip: '10.5.1.1', status: 'Degraded', reason: 'Link lento · perda 25% · 340 ms', min: 4, gw: true, crit: true }],
+  'Filial Maceió': [
     { cat: 'IpPhone', name: 'Ramal 2060', sector: 'Financeiro', ip: '10.6.1.100', status: 'Down', reason: 'Travado ou IP alterado', min: 41 },
     { cat: 'Printer', name: 'Impressora RH', ip: '10.6.1.52', status: 'Degraded', reason: 'Papel atolado', min: 3 },
   ],
-  'Loja Natal': [{ cat: 'Printer', name: 'Impressora Recepção', ip: '10.3.1.51', status: 'Down', reason: 'Desligada ou cabo solto', min: 23 }],
-  'Loja Recife': [{ cat: 'Printer', name: 'Impressora Financeiro', ip: '10.2.1.50', status: 'Degraded', reason: 'Sem papel', min: 14 }],
+  'Filial Natal': [{ cat: 'Printer', name: 'Impressora Recepção', ip: '10.3.1.51', status: 'Down', reason: 'Desligada ou cabo solto', min: 23 }],
+  'Filial Recife': [{ cat: 'Printer', name: 'Impressora Financeiro', ip: '10.2.1.50', status: 'Degraded', reason: 'Sem papel', min: 14 }],
 };
 
 const MORE: Record<string, ItemSeed[]> = {
-  'Loja Caruaru': [{ cat: 'Scale', name: 'Balança Açougue', ip: '10.28.1.70', status: 'Down', reason: 'Sem resposta ao ping', min: 12 }],
-  'Loja Sobral': [{ cat: 'Desktop', name: 'PC Caixa 2', sector: 'Caixa', ip: '10.17.1.31', status: 'Down', reason: 'Sem resposta ao ping', min: 9 }],
-  'Loja Mossoró': [{ cat: 'BarcodeReader', name: 'Leitor Caixa 3', ip: '10.20.1.83', status: 'Down', reason: 'Sem resposta', min: 33 }],
-  'Loja Olinda': [{ cat: 'Tv', name: 'TV Ofertas', ip: '10.26.1.48', status: 'Down', reason: 'Desligada ou cabo solto', min: 61 }],
-  'Loja Imperatriz': [{ cat: 'Link', name: 'Link Imperatriz', ip: '10.46.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 2, gw: true, crit: true }],
-  'Loja Picos': [
+  'Filial Caruaru': [{ cat: 'Scale', name: 'Balança Açougue', ip: '10.28.1.70', status: 'Down', reason: 'Sem resposta ao ping', min: 12 }],
+  'Filial Sobral': [{ cat: 'Desktop', name: 'PC Caixa 2', sector: 'Caixa', ip: '10.17.1.31', status: 'Down', reason: 'Sem resposta ao ping', min: 9 }],
+  'Filial Mossoró': [{ cat: 'BarcodeReader', name: 'Leitor Caixa 3', ip: '10.20.1.83', status: 'Down', reason: 'Sem resposta', min: 33 }],
+  'Filial Olinda': [{ cat: 'Tv', name: 'TV Ofertas', ip: '10.26.1.48', status: 'Down', reason: 'Desligada ou cabo solto', min: 61 }],
+  'Filial Imperatriz': [{ cat: 'Link', name: 'Link Imperatriz', ip: '10.46.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 2, gw: true, crit: true }],
+  'Filial Picos': [
     { cat: 'Printer', name: 'Impressora Caixa', ip: '10.44.1.50', status: 'Degraded', reason: 'Toner baixo (6%)', min: 120 },
     { cat: 'IpPhone', name: 'Ramal 4410', ip: '10.44.1.100', status: 'Down', reason: 'Sem resposta (ping e porta 5060)', min: 18 },
     { cat: 'AccessPoint', name: 'Wi-Fi Depósito', ip: '10.44.1.20', status: 'Down', reason: 'Sem resposta', min: 15 },
     { cat: 'Desktop', name: 'PC Gerência', ip: '10.44.1.33', status: 'Down', reason: 'Sem resposta', min: 5 },
   ],
-  'Loja Lagarto': [{ cat: 'Switch', name: 'Switch Loja', ip: '10.33.1.2', status: 'Degraded', reason: 'Porta 12 com erros', min: 26 }],
-  'Loja Crato': [{ cat: 'Printer', name: 'Impressora Depósito', ip: '10.18.1.51', status: 'Degraded', reason: 'Tampa aberta', min: 8 }],
+  'Filial Lagarto': [{ cat: 'Switch', name: 'Switch Filial', ip: '10.33.1.2', status: 'Degraded', reason: 'Porta 12 com erros', min: 26 }],
+  'Filial Crato': [{ cat: 'Printer', name: 'Impressora Depósito', ip: '10.18.1.51', status: 'Degraded', reason: 'Tampa aberta', min: 8 }],
 };
 
 const groupDefs = (): GroupDef[] =>
@@ -126,7 +126,7 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
   const sites: SiteView[] = STORES.map(([name, city, state, lat, lon], idx) => {
     const id = `s-${idx}`;
     const isHq = idx === 0;
-    const nodata = !allOk && name === 'Loja Petrolina';
+    const nodata = !allOk && name === 'Filial Petrolina';
     const seeds = allOk ? [] : PROBLEMS[name] ?? (scenario === 'muitos' ? MORE[name] : undefined) ?? [];
     const linkDown = seeds.some((s) => s.gw && s.status === 'Down');
     const items: SiteItemView[] = seeds.map((s, i) => ({
@@ -176,14 +176,14 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
     at: minAgo(min), siteName: site, deviceName: device, status, reason,
     ended: endedMinAgo !== undefined, endedAt: endedMinAgo !== undefined ? minAgo(endedMinAgo) : null,
   });
-  const recentEvents: EventView[] = allOk ? [ev(58, 'Loja Natal', 'Impressora Recepção', 'Down', 'Sem resposta', 50)] : [
-    ev(4, 'Loja Salvador', 'Link Salvador', 'Degraded', 'Link lento · perda 25%'),
-    ev(3, 'Loja Maceió', 'Impressora RH', 'Degraded', 'Papel atolado'),
-    ev(7, 'Loja Teresina', 'Link Teresina', 'Down', 'Sem resposta'),
-    ev(14, 'Loja Recife', 'Impressora Financeiro', 'Degraded', 'Sem papel'),
-    ev(23, 'Loja Natal', 'Impressora Recepção', 'Down', 'Desligada ou cabo solto'),
-    ev(41, 'Loja Maceió', 'Ramal 2060', 'Down', 'Travado ou IP alterado'),
-    ev(31, 'Loja Aracaju', 'Link Aracaju', 'Down', 'Sem resposta', 19),
+  const recentEvents: EventView[] = allOk ? [ev(58, 'Filial Natal', 'Impressora Recepção', 'Down', 'Sem resposta', 50)] : [
+    ev(4, 'Filial Salvador', 'Link Salvador', 'Degraded', 'Link lento · perda 25%'),
+    ev(3, 'Filial Maceió', 'Impressora RH', 'Degraded', 'Papel atolado'),
+    ev(7, 'Filial Teresina', 'Link Teresina', 'Down', 'Sem resposta'),
+    ev(14, 'Filial Recife', 'Impressora Financeiro', 'Degraded', 'Sem papel'),
+    ev(23, 'Filial Natal', 'Impressora Recepção', 'Down', 'Desligada ou cabo solto'),
+    ev(41, 'Filial Maceió', 'Ramal 2060', 'Down', 'Travado ou IP alterado'),
+    ev(31, 'Filial Aracaju', 'Link Aracaju', 'Down', 'Sem resposta', 19),
   ];
 
   const devices = sites.reduce((a, s) => a + s.total, 0);
@@ -227,18 +227,18 @@ function demoServers(siteId: string, siteName: string, allOk: boolean): ServerVi
   ];
 }
 
-/** 35 servidores: os 4 da matriz (2 com problema) + 1 sem acesso numa loja + 30 operando nas lojas. */
+/** 35 servidores: os 4 da matriz (2 com problema) + 1 sem acesso numa filial + 30 operando nas filiais. */
 function manyServers(sites: SiteView[]): ServerView[] {
   const base = demoServers(sites[0].id, sites[0].name, false);
   const at = new Date().toISOString();
-  const lojas = sites.slice(1).filter((s) => s.status !== 'Unknown');
+  const filiais = sites.slice(1).filter((s) => s.status !== 'Unknown');
   const unreach: ServerView = {
-    deviceId: 'srv-the', name: 'SRV-TERESINA', ip: '10.8.1.10', siteId: lojas[0].id, siteName: 'Loja Teresina', status: 'Unreachable',
-    reason: 'Sem acesso (link da loja fora)', since: new Date(Date.now() - 7 * 60000).toISOString(), isCritical: false,
+    deviceId: 'srv-the', name: 'SRV-TERESINA', ip: '10.8.1.10', siteId: filiais[0].id, siteName: 'Filial Teresina', status: 'Unreachable',
+    reason: 'Sem acesso (link da filial fora)', since: new Date(Date.now() - 7 * 60000).toISOString(), isCritical: false,
     services: [], configuredServices: ['Área de trabalho remota (RDP) (3389)'], resources: null, limits: null,
   };
-  const ok: ServerView[] = lojas.slice(1, 31).map((s, i) => ({
-    deviceId: `srv-l${i}`, name: `SRV-${s.name.replace(/^Loja\s+/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').slice(0, 14)}`,
+  const ok: ServerView[] = filiais.slice(1, 31).map((s, i) => ({
+    deviceId: `srv-l${i}`, name: `SRV-${s.name.replace(/^Filial\s+/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').slice(0, 14)}`,
     ip: `10.${20 + i}.1.10`, siteId: s.id, siteName: s.name, status: 'Up', reason: null, since: at, isCritical: false,
     services: [{ name: 'Área de trabalho remota (RDP)', port: 3389, up: true, latencyMs: 3 }], configuredServices: ['Área de trabalho remota (RDP) (3389)'],
     resources: { cpuPercent: 10 + (i * 7) % 50, memoryPercent: 30 + (i * 11) % 50, disks: [{ name: 'C:', percent: 30 + (i * 13) % 50, totalGb: 256 }], at },

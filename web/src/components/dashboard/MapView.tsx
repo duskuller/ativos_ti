@@ -1,4 +1,4 @@
-// Visão "Mapa": mapa das lojas + quadros por categoria + eventos recentes.
+// Visão "Mapa": mapa das filiais + quadros por categoria + eventos recentes.
 import { useMemo } from 'react';
 import type { CategoryView, DashboardSnapshot, SiteView } from '../../api/types';
 import { CategoryBoard, OkTiles } from './CategoryBoard';
@@ -40,7 +40,7 @@ export function MapView({ snapshot, now, tv, onSiteClick }: Props) {
             <div className="empty-boards">
               <Icon name="server" size={40} />
               <strong>Nenhum equipamento cadastrado ainda</strong>
-              {!tv && <span>Cadastre em <b>Lojas</b> e <b>Equipamentos</b> no menu ao lado.</span>}
+              {!tv && <span>Cadastre em <b>Filiais</b> e <b>Equipamentos</b> no menu ao lado.</span>}
             </div>
           ) : (
             <>

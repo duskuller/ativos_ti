@@ -1,4 +1,4 @@
-// Histórico: disponibilidade do link por loja e lista de quedas.
+// Histórico: disponibilidade do link por filial e lista de quedas.
 import { useState } from 'react';
 import { api } from '../api';
 import { StatusBadge } from '../components/StatusBadge';
@@ -25,7 +25,7 @@ export function HistoryPage() {
     <div className="page">
       <PageHeader
         title="Histórico"
-        subtitle="Quedas registradas e disponibilidade do link de cada loja."
+        subtitle="Quedas registradas e disponibilidade do link de cada filial."
         actions={
           <div className="segmented" role="group" aria-label="Período">
             {PERIODS.map((p) => (
@@ -39,7 +39,7 @@ export function HistoryPage() {
       {data && (
         <>
           <section className="panel">
-            <h2 className="panel-title">Disponibilidade do link por loja</h2>
+            <h2 className="panel-title">Disponibilidade do link por filial</h2>
             {data.availability.length === 0 && <div className="muted">Sem dados no período.</div>}
             <div className="avail-list">
               {[...data.availability].sort((a, b) => a.percent - b.percent).map((a) => {
@@ -61,7 +61,7 @@ export function HistoryPage() {
               <div className="filters">
                 <div className="search-input">
                   <Icon name="search" size={16} />
-                  <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por loja, equipamento, IP ou motivo…" aria-label="Filtrar quedas" />
+                  <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrar por filial, equipamento, IP ou motivo…" aria-label="Filtrar quedas" />
                 </div>
               </div>
             )}
@@ -71,7 +71,7 @@ export function HistoryPage() {
               <div className="table-wrap">
                 <table className="table cards-sm">
                   <thead>
-                    <tr><th>Início</th><th>Fim</th><th className="num">Duração</th><th>Loja</th><th>Equipamento</th><th>Categoria</th><th>Status</th><th>Motivo</th></tr>
+                    <tr><th>Início</th><th>Fim</th><th className="num">Duração</th><th>Filial</th><th>Equipamento</th><th>Categoria</th><th>Status</th><th>Motivo</th></tr>
                   </thead>
                   <tbody>
                     {data.items.filter((o) => matches(o, q)).map((o) => (
@@ -79,7 +79,7 @@ export function HistoryPage() {
                         <td data-label="Início">{fmtDateTime(o.startedAt)}</td>
                         <td data-label="Fim">{o.endedAt ? fmtDateTime(o.endedAt) : <span className="down-text strong">em andamento</span>}</td>
                         <td className="num strong" data-label="Duração">{fmtDuration(o.durationSeconds)}</td>
-                        <td data-label="Loja">{o.siteName}</td>
+                        <td data-label="Filial">{o.siteName}</td>
                         <td data-label="Equipamento">{o.deviceName} <span className="mono muted">{o.ip}</span></td>
                         <td data-label="Categoria">{CATEGORY_LABELS[o.category]}</td>
                         <td><StatusBadge status={o.status} /></td>

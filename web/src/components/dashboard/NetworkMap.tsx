@@ -1,4 +1,4 @@
-// Mapa das lojas com linhas Matriz → Filial coloridas pelo status do link.
+// Mapa das filiais com linhas Matriz → Filial coloridas pelo status do link.
 import { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, GeoJSON, MapContainer, Pane, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { FeatureCollection } from 'geojson';
@@ -46,7 +46,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
       <MapLegend />
       {missing > 0 && (
         <div className="map-note">
-          <Icon name="pin" size={13} /> {missing === 1 ? '1 loja sem localização' : `${missing} lojas sem localização`} no mapa
+          <Icon name="pin" size={13} /> {missing === 1 ? '1 filial sem localização' : `${missing} filiais sem localização`} no mapa
         </div>
       )}
     </div>
@@ -61,7 +61,7 @@ function LinkDownAlert({ sites, now }: { sites: SiteView[]; now: number }) {
   const shown = sites.slice(0, 4);
   return (
     <div className="map-alert" role="alert">
-      <div className="map-alert-title"><Icon name="xCircle" size={20} /> {sites.length === 1 ? 'LINK FORA' : `${sites.length} LOJAS COM LINK FORA`}</div>
+      <div className="map-alert-title"><Icon name="xCircle" size={20} /> {sites.length === 1 ? 'LINK FORA' : `${sites.length} FILIAIS COM LINK FORA`}</div>
       {shown.map((s) => (
         <div key={s.id} className="map-alert-row">
           <b>{s.name}</b>

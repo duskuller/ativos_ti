@@ -58,8 +58,8 @@ GroupDef { key: string /* "Printer" ou "g:<guid>" */; label: string; icon: strin
 SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: boolean;
   status: SiteStatus; linkStatus: DeviceStatus|null; linkLatencyMs: number|null; linkLossPercent: number|null;
   linkDownSince: string|null; total; up; problems; unreachable;
-  groups: SiteGroupView[];     // subcategorias da loja (só as que ela tem), na ordem de GroupDef
-  items: SiteItemView[] }      // equipamentos da loja com problema (Down/Degraded), porta de entrada primeiro
+  groups: SiteGroupView[];     // subcategorias da filial (só as que ela tem), na ordem de GroupDef
+  items: SiteItemView[] }      // equipamentos da filial com problema (Down/Degraded), porta de entrada primeiro
 SiteGroupView { key; total; up; problems; unreachable; status: DeviceStatus /* pior estado do grupo */ }
 SiteItemView { deviceId; name; sector: string|null; ip; groupKey; status: DeviceStatus; reason: string|null; since: string;
   isCritical: boolean; isGateway: boolean }
@@ -75,9 +75,9 @@ Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". 
 ## Unidades
 - `GET /api/sites` → `SiteDto[]`
 - `POST /api/sites` `SiteInput` → `SiteDto`; `PUT /api/sites/{id}` `SiteInput` → `SiteDto`; `DELETE /api/sites/{id}` → `204`
-- `PATCH /api/sites/{id}/name` `{name}` → `200 {id, name}` | `400 {error}` — renomear loja (Admin). 1–40 caracteres, espaços
-  extras removidos, sem repetir outra loja (ignora maiúsculas/acentos): erros "Informe um nome", "Use no máximo 40 caracteres",
-  "Já existe uma loja com esse nome". TV e avisos passam a usar o novo nome.
+- `PATCH /api/sites/{id}/name` `{name}` → `200 {id, name}` | `400 {error}` — renomear filial (Admin). 1–40 caracteres, espaços
+  extras removidos, sem repetir outra filial (ignora maiúsculas/acentos): erros "Informe um nome", "Use no máximo 40 caracteres",
+  "Já existe uma filial com esse nome". TV e avisos passam a usar o novo nome.
 ```ts
 SiteDto { id; name; city; state; address; latitude; longitude; isHeadquarters: boolean;
   gatewayDeviceId: string|null; deviceCount: number }
@@ -134,10 +134,10 @@ fora dos grupos → `403 {error}`. AD fora do ar → `503 {error}`. Usuário des
 ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scanned: number; total: number; error: string|null;
   createdAt; startedAt; finishedAt;
   hosts: { ip; hostname: string|null; latencyMs: number|null; openPorts: number[]; snmpSysName: string|null; snmpSysDescr: string|null;
-           suggestedCategory: DeviceCategory; suggestedName: string; existingName: string|null /* já cadastrado na loja */ }[] }
+           suggestedCategory: DeviceCategory; suggestedName: string; existingName: string|null /* já cadastrado na filial */ }[] }
 ```
   Um único IP serve para **Detectar** o tipo de um equipamento antes de cadastrar.
-- `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na loja é pulado)
+- `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na filial é pulado)
 - `PATCH /api/devices/{id}/enabled` `{enabled}` → `{id, enabled}` (liga/desliga o monitoramento de um equipamento)
 
 ## Servidores (serviços e recursos) — Admin

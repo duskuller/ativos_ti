@@ -1,7 +1,7 @@
 # Ativos TI - Agente num Linux DENTRO da rede da empresa (alternativa ao servico do Windows).
 #
 # O agente testa os equipamentos a partir da maquina onde roda, entao esta maquina precisa
-# ALCANCAR as lojas/filiais (VPN/MPLS). Ele so faz conexoes de SAIDA (HTTPS) ate o servidor.
+# ALCANCAR as filiais (VPN/MPLS). Ele so faz conexoes de SAIDA (HTTPS) ate o servidor.
 #
 #   1. No Ativos TI: Agentes -> Novo agente -> copie a chave.
 #   2. Nesta maquina (com Docker), na pasta deploy/docker do repositorio:
