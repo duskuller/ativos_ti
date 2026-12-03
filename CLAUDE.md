@@ -133,3 +133,4 @@ VPS `.env` keys: `DOMAIN`, `ACME_EMAIL` (Let's Encrypt; empty = `ADMIN_EMAIL`), 
 - Do not enable `Demo:Enabled` outside Development/demos.
 - Do not use the retired Teams "Incoming Webhook" connectors — Teams goes through Workflows webhooks.
 - Git: the user asked for the project on GitHub, branch `ativos-ti` of `duskuller/ativos_ti`; commit/push there.
+- The repository is **public** and licensed **GPL-3.0** (`LICENSE`). Releases (`vX.Y.Z`) carry the zips from `deploy/publish.sh`; bump `<Version>` in the Server and Agent `.csproj` for each release. Never commit third-party media (music) or real customer data.

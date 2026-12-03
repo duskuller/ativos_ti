@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Perguntas e ideias (Discussions)
+    url: https://github.com/duskuller/ativos_ti/discussions
+    about: Dúvidas de instalação, uso e conversas sobre o projeto.
+  - name: Guias de instalação
+    url: https://github.com/duskuller/ativos_ti/tree/ativos-ti/docs/instalacao
+    about: Passo a passo para IIS, VPS, agente, avisos e TV.

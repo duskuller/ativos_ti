@@ -1,0 +1,19 @@
+name: Sugerir melhoria
+description: Ideia de recurso novo ou melhoria
+labels: ["melhoria"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema isso resolve?
+      placeholder: "ex.: Hoje não consigo ver ... e preciso ..."
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como você imagina a solução?
+  - type: textarea
+    id: outros
+    attributes:
+      label: Algo mais? (telas de exemplo, outros sistemas que fazem isso)

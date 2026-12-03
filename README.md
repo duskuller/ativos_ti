@@ -1,73 +1,102 @@
+<div align="center">
+
 # Ativos TI
 
-**Monitoramento de filiais, links e equipamentos em tempo real, feito para a TV da TI.**
+**Sua empresa e todas as filiais em uma tela.**
+Monitoramento em tempo real de links, servidores e equipamentos, com painel para a TV da TI e avisos por
+e-mail, Microsoft Teams e Telegram.
 
-O Ativos TI mostra num painel único, em tela cheia, se os **links das filiais** e os **equipamentos**
-(roteadores, switches, impressoras, telefones IP, câmeras, servidores, balanças...) estão funcionando — e avisa
-por **e-mail**, **Microsoft Teams** e **Telegram** quando algo cai e quando volta.
+[![Versão](https://img.shields.io/github/v/release/duskuller/ativos_ti?label=vers%C3%A3o&color=0071e3)](https://github.com/duskuller/ativos_ti/releases)
+[![Licença: GPL v3](https://img.shields.io/badge/licen%C3%A7a-GPLv3-248a3d)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com/)
+[![React 18](https://img.shields.io/badge/React-18-61dafb)](https://react.dev/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org/)
 
-![Painel do Ativos TI na TV](docs/img/painel-tv.png)
+[**Baixar**](https://github.com/duskuller/ativos_ti/releases/latest) ·
+[Instalar](#instalação) ·
+[Apresentação (PDF)](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
+[Vídeo](docs/apresentacao/Ativos-TI-apresentacao-sem-audio.mp4) ·
+[Sugestões e problemas](https://github.com/duskuller/ativos_ti/issues)
 
-| Visão **Destaques** (padrão da TV) | Visão **Completa** |
+<img src="docs/img/tv-destaques.jpg" alt="Painel do Ativos TI na TV" width="100%">
+
+</div>
+
+## Por que o Ativos TI
+
+Quando o link de uma filial cai, quem cuida da TI costuma descobrir pelo telefone. O Ativos TI mostra o problema
+**antes do telefone tocar**: testa a matriz, as filiais e todos os equipamentos a cada 5 segundos, mostra numa
+tela só o que está fora e avisa a equipe no canal certo.
+
+- **Uma tela para tudo** — matriz e filiais, com o problema mais grave em destaque e as filiais OK em verde.
+- **Link fora × equipamento fora** — se o roteador da filial cai, sai **um aviso só** (sem enxurrada).
+- **Sem verde enganoso** — se o monitoramento para, a tela diz "Monitoramento parado".
+- **Na empresa ou na nuvem** — Windows Server (IIS) ou VPS Linux (Docker, HTTPS automático).
+
+## Telas
+
+| Todas as filiais em uma tela | Cada filial no mapa |
 |---|---|
-| ![Destaques](docs/design/aprovado-destaques.png) | ![Completa](docs/design/aprovado-completa.png) |
+| ![Visão completa](docs/img/tv-completa.jpg) | ![Mapa](docs/img/tv-mapa.jpg) |
+| **Monitoria de servidores, sem bagunça** | **Serviços, CPU, memória e disco** |
+| ![Servidores na TV](docs/img/tv-servidores.jpg) | ![Servidores](docs/img/servidores.jpg) |
+| **Faltou energia? Nobreak na bateria** | **O data center esquentou? Aviso** |
+| ![Nobreak](docs/img/filial-nobreak.jpg) | ![Sensor de temperatura](docs/img/sensor-temperatura.jpg) |
+| **Digite o IP. Ele descobre o resto** | **Procurar na rede** |
+| ![Equipamentos](docs/img/equipamentos.jpg) | ![Procurar na rede](docs/img/procurar-na-rede.jpg) |
+| **E-mail, Teams e Telegram, por nível** | **Histórico e disponibilidade** |
+| ![Avisos](docs/img/avisos.jpg) | ![Histórico](docs/img/historico.jpg) |
 
-## O que ele faz
+## Recursos
 
-- **Painel da TV** com três visões: **Destaques** (o problema mais grave em destaque), **Completa** (todas as
-  filiais) e **Mapa** (filiais ligadas à matriz, tema escuro). Link próprio da TV, sem senha, com `&visao=`.
-- **Checagem a cada 5 segundos** (ping ou porta TCP), com confirmação: cai após 3 falhas, volta após 2 sucessos.
-- **Link fora × equipamento fora**: se o roteador da filial cai, a filial vira **LINK FORA**, os demais equipamentos
-  ficam "sem acesso" e sai **um aviso só**.
-- **Adicionar por IP** (detecta o tipo sozinho) e **Procurar na rede** (varre uma faixa como `10.2.1.0/24`).
-- **O que monitorar**: liga/desliga tipos de equipamento e cria grupos próprios (ex.: "Catracas").
-- **SNMP**: impressoras (sem papel, atolada, tampa aberta, toner com %), qualidade dos links
-  (latência/perda → amarelo antes de cair) e **diagnóstico pela porta do switch**
-  ("desligado ou cabo desconectado" × "travado ou IP alterado").
-- **Avisos por nível** — Crítico, Alto, Atenção e normalização — por **e-mail**, **Teams** (Workflows) e
-  **Telegram**, agrupando quedas simultâneas. Servidor de e-mail configurado **na tela**.
-- **Usuários** (Administrador / Visualização), **login com o usuário da rede (Active Directory)** e troca de
-  senha obrigatória no primeiro acesso.
-- **Logotipo e nome da empresa** no painel, na TV e no login.
-- **Histórico** de quedas com duração e **disponibilidade (%)**.
-- Faixa **"Monitoramento parado"** se o agente parar — nunca um verde enganoso.
-- **Importação do Zabbix 6.0** (filiais e equipamentos) com prévia e revisão.
-- **Servidores**: serviços de cada servidor (portas), uso de **CPU, memória e disco** por SNMP com limites, e
-  destaque próprio na TV (com problema = cartão grande; OK = quadradinho verde, cabem dezenas).
-- **Nobreaks** (na bateria, carga e autonomia pelo UPS-MIB/APC) e **sensores de temperatura** (OID e limites
-  de atenção/crítico) — avisa quando falta energia ou o data center esquenta.
-- **23 tipos de equipamento**, incluindo PDVs, SAT/NFC-e, DVR/NVR, relógios de ponto, controle de acesso,
-  rádios/enlaces, PABX e storage/NAS.
-- Pronto para **várias empresas** (multi-tenant) — base para o SaaS.
-
-Apresentação: [PDF](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
-[vídeo sem áudio](docs/apresentacao/Ativos-TI-apresentacao-sem-audio.mp4).
+| | |
+|---|---|
+| **Painel da TV** | Visões *Destaques*, *Completa* e *Mapa*; link próprio da TV, sem senha, revogável. |
+| **Checagem a cada 5 s** | Ping ou porta TCP; cai após 3 falhas, volta após 2 sucessos (sem alarme falso). |
+| **23 tipos de equipamento** | Links, firewalls, switches, Wi-Fi, rádios, nobreaks, PDVs, SAT/NFC-e, impressoras, telefones IP, PABX, câmeras, DVR/NVR, desktops, servidores, storage/NAS, TVs, balanças, leitores, relógios de ponto, controle de acesso, sensores de temperatura + grupos próprios. |
+| **SNMP** | Impressoras (sem papel, atolada, toner), qualidade dos links, diagnóstico pela porta do switch, CPU/memória/disco de servidores, nobreak (na bateria, carga, autonomia), temperatura. |
+| **Servidores** | Serviços por porta (ERP, SQL, AD, web...), limites de uso e destaque próprio na TV. |
+| **Avisos** | E-mail, Microsoft Teams (Workflows) e Telegram; cada canal escolhe os níveis (Crítico, Alto, Atenção) e se avisa a volta. Quedas simultâneas são agrupadas. |
+| **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa) e importação do **Zabbix**. |
+| **Acesso** | Usuários Administrador/Visualização, login pelo **Active Directory**, troca de senha no primeiro acesso. |
+| **Sua marca** | Nome e logotipo da empresa no painel, na TV e no login. |
+| **Multiempresa** | Cada empresa isolada (multi-tenant): pronto para oferecer como serviço. |
 
 ## Como funciona
 
 ```
- TV / navegador ──► Ativos TI Server (ASP.NET Core 10 + SignalR + React) ──► PostgreSQL
+ TV / navegador ──► Servidor Ativos TI (ASP.NET Core 10 + SignalR + React) ──► PostgreSQL
                           ▲          └──► e-mail / Teams / Telegram
                           │ HTTPS + chave do agente
- Ativos TI - Agente (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos das filiais
+ Agente Ativos TI (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos da matriz e filiais
 ```
 
-- **Servidor** — site com API, tempo real (SignalR), telas e avisos. Roda no **IIS** (Windows Server) ou numa
-  **VPS Linux** (Docker, HTTPS automático).
-- **Agente** — testa tudo e envia só as mudanças. Fica **dentro da rede da empresa** (serviço do Windows
-  `AtivosTIAgent` ou container Linux), separado do site para não parar quando o IIS recicla.
+- **Servidor** — site com API, tempo real, telas e avisos. Roda no **IIS** (Windows Server) ou numa **VPS Linux**.
+- **Agente** — testa os equipamentos e envia só as mudanças. Fica **dentro da rede da empresa** (serviço do
+  Windows `AtivosTIAgent` ou container Linux), separado do site para nunca parar.
 - **PostgreSQL** — banco de dados.
 
-## Instalação
+## Download
 
-Dois caminhos — resumo com os comandos em **[deploy/README.md](deploy/README.md)**:
+Baixe a última versão em **[Releases](https://github.com/duskuller/ativos_ti/releases/latest)**:
+
+| Arquivo | Para quê |
+|---|---|
+| `AtivosTI-Servidor-x.y.z.zip` | Servidor para Windows Server (IIS), com o instalador `install-iis.ps1`. |
+| `AtivosTI-Agente-Windows-x.y.z.zip` | Agente para Windows (arquivo único, não precisa instalar .NET), com `install-agent.ps1`. |
+| `AtivosTI-Agente-Linux-x.y.z.zip` | Agente para Linux (x64). |
+| Código-fonte (zip / tar.gz) | Tudo o que está neste repositório. |
+
+Para a VPS Linux não é preciso baixar nada: o instalador `install-vps.sh` busca o código e sobe tudo com Docker.
+
+## Instalação
 
 | | Servidor local (Windows + IIS) | VPS na internet (Linux + Docker) |
 |---|---|---|
 | Guia | [Instalar no IIS](docs/instalacao/02-instalar-servidor-iis.md) | [Instalar na VPS](docs/instalacao/02b-instalar-em-vps.md) |
-| Comando | `install-iis.ps1` | `install-vps.sh` (um comando: Docker, HTTPS, backup) |
+| Comando | `install-iis.ps1` | `install-vps.sh` (Docker, HTTPS e backup em um comando) |
 
-Guias passo a passo (em português):
+Guias passo a passo, em português:
 
 | # | Guia |
 |---|---|
@@ -76,54 +105,51 @@ Guias passo a passo (em português):
 | 2 | [Instalar o servidor no IIS (Windows Server)](docs/instalacao/02-instalar-servidor-iis.md) |
 | 2b | [Instalar numa VPS Linux com domínio e HTTPS](docs/instalacao/02b-instalar-em-vps.md) |
 | 3 | [Instalar o agente (Windows ou Linux)](docs/instalacao/03-instalar-agente.md) |
-| 4 | [Primeiro acesso, filiais, equipamentos, procurar na rede, O que monitorar](docs/instalacao/04-primeiro-acesso.md) |
-| 5 | [Avisos por e-mail, Teams e Telegram (níveis)](docs/instalacao/05-avisos-email-teams-telegram.md) |
+| 4 | [Primeiro acesso, filiais, equipamentos, procurar na rede](docs/instalacao/04-primeiro-acesso.md) |
+| 5 | [Avisos por e-mail, Teams e Telegram](docs/instalacao/05-avisos-email-teams-telegram.md) |
 | 6 | [TV em modo painel](docs/instalacao/06-tv-modo-painel.md) |
 | 7 | [Solução de problemas](docs/instalacao/07-solucao-de-problemas.md) |
-| 8 | [Migrar do IIS para a VPS / SaaS](docs/instalacao/08-migrar-para-vps-saas.md) |
+| 8 | [Migrar do IIS para a VPS](docs/instalacao/08-migrar-para-vps-saas.md) |
 | 9 | [Usuários e login pelo Active Directory](docs/instalacao/09-usuarios-e-ad.md) |
 
-Gerar os pacotes do IIS (`out/AtivosTI-Servidor.zip` e `out/AtivosTI-Agente.zip`):
+Resumo técnico dos dois caminhos: [deploy/README.md](deploy/README.md).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\deploy\publish.ps1     # Windows
-```
-```bash
-./deploy/publish.sh                                                # Linux
-```
+## Primeiros passos
 
-## Como usar
-
-1. **Entre** no endereço do servidor com o administrador criado na instalação (o sistema pede para trocar a
-   senha no primeiro acesso).
-2. **Filiais**: cadastre a matriz e as filiais (ou importe do Zabbix em *Importar do Zabbix*).
-3. **Agentes**: crie a chave do agente e instale o agente numa máquina dentro da rede
-   ([guia 3](docs/instalacao/03-instalar-agente.md)).
-4. **Equipamentos**: use **Adicionar por IP** ou **Procurar na rede**; marque o roteador de cada filial como
+1. **Entre** com o administrador criado na instalação (o sistema pede para trocar a senha).
+2. **Filiais**: cadastre a matriz e as filiais (ou importe do Zabbix).
+3. **Agentes**: gere a chave e instale o agente numa máquina dentro da rede.
+4. **Equipamentos**: *Adicionar por IP* ou *Procurar na rede*; marque o roteador de cada filial como
    *porta de entrada* (é ele que define "LINK FORA").
 5. **Configurações → O que monitorar**: deixe ligados só os tipos que interessam.
-6. **Avisos**: crie os canais (e-mail, Teams, Telegram) e escolha os níveis de cada um. Configure o servidor de
-   e-mail em *Configurações → E-mail*.
-7. **TV**: copie o *link da TV* em *Configurações* e abra no navegador da TV em tela cheia
-   ([guia 6](docs/instalacao/06-tv-modo-painel.md)).
+6. **Avisos**: crie os canais e escolha os níveis de cada um; configure o e-mail em *Configurações → E-mail*.
+7. **TV**: copie o *link da TV* em *Configurações* e abra no navegador da TV em tela cheia.
 
 ## Segurança
 
-- **Nenhum segredo fica no repositório.** Os arquivos `appsettings.json` e `.env.example` trazem só valores de
-  exemplo (`TROQUE-ESTA-SENHA`); as senhas reais são pedidas pelos instaladores e gravadas em
-  `appsettings.Production.json` (IIS) ou `deploy/docker/.env` (VPS), que estão no `.gitignore`.
-- `appsettings.Development.json` tem apenas credenciais de **desenvolvimento local** (`admin123`, banco
-  `netmap/netmap`) — nunca use em produção.
-- Chaves de agente são guardadas com *hash*; senha do e-mail e tokens do Telegram/Teams ficam cifrados no banco.
-- Os nomes de filiais, IPs e equipamentos que aparecem nas imagens e no modo demonstração são **fictícios**.
-- Encontrou uma falha de segurança? Avise o mantenedor em particular (não abra uma *issue* pública).
+- Troca de senha obrigatória no primeiro acesso, limite de tentativas de login e sessões revogáveis.
+- Login no AD por LDAPS, e-mail com TLS, proteção contra CSRF e SSRF, cabeçalhos de segurança.
+- Chaves de agente guardadas com *hash*; senha do e-mail e tokens do Telegram/Teams cifrados no banco.
+- **Nenhum segredo neste repositório**: os arquivos de configuração têm só valores de exemplo; as senhas reais
+  ficam em `appsettings.Production.json` (IIS) ou `deploy/docker/.env` (VPS), fora do Git.
+- Nomes de filiais, IPs e equipamentos das imagens e do modo demonstração são **fictícios**.
+
+Encontrou uma falha de segurança? Veja [SECURITY.md](SECURITY.md) — não abra uma *issue* pública.
+
+## Sugestões e problemas
+
+- **Problema (bug)?** Abra uma [issue](https://github.com/duskuller/ativos_ti/issues/new/choose) com o modelo
+  "Relatar problema".
+- **Ideia ou pergunta?** Use as [Discussions](https://github.com/duskuller/ativos_ti/discussions) ou o modelo
+  "Sugerir melhoria".
+- Quer contribuir com código? Veja [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Para desenvolvedores
 
-Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+. Os projetos de código mantêm o nome interno `NetMap.*`.
+Requisitos: .NET 10 SDK, Node.js 22, PostgreSQL 16+. Os projetos de código usam o nome interno `NetMap.*`.
 
 ```bash
-# 1. Banco (uma vez) - usuário/banco de desenvolvimento netmap/netmap
+# 1. Banco (uma vez) — usuário/banco de desenvolvimento netmap/netmap
 sudo -u postgres psql -c "CREATE USER netmap WITH PASSWORD 'netmap';" -c "CREATE DATABASE netmap OWNER netmap;"
 
 # 2. Servidor (cria as tabelas sozinho; em Development liga o modo demonstração)
@@ -136,19 +162,14 @@ cd web && npm install && npm run dev
 dotnet test
 ```
 
-- Login de desenvolvimento: `admin@ativosti.local` / `admin123` (veja `src/NetMap.Server/appsettings.Development.json`).
-- **Modo demonstração** (`Demo:Enabled = true`): cria filiais de exemplo e simula quedas e voltas —
-  útil para apresentar o produto sem rede real. Nunca ligue em produção.
-- O Vite encaminha `/api` e `/hubs` para `http://localhost:5080`.
-- `npm run build` (em `web/`) gera a tela dentro de `src/NetMap.Server/wwwroot`.
-
-Documentos de projeto:
-
-- [Desenho da fase 1](docs/superpowers/specs/2026-11-30-netmap-monitoramento-design.md)
-- [Contrato da API](docs/api-contract.md)
-- [CLAUDE.md](CLAUDE.md) — guia para quem mantém o código (o Claude).
+- Login de desenvolvimento: `admin@ativosti.local` / `admin123` (só em Development).
+- **Modo demonstração** (`Demo:Enabled = true`): cria filiais de exemplo e simula quedas — nunca em produção.
+- Gerar os pacotes: `./deploy/publish.sh` (Linux) ou `deploy\publish.ps1` (Windows) → `out/`.
+- Documentos: [desenho do sistema](docs/superpowers/specs/2026-11-30-netmap-monitoramento-design.md) ·
+  [contrato da API](docs/api-contract.md) · [CLAUDE.md](CLAUDE.md) (guia de manutenção).
 
 ## Licença
 
-Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE). Você pode usar, copiar, modificar e distribuir,
-mantendo o aviso de copyright. O software é fornecido "como está", sem garantia.
+O Ativos TI é software livre, distribuído sob a **[GNU General Public License v3.0](LICENSE)**.
+Você pode usar, estudar, modificar e redistribuir. Se distribuir uma versão modificada, ela também precisa ser
+GPLv3 e vir com o código-fonte. O software é fornecido sem garantia.
