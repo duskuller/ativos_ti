@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { api, errorMessage, type CustomGroup, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type SiteDto } from '../api';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, METHOD_LABELS } from '../lib/labels';
 import { Icon } from './Icon';
+import { Link } from 'react-router-dom';
 import { Check, Drawer, Field } from './ui';
 
 interface Props {
@@ -145,6 +146,12 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}{g.monitored ? '' : ' (não monitorado)'}</option>)}
           </select>
         </Field>
+      )}
+      {form.category === 'Server' && (
+        <small className="help block-help">
+          <Icon name="server" size={13} /> Serviços (SQL Server, RDP, arquivos…) e CPU/memória/disco:{' '}
+          {device ? <Link to={`/servidores?config=${device.id}`}>Configurar serviços</Link> : 'salve o servidor e depois use "Configurar serviços" em Servidores.'}
+        </small>
       )}
       {CATEGORY_HINT[form.category] && !device && (
         <small className="help block-help"><Icon name="info" size={13} /> {CATEGORY_HINT[form.category]}</small>

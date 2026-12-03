@@ -64,7 +64,7 @@ function useFitToScreen(enabled: boolean, deps: unknown[]) {
     if (!enabled || window.innerWidth < 1000) { root.style.removeProperty('--fit'); return; }
     const fits = (f: number) => {
       root.style.setProperty('--fit', f.toFixed(3));
-      return root.scrollHeight - window.innerHeight <= 1;
+      return root.scrollHeight <= window.innerHeight;
     };
     if (fits(1)) return;
     // Busca binária: a maior escala (entre 55% e 100%) em que tudo cabe.

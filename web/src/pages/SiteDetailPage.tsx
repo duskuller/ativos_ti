@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, type DeviceDto } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
+import { ResourceBars, ServiceChips } from '../components/ServerBits';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
 import { fmtAgo } from '../lib/format';
@@ -119,6 +120,9 @@ function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () 
           {d.details.printerAlerts.map((a, i) => <li key={i}><Icon name="alert" size={13} /> {a}</li>)}
         </ul>
       )}
+      {d.details?.services && d.details.services.length > 0 && <ServiceChips services={d.details.services} />}
+      {d.details?.resources && <div className="device-res"><ResourceBars resources={d.details.resources} limits={{ cpuPercent: 90, memoryPercent: 90, diskPercent: 90 }} allDisks /></div>}
+      {d.category === 'Server' && <Link className="small" to={`/servidores?config=${d.id}`}><Icon name="settings" size={12} /> Configurar serviços</Link>}
       {d.details?.supplies && d.details.supplies.length > 0 && (
         <div className="supplies">
           {d.details.supplies.map((s, i) => (

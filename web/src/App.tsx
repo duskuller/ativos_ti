@@ -10,6 +10,7 @@ import { DirectoryPage } from './pages/DirectoryPage';
 import { EmailSettingsPage } from './pages/EmailSettingsPage';
 import { NetworkScanPage } from './pages/NetworkScanPage';
 import { UsersPage } from './pages/UsersPage';
+import { ServersPage } from './pages/ServersPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { PasswordPage } from './pages/PasswordPage';
@@ -29,6 +30,7 @@ export function App() {
         <Route path="/unidades/:id" element={<RequireAdmin><SiteDetailPage /></RequireAdmin>} />
         <Route path="/cadastro/unidades" element={<RequireAdmin><SitesPage /></RequireAdmin>} />
         <Route path="/cadastro/equipamentos" element={<RequireAdmin><DevicesPage /></RequireAdmin>} />
+        <Route path="/servidores" element={<RequireAdmin><ServersPage /></RequireAdmin>} />
         <Route path="/historico" element={<RequireAdmin><HistoryPage /></RequireAdmin>} />
         <Route path="/cadastro/importar-zabbix" element={<RequireAdmin><ZabbixImportPage /></RequireAdmin>} />
         <Route path="/cadastro/avisos" element={<RequireAdmin><ChannelsPage /></RequireAdmin>} />
