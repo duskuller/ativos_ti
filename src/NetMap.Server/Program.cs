@@ -109,6 +109,7 @@ services.AddSingleton<IDirectoryAuthenticator, LdapDirectoryAuthenticator>();
 services.AddHostedService<NotificationDispatcher>();
 services.AddHostedService<AgentWatchdog>();
 services.AddHostedService<DemoSimulator>();
+services.AddHostedService<SlaMonthlyReporter>();
 
 services.Configure<ForwardedHeadersOptions>(o =>
 {

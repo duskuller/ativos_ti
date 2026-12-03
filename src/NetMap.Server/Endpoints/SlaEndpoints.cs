@@ -14,6 +14,8 @@ public static class SlaEndpoints
         string BusinessEnd, int[]? BusinessDays, string TimeZoneId, double AvailabilityTargetPercent, bool ReportEnabled,
         string? ReportRecipients, bool ShowOnTv, DateTimeOffset? MeasuredSince = null);
 
+    public sealed record SendReportInput(string? From, string? To);
+
     public const int MaxTargetMinutes = 43200; // 30 dias
     public const int MaxPeriodDays = 366;
     public const int MaxRecipients = 20;
@@ -35,6 +37,29 @@ public static class SlaEndpoints
             if (ValidatePeriod(from, to, out var f, out var t, today) is { } err) return Problem(err);
             return Results.Ok(await b.BuildAsync(Tenant(u), f, t, now, ct));
         });
+
+        admin.MapPost("/report/send", async (SendReportInput input, ClaimsPrincipal u, SlaReportBuilder b, AppDb db, EmailSender email,
+            IConfiguration config, ILogger<SlaReportBuilder> log, CancellationToken ct) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var settings = await SlaSettingsStore.GetOrCreateAsync(db, Tenant(u), now, ct);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, SlaReportBuilder.ResolveZone(settings.TimeZoneId, log)).DateTime);
+            if (ValidatePeriod(input.From, input.To, out var f, out var t, today) is { } err) return Problem(err);
+            if (string.IsNullOrWhiteSpace(settings.ReportRecipients))
+                return Problem("Informe pelo menos um destinatário para o relatório mensal e salve as configurações.");
+            var report = await b.BuildAsync(Tenant(u), f, t, now, ct);
+            var (subject, html, text) = SlaReportEmail.Render(report, config["App:PublicUrl"]);
+            try
+            {
+                await email.SendHtmlAsync(await email.ResolveAsync(Tenant(u), ct), settings.ReportRecipients, "[Ativos TI] " + subject, html, text, ct);
+                return Results.Ok(new { ok = true });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Mesmo formato do "testar e-mail": 200 com ok=false e a mensagem do servidor SMTP.
+                return Results.Ok(new { ok = false, error = ex.Message });
+            }
+        }).RequireRateLimiting("emailtest");
 
         admin.MapGet("/settings", async (AppDb db, ClaimsPrincipal u, CancellationToken ct) =>
             Results.Ok(ToDto(await SlaSettingsStore.GetOrCreateAsync(db, Tenant(u), DateTimeOffset.UtcNow, ct))));

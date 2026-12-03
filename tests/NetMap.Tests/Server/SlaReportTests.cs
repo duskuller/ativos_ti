@@ -448,4 +448,55 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.True(row.BusinessHoursOnly);
         Assert.Equal(Local(2026, 10, 15, 9), row.MeasuredSince);
     }
+
+    // ---------- E-mail mensal ----------
+    private static SlaReport EmailReport(IReadOnlyList<SlaIncidentRow>? incidents = null, string site = "Filial Centro") => new(
+        "Empresa X", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Local(2026, 10, 1, 8),
+        new SlaTotals(92, 95, 80, 23, 2, 0, 0, 125, 99.9),
+        [new SlaLevelRow(SlaLevel.High, 480, 23, 2)], [], incidents ?? [], [], [],
+        [new SlaMonthRow("2026-10", 88.5), new SlaMonthRow("2026-11", 92)], 0,
+        new SlaTargetsDto(240, 480, 1440, false, "08:00", "18:00", [1, 2, 3, 4, 5, 6], "America/Fortaleza", 99.5));
+
+    private static SlaIncidentRow Row(string site) => new(1, site, "Dev", SlaLevel.High, SlaCause.Operadora,
+        Local(2026, 11, 3, 8), Local(2026, 11, 3, 20), SlaOutcome.Late, 700, null, Local(2026, 11, 3, 16));
+
+    [Fact]
+    public void Email_renders_percent_and_portuguese_period()
+    {
+        var (subject, html, text) = SlaReportEmail.Render(EmailReport());
+        Assert.Contains("novembro de 2026", subject);
+        Assert.Contains("92%", html);
+        Assert.Contains("Operadora", html);
+        Assert.Contains("92%", text);
+        Assert.Contains("92,5%", SlaReportEmail.Render(EmailReport() with { Totals = EmailReport().Totals with { OnTimePercent = 92.5 } }).Html);
+    }
+
+    [Fact]
+    public void Email_escapes_html_in_names()
+    {
+        var (_, html, _) = SlaReportEmail.Render(EmailReport([Row("<script>x</script>")]));
+        Assert.Contains("&lt;script&gt;", html);
+        Assert.DoesNotContain("<script>", html);
+    }
+
+    [Fact]
+    public void Email_empty_report_says_no_incidents()
+    {
+        var (_, html, text) = SlaReportEmail.Render(EmailReport() with { Totals = new SlaTotals(null, null, null, 0, 0, 0, 0, null, null) });
+        Assert.Contains("Nenhum incidente no período", html);
+        Assert.Contains("Nenhum incidente no período", text);
+    }
+
+    [Fact]
+    public void Schedule_due_on_first_after_8am_once()
+    {
+        var tz = "America/Fortaleza";
+        Assert.False(SlaMonthlySchedule.IsDue(Local(2026, 12, 1, 7, 59), tz, null, out _));
+        Assert.True(SlaMonthlySchedule.IsDue(Local(2026, 12, 1, 8), tz, null, out var month));
+        Assert.Equal("2026-11", month);
+        Assert.False(SlaMonthlySchedule.IsDue(Local(2026, 12, 1, 8), tz, "2026-11", out _));
+        Assert.True(SlaMonthlySchedule.IsDue(Local(2026, 12, 5, 10), tz, null, out month));
+        Assert.Equal("2026-11", month);
+        Assert.False(SlaMonthlySchedule.IsDue(Local(2026, 12, 5, 10), tz, "2026-11", out _));
+    }
 }

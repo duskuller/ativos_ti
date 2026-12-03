@@ -210,21 +210,27 @@ public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scop
         if (string.IsNullOrWhiteSpace(opt.Host))
             throw new InvalidOperationException("Servidor de e-mail não configurado (Configurações → E-mail).");
 
-        var mail = new MimeMessage();
-        mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "ativosti@localhost"));
-        foreach (var to in recipients.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            mail.To.Add(MailboxAddress.Parse(to));
-        mail.Subject = "[Ativos TI] " + message.Subject;
-
         var html = string.Join("", message.Events.Select(e =>
             $"<tr><td style='padding:6px 10px;font-size:18px'>{e.Icon}</td>" +
             $"<td style='padding:6px 10px'><b>{Esc(e.Title)}</b><br><span style='color:#555'>{Esc(e.Detail)}</span><br>" +
             $"<small style='color:#888'>{e.At.ToOffset(TimeSpan.FromHours(-3)):dd/MM HH:mm}</small></td></tr>"));
-        mail.Body = new BodyBuilder
-        {
-            HtmlBody = $"<div style='font-family:Segoe UI,Arial,sans-serif'><table>{html}</table></div>",
-            TextBody = string.Join("\n\n", message.Events.Select(e => $"{e.Title}\n{e.Detail}")),
-        }.ToMessageBody();
+        await SendHtmlAsync(opt, recipients, "[Ativos TI] " + message.Subject,
+            $"<div style='font-family:Segoe UI,Arial,sans-serif'><table>{html}</table></div>",
+            string.Join("\n\n", message.Events.Select(e => $"{e.Title}\n{e.Detail}")), ct);
+    }
+
+    /// <summary>Conecta no SMTP (com a proteção contra SSRF para servidor da tela) e envia um e-mail HTML + texto.</summary>
+    public async Task SendHtmlAsync(SmtpOptions opt, string recipients, string subject, string html, string text, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(opt.Host))
+            throw new InvalidOperationException("Servidor de e-mail não configurado (Configurações → E-mail).");
+
+        var mail = new MimeMessage();
+        mail.From.Add(MailboxAddress.Parse(opt.From ?? opt.User ?? "ativosti@localhost"));
+        foreach (var to in recipients.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            mail.To.Add(MailboxAddress.Parse(to));
+        mail.Subject = subject;
+        mail.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
 
         using var smtp = new SmtpClient();
         var tls = SmtpRules.ToMailKit(opt.EffectiveSecurity);

@@ -1,0 +1,138 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using NetMap.Shared;
+
+namespace NetMap.Server.Services;
+
+/// <summary>E-mail HTML (estilos inline, tabelas) com o resumo do SLA para a diretoria.</summary>
+public static class SlaReportEmail
+{
+    private static readonly CultureInfo Pt = new("pt-BR");
+    private static readonly string[] Months =
+        ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+    private static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
+
+    /// <summary>"novembro de 2026" para um mês fechado; senão "01/11/2026 a 15/11/2026".</summary>
+    public static string PeriodText(DateOnly from, DateOnly to) =>
+        from.Day == 1 && to.Year == from.Year && to.Month == from.Month && to.Day == DateTime.DaysInMonth(to.Year, to.Month)
+            ? $"{Months[from.Month - 1]} de {from.Year}"
+            : $"{from:dd/MM/yyyy} a {to:dd/MM/yyyy}";
+
+    /// <summary>Inteiro quando redondo ("92%"), senão uma casa com vírgula ("92,5%"); null = "—".</summary>
+    public static string Pct(double? v)
+    {
+        if (v is not { } d || double.IsNaN(d)) return "—";
+        var r = Math.Round(d, 1, MidpointRounding.AwayFromZero);
+        return (r == Math.Floor(r) ? r.ToString("0", Pt) : r.ToString("0.0", Pt)) + "%";
+    }
+
+    private static string Duration(double? minutes)
+    {
+        if (minutes is not { } m) return "—";
+        var total = (int)Math.Round(m);
+        return total < 60 ? $"{total} min" : $"{total / 60}h{total % 60:00}";
+    }
+
+    public static (string Subject, string Html, string Text) Render(SlaReport r, string? publicUrl = null)
+    {
+        var period = PeriodText(r.From, r.To);
+        var subject = "SLA da TI · " + period;
+        var t = r.Totals;
+        var empty = t.OnTime + t.Late + t.OpenCount == 0 && r.Incidents.Count == 0 && r.Open.Count == 0;
+        var worst = r.Incidents.Where(i => i.Outcome is SlaOutcome.Late or SlaOutcome.OpenLate)
+            .OrderByDescending(i => i.CountedMinutes).Take(5).ToList();
+        var link = string.IsNullOrWhiteSpace(publicUrl) ? null : publicUrl.Trim().TrimEnd('/') + "/sla";
+
+        const string td = "padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:14px;color:#111827";
+        static string Card(string label, string value) =>
+            $"<td style='padding:12px;background:#f3f4f6;border-radius:6px;text-align:center;width:33%'>" +
+            $"<div style='font-size:26px;font-weight:bold;color:#111827'>{E(value)}</div>" +
+            $"<div style='font-size:12px;color:#6b7280'>{E(label)}</div></td>";
+
+        var h = new StringBuilder();
+        h.Append("<div style='font-family:Segoe UI,Arial,sans-serif;max-width:640px;margin:0 auto;color:#111827'>");
+        h.Append($"<h2 style='margin:0 0 4px'>SLA da TI · {E(period)}</h2>");
+        h.Append($"<div style='color:#6b7280;font-size:13px;margin-bottom:16px'>{E(r.TenantName)}</div>");
+        if (empty)
+        {
+            h.Append("<p style='font-size:15px'>Nenhum incidente no período.</p>");
+        }
+        else
+        {
+            h.Append("<table role='presentation' width='100%' cellspacing='8' cellpadding='0'><tr>");
+            h.Append(Card("No prazo (geral)", Pct(t.OnTimePercent)));
+            h.Append(Card("No prazo (TI)", Pct(t.TiPercent)));
+            h.Append(Card("No prazo (Operadora)", Pct(t.OperadoraPercent)));
+            h.Append("</tr></table>");
+            h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='margin-top:12px;border-collapse:collapse'>");
+            h.Append($"<tr><td style='{td}'>Incidentes no prazo</td><td style='{td};text-align:right'><b>{t.OnTime}</b></td></tr>");
+            h.Append($"<tr><td style='{td}'>Incidentes fora do prazo</td><td style='{td};text-align:right'><b>{t.Late}</b></td></tr>");
+            h.Append($"<tr><td style='{td}'>Tempo médio de resolução</td><td style='{td};text-align:right'><b>{E(Duration(t.AvgResolutionMinutes))}</b></td></tr>");
+            h.Append($"<tr><td style='{td}'>Disponibilidade dos links</td><td style='{td};text-align:right'><b>{E(Pct(t.AvailabilityPercent))}</b></td></tr>");
+            h.Append("</table>");
+        }
+
+        if (r.Months.Count > 0)
+        {
+            h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Últimos meses (% no prazo)</h3>");
+            h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse'>");
+            foreach (var m in r.Months)
+                h.Append($"<tr><td style='{td}'>{E(MonthName(m.Month))}</td><td style='{td};text-align:right'><b>{E(Pct(m.OnTimePercent))}</b></td></tr>");
+            h.Append("</table>");
+        }
+
+        if (worst.Count > 0)
+        {
+            h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Maiores atrasos</h3>");
+            h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse'>");
+            foreach (var i in worst)
+                h.Append($"<tr><td style='{td}'>{E(i.SiteName)} · {E(i.DeviceName)}<br><span style='font-size:12px;color:#6b7280'>{E(CauseName(i.Cause))}</span></td>" +
+                         $"<td style='{td};text-align:right'>{E(Duration(i.CountedMinutes))}</td></tr>");
+            h.Append("</table>");
+        }
+
+        if (r.UnmonitoredHours > 0)
+            h.Append($"<p style='margin-top:16px;padding:10px;background:#fef3c7;border-radius:6px;font-size:13px;color:#92400e'>" +
+                     $"Atenção: o monitoramento ficou parado por {E(r.UnmonitoredHours.ToString("0.#", Pt))} h no período; esse tempo não conta no SLA.</p>");
+        if (link is not null)
+            h.Append($"<p style='margin-top:16px;font-size:13px'><a href='{E(link)}' style='color:#2563eb'>Ver detalhes no Ativos TI</a></p>");
+        h.Append("</div>");
+
+        var x = new StringBuilder();
+        x.AppendLine($"SLA da TI - {period}").AppendLine(r.TenantName).AppendLine();
+        if (empty) x.AppendLine("Nenhum incidente no período.");
+        else
+        {
+            x.AppendLine($"No prazo (geral): {Pct(t.OnTimePercent)}");
+            x.AppendLine($"No prazo (TI): {Pct(t.TiPercent)}");
+            x.AppendLine($"No prazo (Operadora): {Pct(t.OperadoraPercent)}");
+            x.AppendLine($"Incidentes no prazo: {t.OnTime}");
+            x.AppendLine($"Incidentes fora do prazo: {t.Late}");
+            x.AppendLine($"Tempo médio de resolução: {Duration(t.AvgResolutionMinutes)}");
+            x.AppendLine($"Disponibilidade dos links: {Pct(t.AvailabilityPercent)}");
+        }
+        if (r.Months.Count > 0)
+        {
+            x.AppendLine().AppendLine("Últimos meses (% no prazo):");
+            foreach (var m in r.Months) x.AppendLine($"  {MonthName(m.Month)}: {Pct(m.OnTimePercent)}");
+        }
+        if (worst.Count > 0)
+        {
+            x.AppendLine().AppendLine("Maiores atrasos:");
+            foreach (var i in worst) x.AppendLine($"  {i.SiteName} - {i.DeviceName} ({CauseName(i.Cause)}): {Duration(i.CountedMinutes)}");
+        }
+        if (r.UnmonitoredHours > 0)
+            x.AppendLine().AppendLine($"Atenção: monitoramento parado por {r.UnmonitoredHours.ToString("0.#", Pt)} h no período (não conta no SLA).");
+        if (link is not null) x.AppendLine().AppendLine(link);
+
+        return (subject, h.ToString(), x.ToString());
+    }
+
+    private static string CauseName(SlaCause c) => c == SlaCause.Operadora ? "Operadora" : "TI";
+
+    private static string MonthName(string yyyyMm) =>
+        DateOnly.TryParseExact(yyyyMm + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? $"{Months[d.Month - 1]} de {d.Year}" : yyyyMm;
+}
