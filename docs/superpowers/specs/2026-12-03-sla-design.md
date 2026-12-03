@@ -1,0 +1,124 @@
+# SLA de incidentes — desenho
+
+Data: 03/12/2026 · Protótipo aprovado como direção: https://claude.ai/artifact/83Z1jK6up8ittorN53Qnxi
+
+## Por quê
+
+O dono do produto quer **mostrar para a diretoria que a TI atende no prazo**. O SLA é uma ferramenta de
+prestação de contas: um número claro ("92% dos incidentes resolvidos no prazo"), a evolução mês a mês e a
+separação justa entre atraso da TI e atraso da operadora de link.
+
+## Objetivos
+
+1. Cada queda vira um **incidente com prazo**, de forma **automática** (ninguém clica em nada).
+2. Tela **SLA** no sistema com escolha de **período** (este mês, mês passado, últimos 90 dias, de/até) e botão
+   **"Versão para imprimir"** (o navegador gera o PDF).
+3. **Relatório mensal por e-mail** (no corpo do e-mail, HTML) para a diretoria, todo dia 1º, com o mês anterior.
+4. Atrasos separados em **"TI"** e **"Operadora"** (queda de link de filial = operadora).
+5. Metas configuráveis por nível e meta de disponibilidade por filial.
+
+## Não-objetivos
+
+- Botão "Assumir", responsável ou tempo até o primeiro atendimento (decisão do usuário: só tempo total).
+- Pausa manual "aguardando terceiro" (exige clique). A culpa é separada automaticamente.
+- PDF gerado no servidor ou anexado ao e-mail (decisão do usuário: opção 1, sem biblioteca de PDF).
+- Multas/créditos calculados em reais.
+
+## Anti-objetivos (seria fracasso mesmo funcionando)
+
+- Um link de filial que cai gerar 15 incidentes (um por equipamento atrás dele) e derrubar o "% no prazo".
+- Mudar uma meta hoje e reescrever o resultado dos meses passados.
+- Relatório que culpa a TI por atraso da operadora.
+- Verde enganoso: período com o agente parado aparecer como 100% no prazo sem aviso.
+
+## Regras
+
+**Incidente** = período contínuo em que um equipamento ficou fora (`Down`) ou com problema (`Degraded`).
+Hoje a tabela `Outages` registra cada mudança de estado; uma sequência `Degraded → Down` do mesmo
+equipamento, sem voltar a `Up` entre elas, forma **um** incidente (o nível é o mais grave atingido).
+
+**Nível** (igual ao dos avisos, `AlertLevel`):
+- **Crítico**: porta de entrada (link) da filial, ou equipamento marcado como crítico, fora.
+- **Alto**: qualquer outro equipamento fora.
+- **Atenção**: problema leve (`Degraded`: impressora sem papel, link lento...).
+
+**Prazo padrão**: Crítico 4 h, Alto 8 h, Atenção 24 h (configurável). Contagem **24 h todos os dias** ou
+**só horário comercial** (padrão 08:00–18:00, seg–sáb, configurável), no fuso da empresa.
+
+**Prazo congelado**: ao abrir o incidente grava-se o nível e o prazo (minutos + modo de contagem) vigentes
+naquele momento. Mudar as metas só vale para incidentes novos. Quedas anteriores à ativação do SLA não entram
+no "% no prazo" (a tela diz "SLA medido desde dd/mm/aaaa"); a disponibilidade continua sendo calculada.
+
+**Equipamentos atrás de um link caído** não viram incidentes próprios: a queda de um equipamento que começa
+enquanto o link da filial está fora (ou até 2 min antes, pela ordem de chegada dos relatórios) é absorvida pelo
+incidente do link. Se o equipamento continuar fora depois que o link voltar, abre-se um incidente dele a partir
+da volta do link.
+
+**Culpa (causa)**: incidente da porta de entrada da filial = **Operadora**; todos os outros = **TI**.
+
+**No prazo** = resolvido (voltou a `Up`) com tempo de contagem ≤ prazo. Incidente aberto que já passou do prazo
+conta como **fora do prazo**; aberto dentro do prazo não entra no % (aparece como "em andamento").
+
+**% no prazo** do período = no prazo ÷ (no prazo + fora do prazo), contando cada incidente uma vez (ver
+"Decisões complementares"). Mostrado em três números: geral, só TI, só Operadora.
+
+**Disponibilidade por filial** = mesma regra de hoje (tempo sem queda do link no período), comparada à meta
+(padrão 99,5%), com "queda permitida restante" no período corrente.
+
+**Monitoramento parado**: se o agente ficou offline no período, o relatório mostra um aviso com o total de horas
+sem monitoramento (não inventa verde).
+
+## Decisões complementares (revisão do desenho — escolhas do mantenedor, o dono pode corrigir)
+
+- **Tabela própria de incidentes** (`SlaIncident`), com ciclo de vida próprio. Não é 1:1 com `Outages`.
+- **Escalada `Degraded → Down`**: o incidente passa ao nível mais grave. O novo prazo conta **a partir da
+  escalada**, mas nunca termina depois do prazo original. Grava-se o vencimento final (`DueAt`) já calculado.
+  Exemplo: impressora com Atenção (24 h) que cai depois de 20 h → vence 8 h após a queda, limitado ao fim das 24 h.
+- **Fim do incidente**: só **`Up`** encerra como resolvido. `Unknown` (agente reiniciando) e `Unreachable`
+  continuam o mesmo incidente. Equipamento excluído, desativado ou que deixou de ser monitorado → incidente
+  **cancelado**, fora do %.
+- **Monitoramento parado**: o `AgentWatchdog` passa a gravar os intervalos sem agente (`MonitoringGap`, por
+  empresa, já que agentes não são ligados a filiais). Esse tempo **pausa** o cronômetro dos incidentes abertos
+  e sai do denominador da disponibilidade. O relatório mostra "X h sem monitoramento".
+- **Em que período o incidente conta** (uma vez só, e o mês fechado não muda depois): resolvido no prazo →
+  conta no período em que foi **resolvido**; fora do prazo → conta no período em que o **prazo venceu**.
+- **Início da medição**: data em que o SLA foi ativado na empresa (gravada na primeira vez que as
+  configurações de SLA são salvas, ou na migração para empresas já existentes). Sem reprocessar quedas antigas.
+  O gráfico de 6 meses mostra só os meses medidos.
+
+## Telas
+
+- Menu **SLA** (Admin e Visualização veem; só Admin edita metas). Abas: **Resumo** (cartões: % no prazo
+  geral/TI/Operadora, incidentes no período, tempo médio de solução, disponibilidade geral; gráfico dos últimos
+  6 meses; tabela por nível), **Incidentes** (abertos com cronômetro do prazo e lista do período), **Filiais**
+  (disponibilidade × meta, queda permitida restante), **Operadoras** (se o nome da operadora estiver preenchido
+  nas filiais: disponibilidade, quedas, tempo médio de reparo e lista para cobrança).
+- Seletor de período no topo (presets + de/até). **Versão para imprimir**: CSS de impressão, uma página A4
+  com o logotipo e o nome da empresa, sem menu.
+- **Configurações → SLA**: prazos por nível, modo de contagem e horário comercial, fuso horário, meta de
+  disponibilidade, destinatários do relatório mensal, liga/desliga do envio, botão "Enviar agora" (período
+  escolhido), liga/desliga do quadro na TV (padrão desligado).
+- **Filial**: campo opcional "Operadora do link" (texto).
+
+## Abordagens consideradas
+
+1. **E-mail HTML + página para imprimir** — escolhida. Simples, sem dependência nova; o PDF sai do navegador.
+2. PDF anexado gerado no servidor — descartada pelo usuário: biblioteca nova, licenças (o projeto é AGPL),
+   fontes na VPS.
+3. (Sobre os dados) calcular tudo na hora sem gravar nada × gravar o prazo no incidente — escolhido gravar
+   nível/prazo/causa, para o passado não mudar quando as metas mudam.
+
+## Restrições
+
+- Multiempresa: configurações de SLA por empresa (`TenantId` + filtro), cálculos sempre por empresa.
+- Regras puras (junção de quedas, absorção pelo link, tempo em horário comercial, % no prazo) em `NetMap.Shared`
+  (novo `SlaRules`) com testes.
+- Não mexer no protocolo do agente (tudo é calculado no servidor).
+- E-mail pelo SMTP já configurado em Configurações → E-mail; textos em pt-BR.
+- Atualizar `docs/api-contract.md`, este desenho, o desenho da fase 1 e um guia novo em `docs/instalacao/`.
+
+## Deixado para quem implementar
+
+Nomes de tabelas/colunas e rotas; o horário exato
+do envio mensal (sugestão 08:00 do dia 1º no fuso da empresa, com proteção contra envio duplicado); o desenho do
+gráfico de 6 meses; feriados ficam fora desta versão.
