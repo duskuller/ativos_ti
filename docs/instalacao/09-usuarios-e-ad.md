@@ -27,7 +27,9 @@ No dia a dia:
 
 - **Redefinir senha**: gera uma senha nova; a pessoa troca no próximo acesso.
 - **Ativo** desmarcado: bloqueia a pessoa **na hora** (as sessões abertas caem).
-- Sempre fica pelo menos **um administrador ativo** (o sistema não deixa remover o último).
+- Sempre fica pelo menos **um administrador ativo** (o sistema não deixa remover o último) e pelo menos **um
+  administrador local ativo** (com senha do Ativos TI, não do AD): se o AD sair do ar, é ele que consegue entrar.
+  Administradores do AD não contam para essa regra.
 - Cada pessoa troca a própria senha em **Minha senha** (canto inferior esquerdo). Ao trocar, os outros
   computadores logados com a mesma conta são desconectados.
 
@@ -37,8 +39,8 @@ No dia a dia:
 
 O **servidor do Ativos TI** precisa alcançar um **controlador de domínio** na porta:
 
-- **389** (LDAP), ou
-- **636** (LDAPS, criptografado — recomendado).
+- **636** (LDAPS, criptografado — padrão e recomendado), ou
+- **389** (LDAP sem criptografia — a senha de quem entra passa aberta pela rede até o AD; a tela mostra um aviso).
 
 Teste no servidor (PowerShell): `Test-NetConnection dc01.empresa.local -Port 636`
 (deve dar `TcpTestSucceeded : True`).
@@ -54,8 +56,8 @@ Teste no servidor (PowerShell): `Test-NetConnection dc01.empresa.local -Port 636
 |---|---|---|
 | Ativar login pelo AD | marcado | Desligado: só usuários locais entram. |
 | Servidor (controlador de domínio) | `dc01.empresa.local` | Nome ou IP. |
-| Porta | `636` (com LDAPS) ou `389` | |
-| Usar LDAPS | marcado (se o DC tem certificado) | O certificado do DC precisa ser confiável para o servidor do Ativos TI. Se der erro de certificado, teste com `389` sem LDAPS. |
+| Porta | `636` (LDAPS, padrão) | `389` só sem LDAPS. |
+| Usar LDAPS | marcado (padrão) | O certificado do DC precisa ser confiável para o servidor do Ativos TI. Sem LDAPS aparece o aviso **"A senha dos usuários trafega sem criptografia até o AD. Use LDAPS (636)."** — use `389` só para diagnosticar e volte para LDAPS. |
 | Domínio | `empresa.local` | |
 | Nome NetBIOS | `EMPRESA` | O que vem antes da barra em `EMPRESA\joao`. |
 | Base DN (opcional) | `OU=Usuarios,DC=empresa,DC=local` | Onde procurar os usuários. Vazio = o domínio inteiro. |

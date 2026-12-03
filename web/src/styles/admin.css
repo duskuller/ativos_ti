@@ -435,3 +435,32 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid-3.is-disabled { opacity: .6; }
 @media (max-width: 700px) { .grid-3 { grid-template-columns: 1fr; } .srv-page-grid { grid-template-columns: 1fr; } }
+
+/* Nobreak e sensor de temperatura */
+.power-widget { border: 1px solid var(--ok-line); background: var(--ok-tile); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; }
+.power-widget.on-battery { border-color: var(--down-strong); background: var(--down-tint); box-shadow: 0 0 0 1px var(--down-strong) inset; }
+.power-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.power-icon { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--ok); color: #fff; flex: none; }
+.on-battery .power-icon { background: var(--down-strong); }
+.power-state { font-weight: 800; color: var(--ok-deep); letter-spacing: .01em; }
+.on-battery .power-state { color: var(--down-ink); font-size: 15px; letter-spacing: .04em; }
+.power-since { font-size: 12px; color: var(--down-ink); font-weight: 600; }
+.power-bar { height: 8px; border-radius: 99px; background: rgba(118,118,128,.16); overflow: hidden; }
+.power-fill { height: 100%; border-radius: 99px; background: var(--ok); }
+.power-bar.tone-warn .power-fill { background: var(--warn); }
+.power-bar.tone-down .power-fill { background: var(--down); }
+.power-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--text-2); }
+.temp-widget { display: flex; align-items: center; gap: 12px; border-radius: 10px; padding: 10px 12px; border: 1px solid var(--ok-line); background: var(--ok-tile); }
+.temp-widget.tone-warn { border-color: #ffd9a8; background: #fff6e8; }
+.temp-widget.tone-down { border-color: var(--down-line); background: var(--down-tint); }
+.temp-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #fff; color: var(--ok-ink); flex: none; }
+.tone-warn .temp-icon { color: var(--warn-ink); }
+.tone-down .temp-icon { color: var(--down-ink); }
+.temp-value { font-size: 28px; font-weight: 300; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tone-ok .temp-value { color: var(--ok-deep); } .tone-warn .temp-value { color: var(--warn-ink); } .tone-down .temp-value { color: var(--down-ink); }
+.temp-state { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: 3px; }
+.tone-ok .temp-state { color: var(--ok-ink); } .tone-warn .temp-state { color: var(--warn-ink); } .tone-down .temp-state { color: var(--down-ink); }
+.temp-limits { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.temp-limits .lim-warn { color: var(--warn-ink); font-weight: 600; }
+.temp-limits .lim-down { color: var(--down-ink); font-weight: 600; }
+.device-config-link { display: inline-flex; align-items: center; gap: 4px; padding: 0; align-self: flex-start; }

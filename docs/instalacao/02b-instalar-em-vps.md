@@ -97,8 +97,12 @@ No final aparece **"Ativos TI instalado!"** com o endereço e o login.
 
 ```bash
 bash install-vps.sh --domain ativosti.suaempresa.com.br --admin-email ti@suaempresa.com.br \
-    --admin-password 'SenhaInicial!2026' --tenant 'Minha Empresa' --yes
+    --tenant 'Minha Empresa' --yes
 ```
+
+Sem `--admin-password`, o instalador gera uma senha inicial forte e mostra no final. **Evite passar senhas e tokens
+como parâmetro** (ficam no histórico do terminal e aparecem na lista de processos). Se precisar definir a senha
+sem perguntas, use variável de ambiente: `ATIVOSTI_ADMIN_PASSWORD='...' bash install-vps.sh ...`.
 
 Outros parâmetros: `bash install-vps.sh --help`.
 
@@ -111,16 +115,19 @@ Se o repositório do Ativos TI no GitHub for **privado**, a VPS precisa de um to
 2. Nome: `VPS Ativos TI`. Expiração: a mais longa que a empresa permitir.
    **Repository access** → **Only select repositories** → escolha `ativos_ti`.
    **Permissions** → **Repository permissions** → **Contents: Read-only** → **Generate token**.
-3. Copie o token (começa com `github_pat_`) e, na VPS:
+3. Copie o token (começa com `github_pat_`) e, na VPS (o `read -s` pede o token sem mostrar na tela):
 
 ```bash
-curl -fsSL -H "Authorization: token SEU_TOKEN" \
+read -rsp 'Token do GitHub: ' ATIVOSTI_GIT_TOKEN; echo; export ATIVOSTI_GIT_TOKEN
+curl -fsSL -H "Authorization: token $ATIVOSTI_GIT_TOKEN" \
   https://raw.githubusercontent.com/duskuller/ativos_ti/ativos-ti/deploy/vps/install-vps.sh -o install-vps.sh
-bash install-vps.sh --token SEU_TOKEN
+bash install-vps.sh
+unset ATIVOSTI_GIT_TOKEN
 ```
 
 O token fica guardado em `/root/.config/ativosti/git-credentials` (só o root lê) e é usado nas atualizações.
-Quando ele expirar, rode `bash /opt/ativosti/deploy/vps/install-vps.sh --token NOVO_TOKEN`.
+Quando ele expirar, rode `bash /opt/ativosti/deploy/vps/install-vps.sh --ask-token` (pergunta o token novo sem
+mostrar na tela). Não use `--token TOKEN` na linha de comando: fica no histórico.
 
 ## Passo 4 — Primeiro acesso
 
@@ -168,11 +175,31 @@ e as mudanças no banco são aplicadas sozinhas. O painel fica fora do ar por al
   ```
 
 - Cada backup leva junto uma cópia do `.env` (`env-*.txt`) — guarde-a com cuidado, tem senhas.
+- **Os backups são confidenciais**: além dos dados da empresa, levam a senha do e-mail e os tokens do Telegram
+  (criptografados — mas, sem o certificado abaixo, a chave que os abre está no próprio backup). Guarde-os com acesso restrito.
 - **Copie os backups para fora da VPS** de vez em quando (ex.: WinSCP para um servidor da empresa).
   Se a VPS for perdida, os backups dentro dela vão junto.
 
 O logotipo, as senhas de SMTP/Telegram (criptografadas) e as chaves de login ficam **dentro do banco**: o
 backup do banco já leva tudo.
+
+### Proteger os segredos com um certificado (recomendado)
+
+Assim, um backup do banco sozinho **não** abre a senha do e-mail nem os tokens:
+
+```bash
+cd /opt/ativosti/deploy/docker
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=AtivosTI chaves" -keyout k.pem -out c.pem
+read -rsp 'Senha do .pfx: ' P; echo
+openssl pkcs12 -export -inkey k.pem -in c.pem -out keys/ativosti-keys.pfx -passout "pass:$P" && rm -f k.pem c.pem
+chown 1654 keys/ativosti-keys.pfx && chmod 400 keys/ativosti-keys.pfx    # 1654 = usuário do container
+```
+
+No `.env`: `KEY_CERT_PATH=/run/ativosti-keys/ativosti-keys.pfx` e `KEY_CERT_PASSWORD=` com a senha escolhida;
+depois `docker compose up -d`. O log (`docker compose logs server | grep -i chaves`) mostra
+"Chaves de criptografia protegidas pelo certificado". **Guarde uma cópia do `.pfx` e da senha fora da VPS**
+(separada dos backups): sem eles, numa restauração em outra máquina será preciso digitar de novo a senha do e-mail
+e os tokens. As chaves antigas (sem certificado) são trocadas automaticamente em até 90 dias.
 
 ### Trazer os dados de um servidor IIS para a VPS
 
@@ -191,7 +218,8 @@ backup do banco já leva tudo.
 | `ACME_EMAIL` | E-mail do Let's Encrypt (vazio = `ADMIN_EMAIL`). |
 | `DB_PASSWORD` | Senha do banco (gerada). **Não troque** depois de instalado (o banco já foi criado com ela). |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `TENANT_NAME` | Primeiro administrador e empresa. Só valem no **primeiro início** (banco vazio). Mudar aqui depois **não** muda a senha de ninguém — troque pelo sistema (**Minha senha** / **Configurações → Usuários**). |
-| `SMTP_*` | Opcional. O normal é configurar o e-mail na tela (**Configurações → E-mail**). |
+| `SMTP_*` | Opcional. O normal é configurar o e-mail na tela (**Configurações → E-mail**). `SMTP_SECURITY`: `StartTls` (587), `SslOnConnect` (465) ou `None` (sem criptografia); vazio = pela porta. |
+| `KEY_CERT_PATH`, `KEY_CERT_PASSWORD` | Opcional (recomendado): certificado `.pfx` que protege as chaves de criptografia no banco ([acima](#proteger-os-segredos-com-um-certificado-recomendado)). |
 | `ALLOW_PRIVATE_OUTBOUND` | `false` (padrão na VPS): o servidor não acessa endereços de rede privada — protege a VPS. Vale também para o servidor de e-mail (SMTP) e o Active Directory digitados na tela: com `false`, eles precisam ter endereço público. Só coloque `true` se a VPS tiver VPN com a empresa e você precisar de um Zabbix, SMTP ou AD interno. |
 | `DEMO_ENABLED` | Sempre `false` (o `true` cria lojas falsas de demonstração). |
 
@@ -229,7 +257,7 @@ curl http://127.0.0.1:8080/healthz   # deve responder {"status":"ok"}
 | `https://` não abre, mas `curl http://127.0.0.1:8080/healthz` responde | Problema de DNS ou porta. Confira o registro **A** (Passo 1), libere **80 e 443** no painel do provedor e veja `docker compose logs --tail=50 caddy`. O Let's Encrypt só emite depois que o DNS aponta para a VPS. |
 | Erro de certificado / "too many certificates" | Muitas tentativas com DNS errado. Corrija o DNS e espere 1 hora; depois `docker compose restart caddy`. |
 | A compilação para com "killed" / falta de memória | VPS com pouca RAM. Rode o instalador de novo (ele cria swap) ou aumente o plano para 2–4 GB. |
-| `git clone` / `git fetch` falha | Repositório privado: use `--token` ([acima](#repositório-privado-token-do-github)). |
+| `git clone` / `git fetch` falha | Repositório privado: use `--ask-token` ou `ATIVOSTI_GIT_TOKEN` ([acima](#repositório-privado-token-do-github)). |
 | `healthz` não responde | `docker compose logs --tail=100 server`. Mensagens de banco: confira se o container `db` está "healthy" (`docker compose ps`). |
 | Painel mostra "Nenhum agente instalado" / "Monitoramento parado" | Instale/confira o agente na rede da empresa (Passo 5). |
 

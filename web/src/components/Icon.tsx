@@ -96,6 +96,16 @@ const GROUP_GLYPHS: Record<string, ReactNode> = {
   monitor: <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M7 20h10M9 16l-1 4M15 16l1 4" /></>,
   card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>,
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  battery: <><rect x="2" y="7" width="17" height="10" rx="2" /><path d="M22 11v2M6 10v4M10 10v4" /></>,
+  receipt: <><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 7h6M9 11h6M9 15h4" /></>,
+  pos: <><rect x="4" y="3" width="16" height="11" rx="2" /><path d="M8 7h8M2 18h20l-1 3H3zM9 14v4M15 14v4" /></>,
+  recorder: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="7" cy="12" r="2" /><path d="M12 12h6M12 15h4M12 9h6" /></>,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  door: <><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18" /><path d="M15 12h.01" /></>,
+  thermometer: <><path d="M14 14.76V4a2 2 0 1 0-4 0v10.76a4 4 0 1 0 4 0z" /><path d="M12 9v7" /></>,
+  antenna: <><path d="M12 12v10M8 22h8M12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" /><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M4.9 2.9a10 10 0 0 0 0 14.2M19.1 2.9a10 10 0 0 1 0 14.2" /></>,
+  pbx: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8h10M7 12h.01M10 12h.01M13 12h.01M16 12h.01M7 16h.01M10 16h.01M13 16h.01M16 16h.01" /></>,
+  database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
   speaker: <><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></>,
 };
 

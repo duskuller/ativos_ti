@@ -64,11 +64,14 @@ Tempo estimado: 30 a 45 minutos.
    cd C:\Temp\AtivosTI-Servidor
    powershell -ExecutionPolicy Bypass -File .\install-iis.ps1 `
        -HostName ativosti.empresa.local `
-       -DbPassword 'SENHA_DO_BANCO' `
        -AdminEmail 'ti@empresa.com.br' `
-       -AdminPassword 'SenhaInicial!2026' `
        -TenantName 'Nome da Empresa'
    ```
+
+   O script **pergunta** a senha do banco e a senha inicial do administrador (o que você digita não aparece).
+   **Não passe senhas na linha de comando** (`-DbPassword`, `-AdminPassword`): elas ficam gravadas no histórico
+   do PowerShell. Para instalar sem perguntas (automação), use variáveis de ambiente na mesma janela:
+   `$env:ATIVOSTI_DB_PASSWORD = '...'; $env:ATIVOSTI_ADMIN_PASSWORD = '...'` e feche a janela no fim.
 
    - Sem nome DNS? Troque `-HostName ativosti.empresa.local` por `-Port 8080`.
    - Quer a porta 80 **sem** nome? Acrescente `-StopDefaultWebSite` (para o site padrão do IIS).
@@ -176,16 +179,49 @@ O script **não sobrescreve** esse arquivo quando você roda de novo.
    O site mostra "em atualização" por alguns segundos, os arquivos são trocados, a configuração é mantida
    e as mudanças no banco são aplicadas automaticamente.
 
-## HTTPS (opcional)
+## Ativar HTTPS no IIS (recomendado)
 
-Na rede interna, HTTP funciona. Se a empresa tiver certificado (da CA interna ou comprado):
+Com HTTP, as senhas de login e a **chave dos agentes** passam abertas pela rede interna. Com HTTPS, tudo vai
+criptografado. Você precisa de um certificado para o nome do servidor (ex.: `ativosti.empresa.local`):
 
-1. Importe o certificado (.pfx) em **Computador Local → Pessoal**: abra `certlm.msc` →
+- **Da CA interna da empresa (melhor)**: peça à equipe do AD/Windows um certificado de "Servidor Web" para o
+  nome do Ativos TI. Os computadores do domínio já confiam nele (sem aviso no navegador e sem `-IgnoreTlsErrors`).
+- **Autoassinado (provisório)**: no PowerShell como administrador:
+  `New-SelfSignedCertificate -DnsName ativosti.empresa.local -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(3)`
+  (o comando mostra a impressão digital). Navegadores mostram aviso e os agentes precisam de `-IgnoreTlsErrors`
+  — use só até conseguir o certificado da CA interna.
+
+Passos:
+
+1. Certificado em .pfx? Importe em **Computador Local → Pessoal**: abra `certlm.msc` →
    **Pessoal** → **Certificados** → botão direito → **Todas as Tarefas** → **Importar...**.
 2. Abra o certificado → aba **Detalhes** → **Impressão digital** → copie o valor.
-3. Rode o script com `-CertificateThumbprint 'VALOR_COPIADO'` (junto com `-HostName`).
+3. Rode o script com `-CertificateThumbprint 'VALOR_COPIADO'` (junto com `-HostName`): ele cria a ligação HTTPS
+   (porta 443; outra com `-HttpsPort`) e libera a porta no firewall.
 4. Se a configuração já existia, edite `App:PublicUrl` para `https://...` e recicle o pool.
-5. Agentes: use `-ServerUrl 'https://...'` (certificado autoassinado: `-IgnoreTlsErrors`).
+5. Agentes: rode o `install-agent.ps1 -ServerUrl 'https://...'` de novo em cada um (certificado autoassinado:
+   acrescente `-IgnoreTlsErrors`, de forma **temporária**). Veja o [guia do agente](03-instalar-agente.md#usar-https).
+
+## Proteger os segredos guardados no banco (recomendado)
+
+A senha do servidor de e-mail e os tokens do Telegram ficam **criptografados** no banco, mas a chave que os abre
+também fica no banco. Ou seja: **quem tiver um backup do banco consegue ler esses segredos**. Para evitar isso,
+use um certificado que protege essas chaves:
+
+1. Tenha um certificado com chave privada em **Computador Local → Pessoal** (pode ser o mesmo do HTTPS, ou um
+   autoassinado só para isso: `New-SelfSignedCertificate -Subject 'CN=AtivosTI chaves' -CertStoreLocation Cert:\LocalMachine\My -KeyExportPolicy Exportable -NotAfter (Get-Date).AddYears(10)`).
+2. Rode o script com `-KeyCertificateThumbprint 'IMPRESSAO_DIGITAL'`. Ele grava
+   `Security:KeyProtectionCertificateThumbprint` no `appsettings.Production.json` e dá ao pool do IIS permissão de
+   leitura na chave privada.
+3. **Exporte o certificado com a chave privada (.pfx, com senha) e guarde fora do servidor.** Se o servidor for
+   perdido, o backup do banco só abre os segredos com esse certificado (sem ele, basta digitar de novo a senha do
+   e-mail e os tokens na tela).
+
+As chaves criadas a partir daí ficam protegidas (as antigas são trocadas automaticamente em até 90 dias).
+No log do servidor aparece "Chaves de criptografia protegidas pelo certificado ...".
+
+**Backups**: mesmo com o certificado, trate os backups do banco como **confidenciais** (têm dados da empresa e os
+segredos criptografados). Guarde em local com acesso restrito.
 
 ## Fazer manualmente (sem script)
 

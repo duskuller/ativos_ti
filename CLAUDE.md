@@ -59,10 +59,12 @@ cd web && npm run dev                          # http://localhost:5173, proxies 
 Server (`appsettings*.json` or env vars with `__`):
 `ConnectionStrings:Default`, `Admin:Email|Password|TenantName` (seed only when no users exist), `Admin:RequirePasswordChange`
 (default true: first admin must change the initial password at first login; false in Development),
-`App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|UseStartTls`, `Demo:Enabled`,
+`App:PublicUrl` (TV link), `Smtp:Host|Port|User|Password|From|Security` (`StartTls`|`SslOnConnect`|`None`; empty = from legacy `UseStartTls` + port, never auto/plaintext), `Demo:Enabled`,
 `Monitoring:*` (intervals/thresholds sent to agents), `Notifications:GroupingSeconds`,
 `Security:AllowPrivateOutbound` (true on-prem; false for VPS/SaaS — blocks SSRF to private IPs), `Security:TeamsAllowedHosts`,
-`Security:TrustedProxies` (reverse proxy IPs/CIDRs; IIS in-process needs nothing), `Security:Hsts`, `Security:ContentSecurityPolicy`.
+`Security:TrustedProxies` (reverse proxy IPs/CIDRs; IIS in-process needs nothing), `Security:Hsts`, `Security:ContentSecurityPolicy`,
+`Security:KeyProtectionCertificateThumbprint` (Windows LocalMachine\My) or `Security:KeyProtectionCertificatePath|Password` (PFX, Linux/Docker):
+optional certificate that encrypts the DataProtection keys stored in the DB (without it, a DB backup alone opens SMTP password/Telegram tokens).
 Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChecks` (128), `IgnoreTlsErrors`,
 `PingTimeoutMs` (2000), `PingAttempts` (2), `PingRetryAfterMs` (1000), `TcpTimeoutMs` (1500), `TcpRefusedMeansUp` (true),
 `SnmpTimeoutMs`, `SnmpRetries`, `SnmpMaxRepetitions` (see `AgentOptions.cs`).
@@ -73,7 +75,7 @@ If you rename/add a key: update `deploy/iis/install-iis.ps1` (writes `appsetting
 SMTP is normally configured in the UI (Configurações → E-mail, stored per tenant, password via `SecretBox`); the
 `Smtp:*` keys are only the fallback when the UI is empty, so install-iis no longer writes them.
 VPS `.env` keys: `DOMAIN`, `ACME_EMAIL` (Let's Encrypt; empty = `ADMIN_EMAIL`), `DB_PASSWORD`, `ADMIN_EMAIL|PASSWORD`,
-`TENANT_NAME`, `SMTP_*`, `ALLOW_PRIVATE_OUTBOUND` (false), `DEMO_ENABLED` (false), `SERVER_LOCAL_PORT` (8080, bound to
+`TENANT_NAME`, `SMTP_*` (incl. `SMTP_SECURITY`), `KEY_CERT_PATH|KEY_CERT_PASSWORD` (optional PFX in `deploy/docker/keys/`, mounted read-only), `ALLOW_PRIVATE_OUTBOUND` (false), `DEMO_ENABLED` (false), `SERVER_LOCAL_PORT` (8080, bound to
 127.0.0.1 only, used by the scripts for `/healthz`), `AGENT_KEY`. The server image needs `libldap` for AD login on Linux.
 
 ## Conventions
@@ -101,10 +103,12 @@ VPS `.env` keys: `DOMAIN`, `ACME_EMAIL` (Let's Encrypt; empty = `ADMIN_EMAIL`), 
 2. Windows Server: PostgreSQL (`deploy/postgres`), then `install-iis.ps1` (IIS features incl. WebSockets,
    checks ASP.NET Core 10 Hosting Bundle, app pool "AtivosTI" No Managed Code/AlwaysRunning/idle 0, site, ACLs,
    `appsettings.Production.json`, firewall, `/healthz` test). Re-running = update (uses `app_offline.htm`, keeps config).
+   Secrets: prompted (hidden) or env `ATIVOSTI_DB_PASSWORD`/`ATIVOSTI_ADMIN_PASSWORD` — don't document passing them as
+   arguments. `-CertificateThumbprint` = HTTPS binding; `-KeyCertificateThumbprint` = DataProtection key certificate (grants the pool read on the key).
 3. Agent: `install-agent.ps1 -ServerUrl ... -Key ...` → service `AtivosTIAgent` (display "Ativos TI - Agente"),
-   auto start, restart on failure. Re-run without params to update.
+   auto start, restart on failure. Re-run without params to update. `http://` to another host = warning (script and agent log): prefer HTTPS.
 4. VPS/SaaS: `deploy/vps/install-vps.sh` (Ubuntu 22.04/24.04, root; one command: Docker from the official apt repo,
-   ufw 80/443, clone/pull `duskuller/ativos_ti` branch `ativos-ti` into `/opt/ativosti` — `--token` for a private repo,
+   ufw 80/443, clone/pull `duskuller/ativos_ti` branch `ativos-ti` into `/opt/ativosti` — private repo: `--ask-token` (hidden prompt) or env `ATIVOSTI_GIT_TOKEN` (`--token` still works, discouraged),
    stored in `/root/.config/ativosti/git-credentials` —, writes `deploy/docker/.env` chmod 600, `docker compose up -d
    --build`, waits for `/healthz`, installs `/etc/cron.d/ativosti-backup`). Idempotent: re-run = update.
    `deploy/vps/update.sh` (backup + re-run installer), `backup.sh` (pg_dump → `/var/backups/ativosti`, 14 days),

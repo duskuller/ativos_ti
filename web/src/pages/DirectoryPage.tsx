@@ -7,7 +7,7 @@ import { ErrorBox, Field, Loading, PageHeader, Switch } from '../components/ui';
 import { useAsync } from '../lib/useAsync';
 
 const EMPTY: DirectorySettings = {
-  enabled: false, host: '', port: 389, useSsl: false, domain: '', netbiosName: '', baseDn: '', adminGroup: '', viewerGroup: '',
+  enabled: false, host: '', port: 636, useSsl: true, domain: '', netbiosName: '', baseDn: '', adminGroup: '', viewerGroup: '',
 };
 
 export function DirectoryPage() {
@@ -120,6 +120,15 @@ export function DirectoryPage() {
               <input type="checkbox" checked={form.useSsl} onChange={(e) => setSsl(e.target.checked)} />
               <span>Usar LDAPS (conexão criptografada)<small className="help">Recomendado. Precisa de certificado no controlador de domínio.</small></span>
             </label>
+            {!form.useSsl && (
+              <div className="alert alert-warn" role="alert">
+                <Icon name="lock" size={18} />
+                <span>
+                  <b>A senha dos usuários trafega sem criptografia até o AD. Use LDAPS (636).</b>{' '}
+                  Sem LDAPS, qualquer um que capture o tráfego da rede entre o Ativos TI e o controlador de domínio vê as senhas.
+                </span>
+              </div>
+            )}
 
             <div className="grid-2">
               <Field label="Domínio" help="Ex.: empresa.local">

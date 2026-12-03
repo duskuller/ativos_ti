@@ -5,6 +5,8 @@ import { api, type DeviceDto } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
 import { ResourceBars, ServiceChips } from '../components/ServerBits';
+import { PowerWidget, TemperatureWidget } from '../components/DeviceExtras';
+import { SensorConfigDrawer } from '../components/SensorConfigDrawer';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
 import { fmtAgo } from '../lib/format';
@@ -122,7 +124,10 @@ function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () 
       )}
       {d.details?.services && d.details.services.length > 0 && <ServiceChips services={d.details.services} />}
       {d.details?.resources && <div className="device-res"><ResourceBars resources={d.details.resources} limits={{ cpuPercent: 90, memoryPercent: 90, diskPercent: 90 }} allDisks /></div>}
-      {d.category === 'Server' && <Link className="small" to={`/servidores?config=${d.id}`}><Icon name="settings" size={12} /> Configurar serviços</Link>}
+      {d.details?.power && <PowerWidget power={d.details.power} />}
+      {d.details?.temperatureC != null && <TemperatureWidget deviceId={d.id} value={d.details.temperatureC} status={d.status} />}
+      {(d.category === 'Ups' || d.category === 'TemperatureSensor') && <SensorLink id={d.id} label={d.category === 'Ups' ? 'Configurar nobreak' : 'Configurar sensor'} />}
+      {(d.category === 'Server' || d.category === 'Storage') && <Link className="small" to={`/servidores?config=${d.id}`}><Icon name="settings" size={12} /> Configurar serviços</Link>}
       {d.details?.supplies && d.details.supplies.length > 0 && (
         <div className="supplies">
           {d.details.supplies.map((s, i) => (
@@ -135,5 +140,15 @@ function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () 
         </div>
       )}
     </div>
+  );
+}
+
+function SensorLink({ id, label }: { id: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn-link small device-config-link" onClick={() => setOpen(true)}><Icon name="settings" size={12} /> {label}</button>
+      {open && <SensorConfigDrawer deviceId={id} onClose={() => setOpen(false)} />}
+    </>
   );
 }

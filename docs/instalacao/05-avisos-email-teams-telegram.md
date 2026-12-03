@@ -52,10 +52,15 @@ Menu **Configurações → E-mail** (servidor SMTP):
 |---|---|---|---|
 | Servidor (host) | `smtp.office365.com` | `smtp.gmail.com` | ex.: `smtp.empresa.local` |
 | Porta | `587` | `587` | `25` (ou o que o relay usar) |
-| Usar STARTTLS | Sim | Sim | Conforme o relay |
+| Criptografia | STARTTLS (587) | STARTTLS (587) | STARTTLS se o relay aceitar; senão "Sem criptografia" |
 | Usuário | `ativosti@empresa.com.br` | `ativosti@gmail.com` | (vazio) |
 | Senha | senha da caixa | **senha de app** (abaixo) | (vazio) |
 | Remetente (From) | o mesmo endereço do usuário | o mesmo endereço do usuário | ex.: `ativosti@empresa.com.br` |
+
+**Criptografia**: `STARTTLS (587)` é o padrão; `TLS direto / SSL (465)` para servidores na porta 465;
+`Sem criptografia` só para um relay interno que não aceita criptografia (a tela mostra um aviso: usuário, senha e
+avisos passam abertos pela rede). O Ativos TI nunca cai sozinho para "sem criptografia".
+O e-mail de teste pode ser enviado no máximo 5 vezes por minuto.
 
 Clique em **Salvar** e use **Enviar teste** com o seu e-mail. A senha fica guardada **criptografada** no banco
 e não aparece de novo na tela (deixe em branco para manter a atual).

@@ -97,16 +97,39 @@ export function ServerCard({ server }: { server: ServerView }) {
 
 export function ServersSection({ servers }: { servers: ServerView[] }) {
   if (servers.length === 0) return null;
-  const problems = servers.filter((s) => s.status === 'Down' || s.status === 'Degraded').length;
+  // Com problema (ou sem acesso) = cartão completo; operando = bloco verde compacto (escala para dezenas de servidores).
+  const bad = servers.filter((s) => s.status !== 'Up' && s.status !== 'Unknown');
+  const ok = servers.filter((s) => s.status === 'Up' || s.status === 'Unknown');
+  const okUp = ok.filter((s) => s.status === 'Up').length;
   return (
     <>
       <h2 className="section-h">
         Servidores <span className="count">{servers.length}</span>
-        {problems > 0 && <span className="count-bad">{problems} com problema</span>}
+        {bad.length > 0 && <span className="count-bad">· {bad.length} com problema</span>}
+        {okUp > 0 && <span className="count-ok">· {okUp} operando</span>}
       </h2>
-      <section className="srv-grid" aria-label="Servidores">
-        {servers.map((s) => <ServerCard key={s.deviceId} server={s} />)}
-      </section>
+      {bad.length > 0 && (
+        <section className="srv-grid" aria-label="Servidores com problema">
+          {bad.map((s) => <ServerCard key={s.deviceId} server={s} />)}
+        </section>
+      )}
+      {ok.length > 0 && (
+        <section className="srv-mini-grid" aria-label="Servidores operando">
+          {ok.map((s) => {
+            const nodata = s.status !== 'Up';
+            return (
+              <div key={s.deviceId} className={`mini srv-mini${nodata ? ' nodata' : ''}`} title={`${s.name} · ${s.siteName}${nodata ? ' · sem dados' : ''}`}>
+                <span className="ok-ic" aria-hidden>{!nodata && <Icon name="check" strokeWidth={3} />}</span>
+                <span className="srv-mini-text">
+                  <span className="mini-name">{s.name}</span>
+                  <span className="srv-mini-site">{s.siteName.replace(/^Loja\s+/i, '')}</span>
+                </span>
+                {nodata && <span className="sr-only"> (sem dados)</span>}
+              </div>
+            );
+          })}
+        </section>
+      )}
     </>
   );
 }

@@ -5,7 +5,8 @@ export type SiteStatus = 'Unknown' | 'Ok' | 'Warning' | 'LinkDown';
 export type DeviceCategory =
   | 'Link' | 'Firewall' | 'Switch' | 'Printer' | 'IpPhone'
   | 'AccessPoint' | 'Camera' | 'Server' | 'Other'
-  | 'Desktop' | 'Scale' | 'BarcodeReader' | 'Tv';
+  | 'Desktop' | 'Scale' | 'BarcodeReader' | 'Tv'
+  | 'Ups' | 'FiscalSat' | 'Pos' | 'Recorder' | 'TimeClock' | 'AccessControl' | 'TemperatureSensor' | 'Radio' | 'Pbx' | 'Storage';
 export type CheckMethod = 'Auto' | 'Icmp' | 'Tcp';
 export type ChannelType = 'Email' | 'Teams' | 'Telegram';
 export type AlertLevel = 'Critical' | 'High' | 'Warning';
@@ -111,7 +112,17 @@ export interface DeviceDetails {
   portDiagnosis?: string;
   services?: ServiceStatus[] | null;
   resources?: ResourceUsage | null;
+  /** Nobreak (UPS-MIB). */
+  power?: PowerStatus | null;
+  /** Sensor de temperatura. */
+  temperatureC?: number | null;
 }
+export interface PowerStatus { onBattery: boolean; batteryStatus: string; chargePercent: number | null; minutesRemaining: number | null; secondsOnBattery: number | null }
+export interface SensorConfig {
+  id: string; name: string; category: DeviceCategory; snmpEnabled: boolean;
+  upsWarnBelowPercent: number; oid: string | null; divisor: number; warnAbove: number; criticalAbove: number;
+}
+export interface SensorConfigInput { upsWarnBelowPercent: number; oid?: string | null; divisor: number; warnAbove: number; criticalAbove: number }
 export interface DeviceDto {
   id: string; siteId: string; siteName: string; name: string; sector: string | null; ip: string;
   category: DeviceCategory; method: CheckMethod; tcpPort: number | null; isCritical: boolean; enabled: boolean;
@@ -149,8 +160,10 @@ export interface ChannelInput {
 }
 
 // ---- Servidor de e-mail ----
-export interface EmailSettings { host: string | null; port: number; user: string | null; from: string | null; useStartTls: boolean; hasPassword: boolean; usingServerDefault: boolean }
-export interface EmailSettingsInput { host: string; port: number; user: string; password?: string | null; from: string; useStartTls: boolean }
+/** Criptografia do SMTP: STARTTLS (587), TLS direto (465) ou sem criptografia (só se escolhido). */
+export type SmtpSecurity = 'StartTls' | 'SslOnConnect' | 'None';
+export interface EmailSettings { host: string | null; port: number; user: string | null; from: string | null; security: SmtpSecurity; insecure: boolean; hasPassword: boolean; usingServerDefault: boolean }
+export interface EmailSettingsInput { host: string; port: number; user: string; password?: string | null; from: string; security: SmtpSecurity }
 export interface ChannelTestResult { ok: boolean; error: string | null }
 
 // ---- Agentes ----
@@ -211,7 +224,7 @@ export interface DirectorySettings {
   enabled: boolean; host: string; port: number; useSsl: boolean; domain: string;
   netbiosName: string | null; baseDn: string | null; adminGroup: string | null; viewerGroup: string | null;
 }
-export interface DirectorySettingsView extends DirectorySettings { effectiveBaseDn: string | null }
+export interface DirectorySettingsView extends DirectorySettings { effectiveBaseDn: string | null; /** true = sem LDAPS (senha sem criptografia) */ insecure?: boolean }
 export interface DirectoryTestResult { ok: boolean; message: string; groups?: string[] | null }
 
 // ---- Varredura de rede ----

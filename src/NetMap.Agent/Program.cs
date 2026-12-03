@@ -26,10 +26,15 @@ builder.Services.AddSingleton<ISnmpClient, SnmpClient>();
 builder.Services.AddSingleton<IPrinterProbe, PrinterProbe>();
 builder.Services.AddSingleton<IPortDiagnoser, PortDiagnoser>();
 builder.Services.AddSingleton<IResourceProbe, ResourceProbe>();
+builder.Services.AddSingleton<ISensorProbe, SensorProbe>();
 builder.Services.AddSingleton<IServerClient, ServerClient>();
 builder.Services.AddSingleton<MonitorEngine>();
 builder.Services.AddSingleton<IHostProber>(HostProber.Create);
 builder.Services.AddSingleton<ScanManager>();
 builder.Services.AddHostedService<MonitorWorker>();
 
-builder.Build().Run();
+var app = builder.Build();
+TransportSecurity.WarnIfInsecure(
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<AgentOptions>>().Value,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AtivosTI.Agente"));
+app.Run();

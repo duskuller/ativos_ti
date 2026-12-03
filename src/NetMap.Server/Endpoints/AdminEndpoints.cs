@@ -19,7 +19,9 @@ public static class AdminEndpoints
     public sealed record DirectoryTestInput(string Username, string Password);
     public sealed record EnabledInput(bool Enabled);
     /// <summary>Password: só escrita; vazio mantém a atual. Host vazio = usar o servidor do appsettings.</summary>
-    public sealed record EmailSettingsInput(string? Host, int Port, string? User, string? Password, string? From, bool UseStartTls);
+    /// <summary>Security: StartTls (587) | SslOnConnect (465) | None (sem criptografia). Ausente = deduz de UseStartTls (antigo) e da porta.</summary>
+    public sealed record EmailSettingsInput(string? Host, int Port, string? User, string? Password, string? From,
+        bool UseStartTls = true, SmtpSecurity? Security = null);
     public sealed record EmailTestInput(string To);
     public sealed record ScanInput(Guid SiteId, string Target);
     public sealed record BulkDevice(string Ip, string Name, DeviceCategory Category, Guid? GroupId, string? Sector);
@@ -31,6 +33,24 @@ public static class AdminEndpoints
     private static Guid Tenant(ClaimsPrincipal u) => Guid.Parse(u.FindFirstValue(Claims.Tenant)!);
     private static Guid? UserId(ClaimsPrincipal u) => Guid.TryParse(u.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
     private static IResult Problem(string m) => Results.BadRequest(new { error = m });
+
+    public const string LastAdminMessage = "É preciso manter pelo menos um administrador ativo.";
+    public const string LastLocalAdminMessage =
+        "É preciso manter pelo menos um administrador local ativo (para entrar se o AD estiver fora).";
+
+    /// <summary>
+    /// Chamado quando <paramref name="user"/> deixaria de ser administrador ativo (rebaixado, desativado ou excluído).
+    /// Regras: sempre sobra um admin ativo; e, se ele é LOCAL, sobra outro admin local ativo — sem isso, com o AD fora
+    /// do ar ninguém consegue entrar para administrar. Usuários do AD não contam para a segunda regra.
+    /// </summary>
+    internal static async Task<string?> AdminRemovalProblemAsync(AppDb db, User user)
+    {
+        if (!await db.Users.AnyAsync(x => x.Id != user.Id && x.Role == UserRole.Admin && x.Active)) return LastAdminMessage;
+        if (user.Source == UserSource.Local &&
+            !await db.Users.AnyAsync(x => x.Id != user.Id && x.Role == UserRole.Admin && x.Active && x.Source == UserSource.Local))
+            return LastLocalAdminMessage;
+        return null;
+    }
 
     public static void MapAdmin(this WebApplication app)
     {
@@ -74,8 +94,7 @@ public static class AdminEndpoints
             if (!Enum.IsDefined(input.Role)) return Problem("Perfil inválido.");
             var losingAdmin = user.Role == UserRole.Admin && user.Active && (input.Role != UserRole.Admin || !input.Active);
             if (losingAdmin && user.Id == UserId(u)) return Problem("Você não pode tirar o seu próprio acesso de administrador.");
-            if (losingAdmin && await db.Users.CountAsync(x => x.Role == UserRole.Admin && x.Active) <= 1)
-                return Problem("É preciso manter pelo menos um administrador ativo.");
+            if (losingAdmin && await AdminRemovalProblemAsync(db, user) is { } adminErr) return Problem(adminErr);
             if (user.Role != input.Role || user.Active != input.Active) user.SecurityStamp = Guid.NewGuid().ToString("N");
             user.Name = input.Name.Trim();
             user.Role = input.Role;
@@ -102,8 +121,8 @@ public static class AdminEndpoints
             var user = await db.Users.FirstOrDefaultAsync(x => x.Id == id);
             if (user is null) return Results.NotFound();
             if (user.Id == UserId(u)) return Problem("Você não pode excluir o seu próprio usuário.");
-            if (user.Role == UserRole.Admin && user.Active && await db.Users.CountAsync(x => x.Role == UserRole.Admin && x.Active) <= 1)
-                return Problem("É preciso manter pelo menos um administrador ativo.");
+            if (user.Role == UserRole.Admin && user.Active && await AdminRemovalProblemAsync(db, user) is { } adminErr)
+                return Problem(adminErr);
             db.Users.Remove(user);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -117,10 +136,12 @@ public static class AdminEndpoints
             {
                 d.Enabled, d.Host, d.Port, d.UseSsl, d.Domain, d.NetbiosName, d.BaseDn, d.AdminGroup, d.ViewerGroup,
                 EffectiveBaseDn = string.IsNullOrWhiteSpace(d.Domain) ? null : DirectoryRules.BaseDnOf(d),
+                // Sem LDAPS a senha dos usuários vai em texto puro até o AD: a tela mostra um aviso.
+                Insecure = !d.UseSsl,
             });
         });
 
-        admin.MapPut("/settings/directory", async (DirectoryInput input, AppDb db, ClaimsPrincipal u) =>
+        admin.MapPut("/settings/directory", async (DirectoryInput input, AppDb db, ClaimsPrincipal u, ILoggerFactory logs) =>
         {
             if (ValidateDirectory(input) is { } err) return Problem(err);
             var d = await db.DirectorySettings.FirstOrDefaultAsync();
@@ -131,6 +152,10 @@ public static class AdminEndpoints
             if (d.Enabled && await DirectoryDomainTakenAsync(db, d))
                 return Problem("Esse domínio do AD já está em uso por outra empresa neste servidor.");
             await db.SaveChangesAsync();
+            if (d.Enabled && !d.UseSsl)
+                logs.CreateLogger("AtivosTI.ActiveDirectory").LogWarning(
+                    "Login pelo AD configurado SEM LDAPS ({Host}:{Port}): as senhas dos usuários trafegam sem criptografia até o AD. " +
+                    "Use LDAPS (porta 636).", d.Host, d.Port);
             return Results.NoContent();
         });
 
@@ -167,7 +192,10 @@ public static class AdminEndpoints
             var fallback = !string.IsNullOrWhiteSpace(config["Smtp:Host"]);
             return Results.Ok(new
             {
-                host = t.SmtpHost, port = t.SmtpPort, user = t.SmtpUser, from = t.SmtpFrom, useStartTls = t.SmtpUseStartTls,
+                host = t.SmtpHost, port = t.SmtpPort, user = t.SmtpUser, from = t.SmtpFrom,
+                security = SmtpRules.Effective(t.SmtpSecurity, t.SmtpUseStartTls, t.SmtpPort),
+                insecure = !string.IsNullOrWhiteSpace(t.SmtpHost) &&
+                           SmtpRules.Effective(t.SmtpSecurity, t.SmtpUseStartTls, t.SmtpPort) == SmtpSecurity.None,
                 hasPassword = t.SmtpPasswordProtected is not null,
                 usingServerDefault = string.IsNullOrWhiteSpace(t.SmtpHost) && fallback,
             });
@@ -178,6 +206,7 @@ public static class AdminEndpoints
             var host = input.Host?.Trim();
             if (!string.IsNullOrEmpty(host) && !HostValidation.IsValidTarget(host)) return Problem("Servidor de e-mail inválido (ex.: smtp.office365.com).");
             if (input.Port is < 1 or > 65535) return Problem("Porta inválida (587 ou 465).");
+            if (input.Security is { } sec0 && !Enum.IsDefined(sec0)) return Problem("Criptografia inválida.");
             var from = input.From?.Trim();
             if (!string.IsNullOrEmpty(from) && (!MimeKit.MailboxAddress.TryParse(from, out _) || !from.Contains('@'))) return Problem("Remetente inválido.");
             var t = await db.Tenants.FirstAsync(x => x.Id == Tenant(u));
@@ -185,7 +214,9 @@ public static class AdminEndpoints
             t.SmtpPort = input.Port;
             t.SmtpUser = string.IsNullOrWhiteSpace(input.User) ? null : input.User.Trim();
             t.SmtpFrom = string.IsNullOrEmpty(from) ? null : from;
-            t.SmtpUseStartTls = input.UseStartTls;
+            var security = SmtpRules.Effective(input.Security, input.UseStartTls, input.Port);
+            t.SmtpSecurity = security;
+            t.SmtpUseStartTls = security == SmtpSecurity.StartTls; // coluna antiga, mantida coerente
             if (!string.IsNullOrEmpty(input.Password)) t.SmtpPasswordProtected = secrets.Protect(input.Password);
             if (t.SmtpHost is null) t.SmtpPasswordProtected = null;
             await db.SaveChangesAsync();
@@ -204,7 +235,7 @@ public static class AdminEndpoints
                 return Results.Ok(new { ok = true, error = (string?)null });
             }
             catch (Exception ex) { return Results.Ok(new { ok = false, error = (string?)ex.Message }); }
-        }).RequireRateLimiting("outbound");
+        }).RequireRateLimiting("emailtest");
 
         // ---------- Logotipo ----------
         admin.MapPost("/settings/logo", async (HttpRequest req, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>

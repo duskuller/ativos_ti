@@ -170,14 +170,33 @@ public static class DemoData
             for (var i = 0; i < phones; i++)
                 Add($"Ramal {2000 + octet * 10 + i}", DeviceCategory.IpPhone, $"{net}.{100 + i}", Sectors[i % Sectors.Length]);
             Add($"AP-{Short(s.City)}", DeviceCategory.AccessPoint, $"{net}.20", "Geral");
-            var desktops = s.Hq ? 4 : 2;
-            for (var i = 0; i < desktops; i++)
-                Add($"PC Caixa {i + 1}", DeviceCategory.Desktop, $"{net}.{30 + i}", "Caixa");
-            if (!s.Hq)
+            if (s.Hq)
             {
+                for (var i = 0; i < 4; i++) Add($"PC Escritório {i + 1}", DeviceCategory.Desktop, $"{net}.{30 + i}", "Administrativo");
+            }
+            else
+            {
+                Add("PC Gerência", DeviceCategory.Desktop, $"{net}.29", "Gerência");
+                for (var i = 0; i < 2; i++) Add($"PDV {i + 1:00}", DeviceCategory.Pos, $"{net}.{30 + i}", "Caixa");
+                Add("SAT Caixa 1", DeviceCategory.FiscalSat, $"{net}.35", "Caixa");
                 Add("Balança Açougue", DeviceCategory.Scale, $"{net}.40", "Açougue");
                 Add("Leitor Caixa 1", DeviceCategory.BarcodeReader, $"{net}.45", "Caixa");
                 Add("TV Ofertas", DeviceCategory.Tv, $"{net}.48", "Loja");
+            }
+            // Nobreak em todas as lojas (lido por SNMP).
+            var ups = Add(s.Hq ? "Nobreak CPD" : "Nobreak Rack", DeviceCategory.Ups, $"{net}.5", "TI", s.Hq);
+            ups.SnmpEnabled = true; ups.SnmpCommunity = "public";
+            if (s.Hq)
+            {
+                Add("Storage Backup", DeviceCategory.Storage, $"{net}.14", "TI");
+                Add("PABX", DeviceCategory.Pbx, $"{net}.15", "TI", true);
+                Add("NVR Câmeras", DeviceCategory.Recorder, $"{net}.16", "Segurança");
+                Add("Relógio de Ponto", DeviceCategory.TimeClock, $"{net}.17", "RH");
+                Add("Catraca Entrada", DeviceCategory.AccessControl, $"{net}.18", "Portaria");
+                var sensor = Add("Sensor Temperatura CPD", DeviceCategory.TemperatureSensor, $"{net}.19", "TI", true);
+                sensor.SnmpEnabled = true; sensor.SnmpCommunity = "public";
+                sensor.SensorOid = "1.3.6.1.4.1.318.1.1.10.2.3.2.1.4.1";
+                Add("Rádio Enlace Galpão", DeviceCategory.Radio, $"{net}.21", "TI");
             }
             if (s.Hq)
             {
@@ -255,6 +274,16 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         Set(d => d.Site!.City == "Maceió" && d.Category == DeviceCategory.IpPhone, DeviceStatus.Down, "Sem resposta (ping e porta 5060)", 41,
             new DeviceDetails(PortDiagnosis: "Porta 7 do switch SW-MAC-01 ativa, mas o equipamento não responde → provável travamento ou IP alterado"));
 
+        // Nobreak na bateria numa loja e CPD esquentando (demonstração).
+        Set(d => d.Site!.City == "Caruaru" && d.Category == DeviceCategory.Ups, DeviceStatus.Down,
+            "Nobreak na bateria (queda de energia) · 78% · 23 min", 6,
+            new DeviceDetails(Power: new PowerStatus(true, "Normal", 78, 23, 360)));
+        Set(d => d.Category == DeviceCategory.TemperatureSensor, DeviceStatus.Degraded, "Temperatura 33,5 °C (atenção ≥ 32 °C)", 12,
+            new DeviceDetails(TemperatureC: 33.5));
+        foreach (var u in devices.Where(d => d.Category == DeviceCategory.Ups && d.Site!.City != "Caruaru").Take(60))
+            readings.Add(new DeviceReading(u.Id, DeviceStatus.Up, null, 3, 0, now.AddDays(-3),
+                new DeviceDetails(Power: new PowerStatus(false, "Normal", 100, 45, 0))));
+
         // Servidores: leituras de serviços e recursos para a demonstração.
         var at = now;
         ServiceStatus Svc(string n, int p, bool up = true, double ms = 2) => new(n, p, up, up ? ms : null);
@@ -286,7 +315,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
 
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
-        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded && d.Category != DeviceCategory.Server).ToList();
+        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded && d.Category is not (DeviceCategory.Server or DeviceCategory.Ups or DeviceCategory.TemperatureSensor)).ToList();
 
         // Às vezes resolve um problema (inclusive um link inteiro), às vezes cria outro.
         if (problems.Count > 0 && (problems.Count > 6 || rnd.NextDouble() < 0.45))
@@ -300,7 +329,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         }
         else
         {
-            var candidates = devices.Where(d => d.State?.Status == DeviceStatus.Up && !d.Site!.IsHeadquarters).ToList();
+            var candidates = devices.Where(d => d.State?.Status == DeviceStatus.Up && !d.Site!.IsHeadquarters && d.Category is not (DeviceCategory.Ups or DeviceCategory.TemperatureSensor)).ToList();
             if (candidates.Count == 0) return;
             var d = candidates[rnd.Next(candidates.Count)];
             if (d.Category == DeviceCategory.Printer && rnd.NextDouble() < 0.6)

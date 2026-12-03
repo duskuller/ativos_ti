@@ -22,7 +22,21 @@ public class Tenant
     public string? SmtpUser { get; set; }
     public string? SmtpPasswordProtected { get; set; }
     public string? SmtpFrom { get; set; }
+    /// <summary>Antigo (antes de <see cref="SmtpSecurity"/>): true = STARTTLS. Mantido para dados já gravados.</summary>
     public bool SmtpUseStartTls { get; set; } = true;
+    /// <summary>Criptografia da conexão SMTP. Null = gravado antes da opção existir (deduzido de SmtpUseStartTls + porta).</summary>
+    public SmtpSecurity? SmtpSecurity { get; set; }
+}
+
+/// <summary>Criptografia da conexão com o servidor de e-mail. Nunca há "automático" (que poderia cair para texto puro).</summary>
+public enum SmtpSecurity
+{
+    /// <summary>STARTTLS obrigatório (porta 587). Padrão.</summary>
+    StartTls = 0,
+    /// <summary>TLS desde a conexão (porta 465).</summary>
+    SslOnConnect = 1,
+    /// <summary>Sem criptografia (só se o admin escolher explicitamente; ex.: relay interno na porta 25).</summary>
+    None = 2,
 }
 
 /// <summary>Login pelo Active Directory (LDAP). Uma configuração por empresa.</summary>
@@ -33,9 +47,10 @@ public class DirectorySettings : ITenantOwned
     public bool Enabled { get; set; }
     /// <summary>Servidor do AD (controlador de domínio), ex.: dc01.empresa.local.</summary>
     public string Host { get; set; } = "";
-    public int Port { get; set; } = 389;
-    /// <summary>LDAPS (porta 636).</summary>
-    public bool UseSsl { get; set; }
+    /// <summary>Padrão LDAPS 636: na 389 sem SSL a senha dos usuários trafega sem criptografia até o AD.</summary>
+    public int Port { get; set; } = 636;
+    /// <summary>LDAPS (porta 636). Padrão ligado.</summary>
+    public bool UseSsl { get; set; } = true;
     /// <summary>Domínio DNS, ex.: empresa.local (usado em joao@empresa.local).</summary>
     public string Domain { get; set; } = "";
     /// <summary>Nome NetBIOS do domínio, ex.: EMPRESA (usado em EMPRESA\joao).</summary>

@@ -102,13 +102,15 @@ DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical;
 ## Usuários (Configurações → Usuários) — Admin
 - `GET /api/users` → `{ id; name; email; role; source: "Local"|"Directory"; username: string|null; active; lastLoginAt; mustChangePassword; isMe }[]`
 - `POST /api/users` `{name, email, role, password}` → usuário local (troca a senha no 1º acesso) | `400 {error}`
-- `PUT /api/users/{id}` `{name, role, active}` → usuário | `400 {error}` (não pode tirar o próprio admin; manter ≥ 1 admin ativo)
+- `PUT /api/users/{id}` `{name, role, active}` → usuário | `400 {error}` (não pode tirar o próprio admin; manter ≥ 1 admin ativo e ≥ 1 admin **local** ativo — para entrar se o AD estiver fora; usuários do AD não contam)
 - `POST /api/users/{id}/password` `{password}` → `204` (redefine; troca obrigatória no próximo acesso; só usuários locais)
-- `DELETE /api/users/{id}` → `204` | `400 {error}`
+- `DELETE /api/users/{id}` → `204` | `400 {error}` (mesmas regras de admin ativo/admin local)
 Usuários do AD aparecem com `source: "Directory"` depois do primeiro login; o perfil deles vem dos grupos do AD.
 
 ## Login pelo Active Directory (Configurações → Active Directory) — Admin
-- `GET /api/settings/directory` → `{ enabled; host; port; useSsl; domain; netbiosName; baseDn; adminGroup; viewerGroup; effectiveBaseDn }`
+- `GET /api/settings/directory` → `{ enabled; host; port; useSsl; domain; netbiosName; baseDn; adminGroup; viewerGroup; effectiveBaseDn; insecure }`
+  (padrão sem configuração: LDAPS `port: 636, useSsl: true`; `insecure: true` = sem LDAPS, a tela mostra o aviso de senha sem criptografia;
+  o servidor também registra um aviso no log ao salvar sem LDAPS)
 - `PUT /api/settings/directory` `{enabled, host, port, useSsl, domain, netbiosName?, baseDn?, adminGroup?, viewerGroup?}` → `204` | `400 {error}`
   (`400` também se o domínio/NetBIOS já estiver num AD ativo de outra empresa do mesmo servidor, ou, no login e no teste,
   se o host do AD for proibido por `Security:AllowPrivateOutbound`; o mesmo vale para o servidor SMTP da tela).
@@ -181,9 +183,12 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
   Quedas simultâneas continuam agrupadas (20 s) e equipamentos atrás de um link fora não geram aviso próprio.
 
 ## Servidor de e-mail (Configurações → E-mail) — Admin
-- `GET /api/settings/email` → `{ host; port; user; from; useStartTls; hasPassword; usingServerDefault }`
-- `PUT /api/settings/email` `{host, port, user, password?, from, useStartTls}` → `204` | `400 {error}` (senha só escrita; host vazio = usar o do appsettings)
-- `POST /api/settings/email/test` `{to}` → `{ ok; error }`
+- `GET /api/settings/email` → `{ host; port; user; from; security: "StartTls"|"SslOnConnect"|"None"; insecure; hasPassword; usingServerDefault }`
+- `PUT /api/settings/email` `{host, port, user, password?, from, security}` → `204` | `400 {error}` (senha só escrita; host vazio = usar o do appsettings).
+  `security`: `StartTls` (587, padrão), `SslOnConnect` (465) ou `None` (sem criptografia, só se escolhido; `insecure: true`).
+  Compatibilidade: sem `security`, usa o antigo `useStartTls` (true → StartTls; false → 465 = SslOnConnect, outras portas = StartTls).
+  Nunca há modo automático que caia para texto puro.
+- `POST /api/settings/email/test` `{to}` → `{ ok; error }` (no máximo 5 por minuto por empresa → `429`)
 
 ## Agentes
 - `GET /api/agents` → `{ id; name; keyPrefix; lastSeen: string|null; version: string|null; online: boolean }[]`

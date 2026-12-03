@@ -29,7 +29,12 @@ services.AddHttpContextAccessor();
 services.AddScoped<TenantContext>();
 services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
 services.AddDbContext<AppDb>(o => o.UseNpgsql(config.GetConnectionString("Default")));
-services.AddDataProtection().SetApplicationName("AtivosTI").PersistKeysToDbContext<AppDb>();
+// Chaves do Data Protection (cookies e segredos do SecretBox) ficam no banco. Com Security:KeyProtectionCertificate*,
+// elas são criptografadas com um certificado: um backup do banco sozinho não abre a senha do SMTP nem os tokens.
+var dataProtection = services.AddDataProtection().SetApplicationName("AtivosTI").PersistKeysToDbContext<AppDb>();
+var keyCertificate = KeyProtection.Load(security);
+if (keyCertificate is not null)
+    dataProtection.ProtectKeysWithCertificate(keyCertificate).UnprotectKeysWithAnyCertificate(keyCertificate);
 
 services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -59,6 +64,10 @@ services.AddRateLimiter(o =>
     o.AddPolicy("outbound", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.FindFirst(Claims.Tenant)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    // E-mail de teste vai para qualquer endereço digitado: limite baixo para não virar ferramenta de spam.
+    o.AddPolicy("emailtest", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(Claims.Tenant)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
 });
 
 services.AddSignalR().AddJsonProtocol(o =>
@@ -122,6 +131,13 @@ services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+
+if (keyCertificate is null)
+    app.Logger.LogInformation("Chaves de criptografia guardadas no banco SEM certificado: quem tiver um backup do banco consegue abrir " +
+        "os segredos (senha do SMTP, tokens). Recomendado: Security:KeyProtectionCertificateThumbprint (Windows) ou " +
+        "Security:KeyProtectionCertificatePath/Password (Linux/Docker).");
+else
+    app.Logger.LogInformation("Chaves de criptografia protegidas pelo certificado {Thumbprint}.", keyCertificate.Thumbprint);
 
 await Seeder.RunAsync(app.Services, config, app.Logger);
 

@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 # Frontend compilado (gerado por web/ -> npm run build)
 src/NetMap.Server/wwwroot/
 out/
+
+# Certificado que protege as chaves de criptografia (VPS/Docker): nunca no Git
+deploy/docker/keys/

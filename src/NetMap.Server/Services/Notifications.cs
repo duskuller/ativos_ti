@@ -139,6 +139,27 @@ public sealed class NotificationDispatcher(
     }
 }
 
+/// <summary>Regras da criptografia do SMTP (testáveis).</summary>
+public static class SmtpRules
+{
+    /// <summary>Modo efetivo. Sem modo gravado (dados/appsettings antigos): UseStartTls=true → STARTTLS;
+    /// false → 465 = TLS direto, outras portas = STARTTLS. Nunca "automático".</summary>
+    public static SmtpSecurity Effective(SmtpSecurity? security, bool useStartTls, int port) =>
+        security is { } s && Enum.IsDefined(s) ? s
+        : useStartTls ? SmtpSecurity.StartTls
+        : port == 465 ? SmtpSecurity.SslOnConnect : SmtpSecurity.StartTls;
+
+    /// <summary>Modo sugerido pela porta (tela e API quando o modo não é informado).</summary>
+    public static SmtpSecurity ForPort(int port) => port == 465 ? SmtpSecurity.SslOnConnect : SmtpSecurity.StartTls;
+
+    public static SecureSocketOptions ToMailKit(SmtpSecurity s) => s switch
+    {
+        SmtpSecurity.SslOnConnect => SecureSocketOptions.SslOnConnect,
+        SmtpSecurity.None => SecureSocketOptions.None,
+        _ => SecureSocketOptions.StartTls,
+    };
+}
+
 public sealed class SmtpOptions
 {
     public string? Host { get; set; }
@@ -146,7 +167,13 @@ public sealed class SmtpOptions
     public string? User { get; set; }
     public string? Password { get; set; }
     public string? From { get; set; }
+    /// <summary>Antigo: true = STARTTLS; false = escolhe pela porta (465 → TLS direto, outras → STARTTLS). Use <see cref="Security"/>.</summary>
     public bool UseStartTls { get; set; } = true;
+    /// <summary>StartTls | SslOnConnect | None. Vazio = deduz de UseStartTls e da porta (nunca cai para texto puro sozinho).</summary>
+    public SmtpSecurity? Security { get; set; }
+
+    public SmtpSecurity EffectiveSecurity => SmtpRules.Effective(Security, UseStartTls, Port);
+
     /// <summary>Configurado na tela por um admin da empresa (passa pela proteção contra SSRF); false = appsettings do servidor.</summary>
     internal bool FromTenant { get; init; }
 }
@@ -166,6 +193,7 @@ public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scop
             return new SmtpOptions
             {
                 Host = t.SmtpHost, Port = t.SmtpPort, User = t.SmtpUser, From = t.SmtpFrom, UseStartTls = t.SmtpUseStartTls,
+                Security = t.SmtpSecurity,
                 Password = secrets.Unprotect(t.SmtpPasswordProtected), FromTenant = true,
             };
         return config.GetSection("Smtp").Get<SmtpOptions>() ?? new SmtpOptions();
@@ -199,7 +227,7 @@ public sealed class EmailSender(IConfiguration config, IServiceScopeFactory scop
         }.ToMessageBody();
 
         using var smtp = new SmtpClient();
-        var tls = opt.UseStartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto;
+        var tls = SmtpRules.ToMailKit(opt.EffectiveSecurity);
         if (opt.FromTenant)
         {
             // Servidor digitado na tela: o MailKit não passa pelo HttpClient protegido, então a checagem de destino
@@ -226,6 +254,24 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
 {
     public ChannelType Type => ChannelType.Teams;
 
+    /// <summary>
+    /// O TextBlock do Adaptive Card interpreta markdown: nomes de equipamentos/lojas e textos vindos do agente
+    /// não podem virar links ([texto](url)), negrito, listas etc. Escapa os caracteres especiais com barra invertida.
+    /// </summary>
+    internal static string Md(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var sb = new System.Text.StringBuilder(s.Length + 8);
+        foreach (var c in s)
+        {
+            // Só o que forma link/ênfase/código em qualquer posição (pontos e hífens de IPs/nomes ficam como estão).
+            if (c is '\\' or '*' or '_' or '[' or ']' or '`' or '~')
+                sb.Append('\\');
+            sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
     public async Task SendAsync(NotificationChannel channel, OutgoingMessage message, CancellationToken ct)
     {
         if (OutboundGuard.ValidateTeamsUrl(channel.Target, security.Value.TeamsAllowedHosts) is { } err)
@@ -234,7 +280,7 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
 
         var body = new List<object>
         {
-            new { type = "TextBlock", text = message.Subject, weight = "Bolder", size = "Large", wrap = true },
+            new { type = "TextBlock", text = Md(message.Subject), weight = "Bolder", size = "Large", wrap = true },
         };
         foreach (var e in message.Events)
         {
@@ -243,9 +289,9 @@ public sealed class TeamsSender(IHttpClientFactory http, IOptions<SecurityOption
                 type = "Container", separator = true, spacing = "Medium",
                 items = new object[]
                 {
-                    new { type = "TextBlock", text = e.Icon + " " + e.Title, weight = "Bolder",
+                    new { type = "TextBlock", text = e.Icon + " " + Md(e.Title), weight = "Bolder",
                           color = e.IsRecovery ? "Good" : e.Level == AlertLevel.Warning ? "Warning" : "Attention", wrap = true },
-                    new { type = "TextBlock", text = e.Detail, wrap = true, spacing = "None" },
+                    new { type = "TextBlock", text = Md(e.Detail), wrap = true, spacing = "None" },
                     new { type = "TextBlock", text = e.At.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM HH:mm"),
                           isSubtle = true, size = "Small", spacing = "None" },
                 },

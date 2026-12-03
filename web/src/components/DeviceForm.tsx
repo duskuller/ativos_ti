@@ -4,6 +4,7 @@ import { api, errorMessage, type CustomGroup, type CheckMethod, type DeviceCateg
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, METHOD_LABELS } from '../lib/labels';
 import { Icon } from './Icon';
 import { Link } from 'react-router-dom';
+import { SensorConfigDrawer } from './SensorConfigDrawer';
 import { Check, Drawer, Field } from './ui';
 
 interface Props {
@@ -44,6 +45,7 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     groupId: null,
   });
   const [advanced, setAdvanced] = useState(false);
+  const [sensorOpen, setSensorOpen] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
@@ -147,6 +149,23 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
           </select>
         </Field>
       )}
+      {(form.category === 'Ups' || form.category === 'TemperatureSensor') && (
+        <small className="help block-help">
+          <Icon name={form.category === 'Ups' ? 'activity' : 'info'} size={13} />{' '}
+          {form.category === 'Ups' ? 'Energia, bateria e autonomia por SNMP (UPS-MIB). ' : 'Temperatura por SNMP (OID do equipamento) com limites de atenção e crítico. '}
+          {device
+            ? <button type="button" className="btn-link small" onClick={() => setSensorOpen(true)}>{form.category === 'Ups' ? 'Configurar nobreak' : 'Configurar sensor'}</button>
+            : 'Salve o equipamento e depois abra de novo para configurar.'}
+          {!form.snmpEnabled && ' Ative o SNMP em Avançado.'}
+        </small>
+      )}
+      {form.category === 'Storage' && (
+        <small className="help block-help">
+          <Icon name="server" size={13} /> Discos e serviços (SMB, iSCSI, web…):{' '}
+          {device ? <Link to={`/servidores?config=${device.id}`}>Configurar serviços</Link> : 'salve e depois use "Configurar serviços".'}
+        </small>
+      )}
+      {sensorOpen && device && <SensorConfigDrawer deviceId={device.id} onClose={() => setSensorOpen(false)} />}
       {form.category === 'Server' && (
         <small className="help block-help">
           <Icon name="server" size={13} /> Serviços (SQL Server, RDP, arquivos…) e CPU/memória/disco:{' '}

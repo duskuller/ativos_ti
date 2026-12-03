@@ -22,13 +22,19 @@
       8. Libera a porta no Firewall do Windows e testa /healthz.
 
 .EXAMPLE
-    # Primeira instalacao (rodar dentro da pasta onde o AtivosTI-Servidor.zip foi extraido)
-    .\install-iis.ps1 -HostName ativosti.empresa.local -DbPassword 'SenhaDoBanco' `
-        -AdminEmail ti@empresa.com.br -AdminPassword 'SenhaForte!2026' -TenantName 'Minha Empresa'
+    # Primeira instalacao (rodar dentro da pasta onde o AtivosTI-Servidor.zip foi extraido).
+    # As senhas (banco e primeiro admin) sao PERGUNTADAS pelo script, sem aparecer na tela nem no historico.
+    .\install-iis.ps1 -HostName ativosti.empresa.local -AdminEmail ti@empresa.com.br -TenantName 'Minha Empresa'
 
 .EXAMPLE
-    # Sem nome (acesso por http://NOME-DO-SERVIDOR:8080)
-    .\install-iis.ps1 -Port 8080 -DbPassword 'SenhaDoBanco' -AdminEmail ti@empresa.com.br -AdminPassword 'SenhaForte!2026'
+    # Sem perguntas (automacao): senhas por variaveis de ambiente, NUNCA na linha de comando
+    # (-DbPassword/-AdminPassword ainda funcionam, mas ficam no historico do PowerShell).
+    $env:ATIVOSTI_DB_PASSWORD = '...'; $env:ATIVOSTI_ADMIN_PASSWORD = '...'
+    .\install-iis.ps1 -Port 8080 -AdminEmail ti@empresa.com.br
+
+.EXAMPLE
+    # HTTPS + chaves de criptografia protegidas por certificado (certificado ja instalado em Computador Local > Pessoal)
+    .\install-iis.ps1 -HostName ativosti.empresa.local -CertificateThumbprint 'AB12...' -KeyCertificateThumbprint 'AB12...'
 
 .EXAMPLE
     # Atualizar para uma nova versao (a configuracao existente e mantida)
@@ -51,6 +57,11 @@ param(
     # "Computador Local > Pessoal" para criar tambem a ligacao HTTPS.
     [string]$CertificateThumbprint = '',
     [int]$HttpsPort = 443,
+
+    # Opcional: certificado (thumbprint, em "Computador Local > Pessoal", com chave privada) que criptografa as
+    # chaves de criptografia guardadas no banco (Security:KeyProtectionCertificateThumbprint). Assim um backup do
+    # banco sozinho nao abre a senha do SMTP nem os tokens. Pode ser o mesmo certificado do HTTPS.
+    [string]$KeyCertificateThumbprint = '',
 
     # URL que os usuarios digitam no navegador (usada no link da TV). Padrao: montada a partir do nome/porta.
     [string]$PublicUrl = '',
@@ -257,8 +268,11 @@ if (Test-Path $configFile) {
         if ($current.Demo -and $current.Demo.Enabled) { Warn 'Demo:Enabled esta true no appsettings.Production.json. Em producao deixe false!' }
     } catch { Warn "Nao consegui ler $configFile ($($_.Exception.Message)). Confira se o JSON esta valido." }
 } else {
+    # Senhas: parametro (desaconselhado: fica no historico) > variavel de ambiente > pergunta sem eco.
+    if (-not $DbPassword) { $DbPassword = $env:ATIVOSTI_DB_PASSWORD }
     if (-not $DbPassword) { $DbPassword = Read-Secret "Senha do usuario '$DbUser' do PostgreSQL" }
     if (-not $AdminEmail) { $AdminEmail = Read-Host 'E-mail do primeiro administrador do Ativos TI' }
+    if (-not $AdminPassword) { $AdminPassword = $env:ATIVOSTI_ADMIN_PASSWORD }
     if (-not $AdminPassword) { $AdminPassword = Read-Secret 'Senha do primeiro administrador do Ativos TI' }
 
     $conn = "Host=$DbHost;Port=$DbPort;Database=$DbName;Username=$DbUser;Password=$(Format-ConnValue $DbPassword)"
@@ -276,6 +290,8 @@ if (Test-Path $configFile) {
             # IIS em processo nao precisa de proxy confiavel.
             TrustedProxies = ''
             Hsts = $true
+            # Certificado que protege as chaves de criptografia no banco (vazio = sem; recomendado preencher).
+            KeyProtectionCertificateThumbprint = $KeyCertificateThumbprint
         }
         Demo = [ordered]@{ Enabled = $false }
     }
@@ -284,6 +300,33 @@ if (Test-Path $configFile) {
     # (SIDs: S-1-5-32-544 = Administradores, S-1-5-18 = SYSTEM; funciona em Windows em portugues)
     & icacls $configFile /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' "${identity}:R" /Q | Out-Null
     Ok "Criado com URL publica $PublicUrl"
+}
+
+# Certificado das chaves de criptografia: grava no appsettings (tambem numa atualizacao) e da leitura da
+# chave privada ao pool do IIS.
+if ($KeyCertificateThumbprint) {
+    $KeyCertificateThumbprint = ($KeyCertificateThumbprint -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+    $kc = Get-Item "Cert:\LocalMachine\My\$KeyCertificateThumbprint" -ErrorAction SilentlyContinue
+    if (-not $kc) { throw "Certificado $KeyCertificateThumbprint nao encontrado em Computador Local > Pessoal." }
+    if (-not $kc.HasPrivateKey) { throw "O certificado $KeyCertificateThumbprint nao tem chave privada." }
+    try {
+        $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($kc)
+        $keyName = if ($rsa -is [System.Security.Cryptography.RSACng]) { $rsa.Key.UniqueName } else { $rsa.CspKeyContainerInfo.UniqueKeyContainerName }
+        $keyFile = @("$env:ProgramData\Microsoft\Crypto\Keys\$keyName", "$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys\$keyName") |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+        if (-not $keyFile) { throw 'arquivo da chave privada nao encontrado' }
+        & icacls $keyFile /grant "${identity}:R" /Q | Out-Null
+        Ok "Pool '$AppPoolName' pode ler a chave privada do certificado $KeyCertificateThumbprint"
+    } catch {
+        Warn "Nao consegui dar acesso a chave privada automaticamente ($($_.Exception.Message))."
+        Warn "Faca a mao: certlm.msc > Pessoal > Certificados > (certificado) > Todas as Tarefas > Gerenciar Chaves Privadas > adicionar '$identity' com Leitura."
+    }
+    $cur = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not $cur.PSObject.Properties['Security']) { $cur | Add-Member -NotePropertyName Security -NotePropertyValue ([pscustomobject]@{}) }
+    if ($cur.Security.PSObject.Properties['KeyProtectionCertificateThumbprint']) { $cur.Security.KeyProtectionCertificateThumbprint = $KeyCertificateThumbprint }
+    else { $cur.Security | Add-Member -NotePropertyName KeyProtectionCertificateThumbprint -NotePropertyValue $KeyCertificateThumbprint }
+    Write-Utf8NoBom $configFile ($cur | ConvertTo-Json -Depth 10)
+    Ok 'Security:KeyProtectionCertificateThumbprint gravado no appsettings.Production.json'
 }
 
 # ---------------------------------------------------------------- 7. Site

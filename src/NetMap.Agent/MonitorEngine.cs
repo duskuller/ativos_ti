@@ -21,11 +21,15 @@ public sealed class MonitorEngine
     /// <summary>Intervalo da leitura de CPU/memória/disco por SNMP.</summary>
     public static readonly TimeSpan ResourceInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>Intervalo da leitura do nobreak/sensor de temperatura por SNMP.</summary>
+    public static readonly TimeSpan SensorInterval = TimeSpan.FromSeconds(30);
+
     private readonly IReachabilityChecker _checker;
     private readonly IPrinterProbe _printerProbe;
     private readonly IPortDiagnoser _portDiagnoser;
     private readonly ITcpChecker _tcp;
     private readonly IResourceProbe _resourceProbe;
+    private readonly ISensorProbe _sensorProbe;
     private readonly SemaphoreSlim _serviceGate = new(MaxParallelServiceChecks);
     private readonly AgentOptions _options;
     private readonly TimeProvider _time;
@@ -41,9 +45,10 @@ public sealed class MonitorEngine
     private int _inFlight;
 
     public MonitorEngine(IReachabilityChecker checker, IPrinterProbe printerProbe, IPortDiagnoser portDiagnoser,
-        ITcpChecker tcp, IResourceProbe resourceProbe,
+        ITcpChecker tcp, IResourceProbe resourceProbe, ISensorProbe sensorProbe,
         IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log)
     {
+        _sensorProbe = sensorProbe;
         _tcp = tcp;
         _resourceProbe = resourceProbe;
         _checker = checker;
@@ -213,6 +218,15 @@ public sealed class MonitorEngine
                 Track(PollResourcesAsync(t, ct));
             }
 
+            if (d.Sensor is { } sensor && d.Snmp is not null && t.IsReachable
+                && (sensor.Kind == SensorKind.Ups || !string.IsNullOrWhiteSpace(sensor.Oid))
+                && (t.LastSensorPoll is null || now - t.LastSensorPoll >= SensorInterval)
+                && t.TryBeginSensorPoll())
+            {
+                t.LastSensorPoll = now;
+                Track(PollSensorAsync(t, ct));
+            }
+
             if (d.Uplink is not null && t.IsDown
                 && (t.LastPortDiagnosis is null || now - t.LastPortDiagnosis >= portEvery)
                 && t.TryBeginPortDiagnosis())
@@ -266,6 +280,29 @@ public sealed class MonitorEngine
                 _log.LogWarning("Leitura de CPU/memória/disco de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
         }
         finally { t.EndResourcePoll(); }
+    }
+
+    private async Task PollSensorAsync(DeviceTracker t, CancellationToken ct)
+    {
+        try
+        {
+            await _snmpGate.WaitAsync(ct);
+            try
+            {
+                var reading = await _sensorProbe.ReadAsync(t.Device, ct);
+                t.SetSensor(reading, _time.GetUtcNow());
+            }
+            finally { _snmpGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // Falha de SNMP nunca derruba: só mantém a última leitura por mais uma tentativa.
+            t.SensorPollFailed(_time.GetUtcNow());
+            if (_throttle.ShouldLog("sensor:" + t.Device.Id))
+                _log.LogWarning("Leitura do sensor de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
+        }
+        finally { t.EndSensorPoll(); }
     }
 
     private async Task DiagnosePortAsync(DeviceTracker t, UplinkPort uplink, CancellationToken ct)

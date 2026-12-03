@@ -526,6 +526,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<int>("SmtpPort")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("SmtpSecurity")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("SmtpUseStartTls")
                         .HasColumnType("boolean");
 

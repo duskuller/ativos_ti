@@ -41,9 +41,10 @@ powershell -ExecutionPolicy Bypass -File .\create-database.ps1
 cd C:\Temp\AtivosTI-Servidor
 powershell -ExecutionPolicy Bypass -File .\install-iis.ps1 `
     -HostName ativosti.empresa.local `
-    -DbPassword 'SENHA_DO_BANCO' `
-    -AdminEmail 'ti@empresa.com.br' -AdminPassword 'SenhaInicial!2026' `
+    -AdminEmail 'ti@empresa.com.br' `
     -TenantName 'Nome da Empresa'
+# As senhas (banco e admin inicial) sao perguntadas sem eco. Automacao: $env:ATIVOSTI_DB_PASSWORD / $env:ATIVOSTI_ADMIN_PASSWORD.
+# HTTPS: -CertificateThumbprint ...   Chaves protegidas por certificado: -KeyCertificateThumbprint ...
 ```
 
 Cria o pool e o site **AtivosTI** em `C:\AtivosTI\server`, grava `appsettings.Production.json`, libera a porta
@@ -74,9 +75,10 @@ bash install-vps.sh
 > Repositório **privado**? Crie um token **somente leitura** no GitHub
 > ([como](../docs/instalacao/02b-instalar-em-vps.md#repositório-privado-token-do-github)) e use:
 > ```bash
-> curl -fsSL -H "Authorization: token SEU_TOKEN" \
+> read -rsp 'Token: ' ATIVOSTI_GIT_TOKEN; echo; export ATIVOSTI_GIT_TOKEN
+> curl -fsSL -H "Authorization: token $ATIVOSTI_GIT_TOKEN" \
 >   https://raw.githubusercontent.com/duskuller/ativos_ti/ativos-ti/deploy/vps/install-vps.sh -o install-vps.sh
-> bash install-vps.sh --token SEU_TOKEN
+> bash install-vps.sh     # (ou: bash install-vps.sh --ask-token)
 > ```
 > O token fica guardado (só para o root, chmod 600) para as próximas atualizações.
 

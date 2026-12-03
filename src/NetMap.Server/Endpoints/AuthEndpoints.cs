@@ -68,8 +68,14 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
             var dir = dirs[0];
+            // Contador de erros do AD pela conta (empresa + usuário), não pelo texto digitado: EMPRESA\joao, joao e
+            // joao@empresa.local somam juntos (senão cada forma ganharia 20 tentativas e travaria a conta no AD mais rápido).
+            var adFailKey = DirectoryRules.LockoutKey(dir, login);
+            if (cache.TryGetValue(adFailKey, out int adFails) && adFails >= MaxFailuresPerEmail)
+                return Results.Json(new { error = "Muitas tentativas. Aguarde alguns minutos." }, statusCode: 429);
+            void FailAd() => cache.Set(adFailKey, adFails + 1, TimeSpan.FromMinutes(15));
             var result = await directory.AuthenticateAsync(dir, login, input.Password ?? "", http.RequestAborted);
-            if (result.Result == DirectoryResult.InvalidCredentials) { Fail(); return Results.Unauthorized(); }
+            if (result.Result == DirectoryResult.InvalidCredentials) { FailAd(); return Results.Unauthorized(); }
             // Sem detalhes para quem ainda não entrou (endereço/porta do AD, mensagens do servidor LDAP):
             // o motivo fica no log e aparece no "Testar" da tela Active Directory.
             if (result.Result != DirectoryResult.Ok || result.User is null)
@@ -79,17 +85,16 @@ public static class AuthEndpoints
             var role = DirectoryRules.RoleFor(dir, result.User.Groups);
             if (role is null)
             {
-                Fail();
+                FailAd();
                 return Results.Json(new { error = "Seu usuário do AD não está nos grupos liberados para o Ativos TI." }, statusCode: 403);
             }
-            cache.Remove(failKey);
+            cache.Remove(adFailKey);
             var sam = result.User.Username.ToLowerInvariant();
             var adUser = await db.Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(u => u.TenantId == dir.TenantId && u.Source == UserSource.Directory && u.Username == sam);
             if (adUser is null)
             {
-                var email = (result.User.Email ?? $"{sam}@{dir.Domain}").Trim().ToLowerInvariant();
-                if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == email)) email = $"{sam}@{dir.Domain}".ToLowerInvariant() + ".ad";
+                var email = await DirectoryRules.FreeEmailAsync(db, result.User.Email, sam, dir.Domain);
                 adUser = new User { TenantId = dir.TenantId, Source = UserSource.Directory, Username = sam, Email = email };
                 db.Users.Add(adUser);
             }

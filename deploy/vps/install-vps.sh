@@ -22,11 +22,14 @@
 #    --repo URL            repositorio git (padrao: https://github.com/duskuller/ativos_ti.git)
 #    --branch NOME         ramo (padrao: ativos-ti)
 #    --dir PASTA           onde fica o codigo (padrao: o repositorio deste script, ou /opt/ativosti)
-#    --token TOKEN         token do GitHub (so leitura) se o repositorio for PRIVADO
+#    --ask-token           repositorio PRIVADO: pergunta o token do GitHub (so leitura) sem mostrar na tela
+#                          (ou defina a variavel ATIVOSTI_GIT_TOKEN). Evite --token TOKEN: fica no historico.
+#    --token TOKEN         (desaconselhado) token na linha de comando
 #    --domain DOMINIO      ex.: ativosti.empresa.com.br (o DNS tipo A ja deve apontar para esta VPS)
 #    --email EMAIL         e-mail para o Let's Encrypt (padrao: o do administrador)
 #    --admin-email EMAIL   e-mail do primeiro administrador
-#    --admin-password SENHA  senha inicial do administrador (vazio = gera uma; troca no 1o login)
+#    --admin-password SENHA  (desaconselhado) senha inicial do administrador; prefira ATIVOSTI_ADMIN_PASSWORD
+#                          ou deixe vazio (gera uma forte; troca no 1o login)
 #    --tenant NOME         nome da empresa (padrao: Minha Empresa)
 #    --no-backup-cron      nao agenda o backup diario
 #    --no-swap             nao cria arquivo de swap em VPS com pouca memoria
@@ -41,11 +44,13 @@ set -euo pipefail
 REPO_URL="https://github.com/duskuller/ativos_ti.git"
 BRANCH="ativos-ti"
 DIR=""
-TOKEN=""
+# Segredos de preferencia por variavel de ambiente (nao ficam no historico do shell nem no "ps").
+TOKEN="${ATIVOSTI_GIT_TOKEN:-}"
+ASK_TOKEN=0
 DOMAIN=""
 ACME_EMAIL=""
 ADMIN_EMAIL=""
-ADMIN_PASSWORD=""
+ADMIN_PASSWORD="${ATIVOSTI_ADMIN_PASSWORD:-}"
 TENANT_NAME=""
 BACKUP_CRON=1
 MAKE_SWAP=1
@@ -57,7 +62,7 @@ info() { printf '    %s\n' "$*"; }
 warn() { printf '    \033[33m[ATENCAO]\033[0m %s\n' "$*"; }
 die()  { printf '\n\033[31m[ERRO]\033[0m %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -65,6 +70,7 @@ while [[ $# -gt 0 ]]; do
     --branch) BRANCH="${2:?}"; shift 2 ;;
     --dir) DIR="${2:?}"; shift 2 ;;
     --token) TOKEN="${2:?}"; shift 2 ;;
+    --ask-token) ASK_TOKEN=1; shift ;;
     --domain) DOMAIN="${2:?}"; shift 2 ;;
     --email) ACME_EMAIL="${2:?}"; shift 2 ;;
     --admin-email) ADMIN_EMAIL="${2:?}"; shift 2 ;;
@@ -185,6 +191,11 @@ if [[ -z "$DIR" ]]; then
 fi
 info "Pasta: $DIR"
 
+if [[ "$ASK_TOKEN" == 1 && -z "$TOKEN" ]]; then
+  ask_secret TOKEN "Token do GitHub (so leitura; nao aparece na tela)"
+  [[ -n "$TOKEN" ]] || die "Token vazio (sem terminal? use a variavel ATIVOSTI_GIT_TOKEN)."
+fi
+
 CRED_FILE="/root/.config/ativosti/git-credentials"
 setup_token() { # guarda o token so para este repositorio (git pull futuro funciona)
   [[ -n "$TOKEN" ]] || return 0
@@ -209,7 +220,7 @@ if [[ -d "$DIR/.git" ]]; then
     info "Atualizando (git pull)..."
     cur_branch="$(git -C "$DIR" rev-parse --abbrev-ref HEAD)"
     git "${git_auth[@]}" -C "$DIR" fetch --quiet origin "$BRANCH" \
-      || die "Falha no git fetch. Repositorio privado? Use --token (veja docs/instalacao/02b-instalar-em-vps.md)."
+      || die "Falha no git fetch. Repositorio privado? Use --ask-token (veja docs/instalacao/02b-instalar-em-vps.md)."
     if [[ "$cur_branch" != "$BRANCH" ]]; then git -C "$DIR" checkout --quiet "$BRANCH" 2>/dev/null || git -C "$DIR" checkout --quiet -b "$BRANCH" "origin/$BRANCH"; fi
     git -C "$DIR" merge --ff-only --quiet "origin/$BRANCH" || die "Nao foi possivel atualizar com fast-forward. Resolva o git em $DIR."
     ok "Versao: $(git -C "$DIR" log -1 --format='%h %cd %s' --date=short)"
@@ -218,7 +229,7 @@ else
   [[ ! -e "$DIR" || -z "$(ls -A "$DIR" 2>/dev/null)" ]] || die "$DIR existe e nao e um repositorio git. Use --dir com outra pasta."
   info "Baixando $REPO_URL (ramo $BRANCH)..."
   if ! git "${git_auth[@]}" clone --quiet --branch "$BRANCH" "$REPO_URL" "$DIR"; then
-    die "Falha no git clone. Se o repositorio for PRIVADO, crie um token de leitura no GitHub e rode de novo com --token TOKEN."
+    die "Falha no git clone. Se o repositorio for PRIVADO, crie um token de leitura no GitHub e rode de novo com --ask-token."
   fi
   [[ -n "$TOKEN" ]] && git -C "$DIR" config credential.helper "store --file=$CRED_FILE"
   ok "Versao: $(git -C "$DIR" log -1 --format='%h %cd %s' --date=short)"
@@ -226,6 +237,8 @@ fi
 
 DOCKER_DIR="$DIR/deploy/docker"
 ENV_FILE="$DOCKER_DIR/.env"
+# Pasta do certificado opcional das chaves (montada no container, somente leitura; fora do Git).
+mkdir -p "$DOCKER_DIR/keys" && chmod 755 "$DOCKER_DIR/keys"
 [[ -f "$DOCKER_DIR/docker-compose.yml" ]] || die "Nao achei $DOCKER_DIR/docker-compose.yml"
 
 # ------------------------------------------------------------------ 4. Configuracao (.env)
@@ -243,6 +256,8 @@ if [[ -f "$ENV_FILE" ]]; then
   # Chaves novas de versoes recentes
   grep -qE '^ACME_EMAIL=' "$ENV_FILE" || { printf '\n# E-mail do Let'"'"'s Encrypt (vazio = ADMIN_EMAIL)\nACME_EMAIL=%s\n' "${ACME_EMAIL}" >> "$ENV_FILE"; info "Acrescentado ACME_EMAIL"; }
   grep -qE '^SERVER_LOCAL_PORT=' "$ENV_FILE" || { printf 'SERVER_LOCAL_PORT=8080\n' >> "$ENV_FILE"; info "Acrescentado SERVER_LOCAL_PORT"; }
+  grep -qE '^SMTP_SECURITY=' "$ENV_FILE" || { printf '# StartTls | SslOnConnect | None (vazio = pela porta)\nSMTP_SECURITY=\n' >> "$ENV_FILE"; info "Acrescentado SMTP_SECURITY"; }
+  grep -qE '^KEY_CERT_PATH=' "$ENV_FILE" || { printf '# Opcional: .pfx em deploy/docker/keys/ que protege as chaves no banco (veja .env.example)\nKEY_CERT_PATH=\nKEY_CERT_PASSWORD=\n' >> "$ENV_FILE"; info "Acrescentado KEY_CERT_PATH/KEY_CERT_PASSWORD"; }
   chmod 600 "$ENV_FILE"
   GENERATED_ADMIN_PASSWORD=""
 else
@@ -282,10 +297,14 @@ SMTP_USER=
 SMTP_PASSWORD=
 SMTP_FROM=
 SMTP_USE_STARTTLS=true
+SMTP_SECURITY=
 # false = o servidor nao chama enderecos de rede privada (protecao para VPS/SaaS)
 ALLOW_PRIVATE_OUTBOUND=false
 DEMO_ENABLED=false
 SERVER_LOCAL_PORT=8080
+# Opcional: .pfx em deploy/docker/keys/ que protege as chaves de criptografia no banco (veja .env.example)
+KEY_CERT_PATH=
+KEY_CERT_PASSWORD=
 AGENT_KEY=
 EOF
   umask 022

@@ -131,6 +131,13 @@ if (-not $config.PSObject.Properties['Agent'] -or -not $config.Agent) { Set-Prop
 if ($oldAgent) {
     foreach ($p in $oldAgent.PSObject.Properties) { Set-Prop $config.Agent $p.Name $p.Value }
 }
+# http:// para outro computador: a chave do agente vai aberta na rede.
+try { $srvUri = [Uri]$ServerUrl } catch { $srvUri = $null }
+if ($srvUri -and $srvUri.Scheme -eq 'http' -and -not $srvUri.IsLoopback -and $srvUri.Host -ne 'localhost') {
+    Warn "ServerUrl usa http:// ($ServerUrl): a CHAVE DO AGENTE e os dados trafegam SEM CRIPTOGRAFIA na rede."
+    Warn 'Recomendado: ativar HTTPS no IIS (install-iis.ps1 -CertificateThumbprint ...) e usar https:// aqui.'
+    Warn 'Veja docs\instalacao\03-instalar-agente.md, secao "Usar HTTPS".'
+}
 Set-Prop $config.Agent 'ServerUrl' $ServerUrl
 Set-Prop $config.Agent 'Key' $Key
 if ($MaxParallelChecks -gt 0) { Set-Prop $config.Agent 'MaxParallelChecks' $MaxParallelChecks }

@@ -15,13 +15,24 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   Tv: 'TVs',
   Scale: 'Balanças',
   BarcodeReader: 'Leitores de código de barras',
+  Ups: 'Nobreaks',
+  FiscalSat: 'SAT / NFC-e',
+  Pos: 'PDVs / Caixas',
+  Recorder: 'DVR / NVR',
+  TimeClock: 'Relógios de ponto',
+  AccessControl: 'Controle de acesso',
+  TemperatureSensor: 'Sensores de temperatura',
+  Radio: 'Rádios / enlaces',
+  Pbx: 'Centrais telefônicas (PABX)',
+  Storage: 'Storage / NAS',
   Other: 'Outros',
 };
 
 /** Ordem de exibição (igual a CategoryInfo.DisplayOrder no servidor). */
 export const CATEGORY_ORDER: DeviceCategory[] = [
-  'Link', 'Firewall', 'Switch', 'AccessPoint', 'Printer', 'IpPhone', 'Camera', 'Desktop',
-  'Server', 'Tv', 'Scale', 'BarcodeReader', 'Other',
+  'Link', 'Firewall', 'Switch', 'AccessPoint', 'Radio', 'Ups', 'Pos', 'FiscalSat', 'Printer', 'IpPhone',
+  'Pbx', 'Camera', 'Recorder', 'Desktop', 'Server', 'Storage', 'Tv', 'Scale', 'BarcodeReader',
+  'TimeClock', 'AccessControl', 'TemperatureSensor', 'Other',
 ];
 
 /** Ícone de cada tipo (igual a CategoryInfo.Icon no servidor). */
@@ -29,6 +40,8 @@ export const CATEGORY_ICONS: Record<DeviceCategory, string> = {
   Link: 'link', Firewall: 'shield', Switch: 'switch', Printer: 'printer', IpPhone: 'phone',
   AccessPoint: 'wifi', Camera: 'camera', Server: 'server', Desktop: 'desktop', Scale: 'scale',
   BarcodeReader: 'barcode', Tv: 'tv', Other: 'box',
+  Ups: 'battery', FiscalSat: 'receipt', Pos: 'pos', Recorder: 'recorder', TimeClock: 'clock', AccessControl: 'door',
+  TemperatureSensor: 'thermometer', Radio: 'antenna', Pbx: 'pbx', Storage: 'database',
 };
 
 /** Porta TCP sugerida por categoria (usada quando o ping falha ou método = Porta TCP). Tipos novos: nenhuma. */
@@ -39,6 +52,9 @@ export const DEFAULT_TCP_PORT: Partial<Record<DeviceCategory, number>> = {
   Firewall: 443,
   AccessPoint: 443,
   Camera: 554,
+  Recorder: 554,
+  Pbx: 5060,
+  Storage: 445,
 };
 
 export const METHOD_LABELS: Record<CheckMethod, string> = {

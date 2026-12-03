@@ -510,3 +510,12 @@ html.dash-scale-admin { font-size: clamp(12px, calc((100vw - 236px) / 100), 22px
 .res-bar.tone-down .res-fill { background: var(--down); }
 .res-bar.tone-down .res-val { color: var(--down-ink); }
 .res-bar.tone-none .res-val { color: var(--muted); }
+.section-h .count-ok { color: var(--ok-ink); font-weight: 700; letter-spacing: 0.02em; }
+.srv-mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.45rem; }
+@media (min-width: 1400px) { .dash .srv-mini-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.srv-mini { padding: 0.36rem 0.65rem; }
+.srv-mini-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.srv-mini .mini-name { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.srv-mini-site { font-size: 0.72rem; color: var(--ok-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv-mini.nodata .srv-mini-site { color: var(--muted); }
+.srv-card.nodata { border: 1px dashed rgba(60, 60, 67, 0.35); box-shadow: none; }

@@ -1,6 +1,7 @@
 // Endpoints da API (ver docs/api-contract.md).
 import { request } from './client';
 import type {
+  SensorConfig, SensorConfigInput,
   ServerConfig, ServerConfigInput,
   EmailSettings, EmailSettingsInput,
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
@@ -52,6 +53,8 @@ export const api = {
     remove: (id: string) => request<void>(`/api/devices/${id}`, { method: 'DELETE' }),
     setEnabled: (id: string, enabled: boolean) =>
       request<{ id: string; enabled: boolean }>(`/api/devices/${id}/enabled`, { method: 'PATCH', body: { enabled } }),
+    sensor: (id: string) => request<SensorConfig>(`/api/devices/${id}/sensor`),
+    saveSensor: (id: string, input: SensorConfigInput) => request<void>(`/api/devices/${id}/sensor`, { method: 'PUT', body: input }),
     bulk: (siteId: string, devices: BulkDevice[]) =>
       request<BulkResult>('/api/devices/bulk', { method: 'POST', body: { siteId, devices } }),
   },

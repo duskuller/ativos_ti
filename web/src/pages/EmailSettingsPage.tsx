@@ -1,16 +1,19 @@
 // Configurações → E-mail: servidor SMTP usado pelos avisos por e-mail.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, errorMessage, type ChannelTestResult, type EmailSettingsInput } from '../api';
+import { api, errorMessage, type ChannelTestResult, type EmailSettingsInput, type SmtpSecurity } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
 import { ErrorBox, Field, Loading, PageHeader } from '../components/ui';
 import { useAsync } from '../lib/useAsync';
 
+/** Criptografia sugerida pela porta (465 = TLS direto; o resto = STARTTLS). "Sem criptografia" só se escolhido. */
+const securityForPort = (port: number): SmtpSecurity => (port === 465 ? 'SslOnConnect' : 'StartTls');
+
 export function EmailSettingsPage() {
   const data = useAsync(() => api.settings.email());
   const { me } = useAuth();
-  const [form, setForm] = useState<EmailSettingsInput>({ host: '', port: 587, user: '', password: '', from: '', useStartTls: true });
+  const [form, setForm] = useState<EmailSettingsInput>({ host: '', port: 587, user: '', password: '', from: '', security: 'StartTls' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -21,15 +24,15 @@ export function EmailSettingsPage() {
   useEffect(() => {
     const d = data.data;
     if (!d) return;
-    setForm({ host: d.host ?? '', port: d.port || 587, user: d.user ?? '', password: '', from: d.from ?? '', useStartTls: d.useStartTls });
+    setForm({ host: d.host ?? '', port: d.port || 587, user: d.user ?? '', password: '', from: d.from ?? '', security: d.security ?? securityForPort(d.port || 587) });
   }, [data.data]);
   useEffect(() => { if (me?.email && !to) setTo(me.email.includes('@') ? me.email : ''); }, [me, to]);
 
   const set = <K extends keyof EmailSettingsInput>(k: K, v: EmailSettingsInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); setSaved(false); };
 
   function setPort(port: number) {
-    // 465 = SSL direto; 587 = STARTTLS.
-    setForm((f) => ({ ...f, port, useStartTls: port === 465 ? false : port === 587 ? true : f.useStartTls }));
+    // 465 = TLS direto; 587 = STARTTLS. "Sem criptografia" escolhido de propósito não muda sozinho.
+    setForm((f) => ({ ...f, port, security: f.security === 'None' ? 'None' : securityForPort(port) }));
     setSaved(false);
   }
 
@@ -39,7 +42,7 @@ export function EmailSettingsPage() {
     try {
       await api.settings.saveEmail({
         host: form.host.trim(), port: Number(form.port) || 587, user: form.user.trim(), from: form.from.trim(),
-        useStartTls: form.useStartTls, password: form.password ? form.password : undefined,
+        security: form.security, password: form.password ? form.password : undefined,
       });
       setSaved(true);
       await data.reload();
@@ -90,10 +93,18 @@ export function EmailSettingsPage() {
                 <input type="number" min={1} max={65535} value={form.port} onChange={(e) => setPort(Number(e.target.value))} />
               </Field>
             </div>
-            <label className="check" style={{ paddingTop: 0 }}>
-              <input type="checkbox" checked={form.useStartTls} onChange={(e) => set('useStartTls', e.target.checked)} />
-              <span>Usar STARTTLS<small className="help">Ligado para a porta 587 (Microsoft 365, Gmail). Na 465 a conexão já é criptografada.</small></span>
-            </label>
+            <Field label="Criptografia" help="587 = STARTTLS (Microsoft 365, Gmail); 465 = TLS direto.">
+              <select value={form.security} onChange={(e) => set('security', e.target.value as SmtpSecurity)}>
+                <option value="StartTls">STARTTLS (porta 587) — recomendado</option>
+                <option value="SslOnConnect">TLS direto / SSL (porta 465)</option>
+                <option value="None">Sem criptografia (não recomendado)</option>
+              </select>
+            </Field>
+            {form.security === 'None' && (
+              <div className="alert alert-warn" role="alert"><Icon name="alert" size={16} />
+                <span><b>Sem criptografia:</b> o usuário, a senha e os avisos trafegam abertos na rede. Use só com um servidor de
+                  e-mail interno que não aceite criptografia (ex.: relay na porta 25).</span></div>
+            )}
             <div className="grid-2">
               <Field label="Usuário" help="Normalmente o e-mail da conta que envia.">
                 <input value={form.user} onChange={(e) => set('user', e.target.value)} placeholder="ativos-ti@empresa.com.br" autoComplete="off" spellCheck={false} />
@@ -134,8 +145,8 @@ export function EmailSettingsPage() {
           <section className="panel">
             <h2 className="panel-title"><Icon name="info" size={18} /> Dicas</h2>
             <ul className="steps">
-              <li><b>Microsoft 365:</b> servidor <span className="mono">smtp.office365.com</span>, porta 587, STARTTLS ligado. A caixa que envia precisa ter o <b>"SMTP autenticado"</b> habilitado (Centro de administração → Usuários → Email → Gerenciar aplicativos de email).</li>
-              <li><b>Gmail / Google Workspace:</b> servidor <span className="mono">smtp.gmail.com</span>, porta 587, STARTTLS ligado. Use uma <b>senha de app</b> (Conta Google → Segurança → Verificação em duas etapas → Senhas de app), não a senha normal.</li>
+              <li><b>Microsoft 365:</b> servidor <span className="mono">smtp.office365.com</span>, porta 587, criptografia STARTTLS. A caixa que envia precisa ter o <b>"SMTP autenticado"</b> habilitado (Centro de administração → Usuários → Email → Gerenciar aplicativos de email).</li>
+              <li><b>Gmail / Google Workspace:</b> servidor <span className="mono">smtp.gmail.com</span>, porta 587, criptografia STARTTLS. Use uma <b>senha de app</b> (Conta Google → Segurança → Verificação em duas etapas → Senhas de app), não a senha normal.</li>
               <li>Servidor da própria empresa (Exchange/relay interno): peça à TI o endereço, a porta e se precisa de usuário.</li>
             </ul>
           </section>

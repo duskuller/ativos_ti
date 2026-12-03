@@ -203,7 +203,8 @@ Use **Configurações → Active Directory** → **Testar conexão** e leia a me
 - [ ] **"Sem permissão"** (403): a pessoa não está no **grupo dos administradores** nem no **grupo de visualização**.
   O teste mostra os grupos que o AD devolveu para o usuário — use o nome exatamente como aparece.
 - [ ] **LDAPS (636)**: o certificado do controlador de domínio precisa ser confiável para o servidor do Ativos TI.
-  Se der erro de certificado, teste primeiro com 389 sem LDAPS.
+  Se der erro de certificado, dá para testar com 389 sem LDAPS — mas só para diagnóstico: sem LDAPS as senhas
+  trafegam sem criptografia (a tela mostra um aviso). Volte para LDAPS assim que o certificado estiver resolvido.
 - [ ] Usuário desativado no Ativos TI (**Configurações → Usuários**) não entra, mesmo com a senha certa no AD.
 
 Detalhes: [Usuários e login pelo AD](09-usuarios-e-ad.md).
@@ -212,6 +213,19 @@ Detalhes: [Usuários e login pelo AD](09-usuarios-e-ad.md).
 
 - Outro administrador pode redefinir: **Configurações → Usuários** → usuário → **Redefinir senha**.
 - Se não houver outro administrador, peça ajuda ao Claude (é preciso redefinir direto no banco).
+- O sistema sempre mantém pelo menos **um administrador local** (com senha do Ativos TI) ativo: com o AD fora do
+  ar, é ele que entra.
+
+## Backups e segredos
+
+- Os backups do banco são **confidenciais**: levam os dados da empresa e, criptografados, a senha do servidor de
+  e-mail e os tokens do Telegram. Sem o certificado de proteção das chaves, quem tem o backup consegue abrir esses
+  segredos. Configure o certificado ([IIS](02-instalar-servidor-iis.md#proteger-os-segredos-guardados-no-banco-recomendado),
+  [VPS](02b-instalar-em-vps.md#proteger-os-segredos-com-um-certificado-recomendado)) e guarde backups com acesso restrito.
+- Restaurou o backup em outro servidor e o e-mail/Telegram parou com erro de senha/token? O certificado não foi
+  levado junto: instale o mesmo certificado (.pfx) ou digite de novo a senha do e-mail e os tokens na tela.
+- Servidor não inicia com erro "Security:KeyProtectionCertificate...": o certificado configurado não foi achado
+  ou o pool/container não consegue ler a chave privada (veja os mesmos links).
 
 ## Mapa sem imagem de fundo (cinza/preto)
 

@@ -1,5 +1,6 @@
 using System.DirectoryServices.Protocols;
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using NetMap.Server.Data;
 
 namespace NetMap.Server.Services;
@@ -61,6 +62,31 @@ public static class DirectoryRules
         if (InGroup(memberOf, d.AdminGroup)) return UserRole.Admin;
         if (string.IsNullOrWhiteSpace(d.ViewerGroup) || InGroup(memberOf, d.ViewerGroup)) return UserRole.Viewer;
         return null;
+    }
+
+    /// <summary>Chave do contador de senhas erradas do AD: empresa + usuário (sem o domínio digitado).</summary>
+    public static string LockoutKey(DirectorySettings d, string login) =>
+        $"loginfail|ad|{d.TenantId}|{Split(login).User.Trim().ToLowerInvariant()}";
+
+    /// <summary>
+    /// E-mail para um usuário do AD criado no primeiro login (o e-mail é único no servidor inteiro):
+    /// o do AD; se já usado, usuario@dominio.ad; se ainda assim usado, com um sufixo aleatório curto (nunca dá erro 500).
+    /// </summary>
+    public static async Task<string> FreeEmailAsync(Microsoft.EntityFrameworkCore.DbContext db, string? adMail, string sam, string domain)
+    {
+        var users = db.Set<User>().IgnoreQueryFilters();
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(adMail)) candidates.Add(adMail.Trim().ToLowerInvariant());
+        candidates.Add($"{sam}@{domain}".ToLowerInvariant());
+        candidates.Add($"{sam}@{domain}.ad".ToLowerInvariant());
+        foreach (var c in candidates)
+            if (!await users.AnyAsync(u => u.Email == c)) return c;
+        while (true)
+        {
+            var c = $"{sam}.{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3)).ToLowerInvariant()}@{domain}.ad"
+                .ToLowerInvariant();
+            if (!await users.AnyAsync(u => u.Email == c)) return c;
+        }
     }
 
     /// <summary>Escapa um valor para filtro LDAP (RFC 4515).</summary>

@@ -1,7 +1,8 @@
 // Snapshot de demonstração (usado só quando a URL tem ?mock=1).
 // Útil para demos e para conferir o layout sem servidor/agente (54 lojas do Nordeste).
 // Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok)
-// | ?mock=1&cenario=muitos (13 lojas com problema, para conferir se cabe na TV).
+// | ?mock=1&cenario=muitos (13 lojas com problema, para conferir se cabe na TV)
+// | ?mock=1&cenario=servidores (35 servidores: 3 com problema + 32 operando).
 import type {
   ServerView,
   CategoryView, DashboardSnapshot, DeviceCategory, DeviceStatus, EventView, GroupDef, ProblemView, SiteGroupView,
@@ -201,7 +202,7 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
       sitesLinkDown: sites.filter((s) => s.status === 'LinkDown').length,
     },
     sites, categories, recentEvents, groups: defs,
-    servers: online ? demoServers(sites[0].id, sites[0].name, allOk) : [],
+    servers: !online ? [] : scenario === 'servidores' ? manyServers(sites) : demoServers(sites[0].id, sites[0].name, allOk),
   };
 }
 
@@ -224,4 +225,24 @@ function demoServers(siteId: string, siteName: string, allOk: boolean): ServerVi
     srv('srv-ad', 'SRV-AD01', '10.1.1.11', 'Up', null, [['Active Directory (LDAP)', 389, true], ['DNS', 53, true]], 12, 54, [['C:', 41, 120]], true),
     srv('srv-erp', 'SRV-ERP', '10.1.1.14', 'Up', null, [['SQL Server', 1433, true], ['Área remota (RDP)', 3389, true]], 37, 81, [['C:', 58, 256], ['D:', 66, 1000]]),
   ];
+}
+
+/** 35 servidores: os 4 da matriz (2 com problema) + 1 sem acesso numa loja + 30 operando nas lojas. */
+function manyServers(sites: SiteView[]): ServerView[] {
+  const base = demoServers(sites[0].id, sites[0].name, false);
+  const at = new Date().toISOString();
+  const lojas = sites.slice(1).filter((s) => s.status !== 'Unknown');
+  const unreach: ServerView = {
+    deviceId: 'srv-the', name: 'SRV-TERESINA', ip: '10.8.1.10', siteId: lojas[0].id, siteName: 'Loja Teresina', status: 'Unreachable',
+    reason: 'Sem acesso (link da loja fora)', since: new Date(Date.now() - 7 * 60000).toISOString(), isCritical: false,
+    services: [], configuredServices: ['Área de trabalho remota (RDP) (3389)'], resources: null, limits: null,
+  };
+  const ok: ServerView[] = lojas.slice(1, 31).map((s, i) => ({
+    deviceId: `srv-l${i}`, name: `SRV-${s.name.replace(/^Loja\s+/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').slice(0, 14)}`,
+    ip: `10.${20 + i}.1.10`, siteId: s.id, siteName: s.name, status: 'Up', reason: null, since: at, isCritical: false,
+    services: [{ name: 'Área de trabalho remota (RDP)', port: 3389, up: true, latencyMs: 3 }], configuredServices: ['Área de trabalho remota (RDP) (3389)'],
+    resources: { cpuPercent: 10 + (i * 7) % 50, memoryPercent: 30 + (i * 11) % 50, disks: [{ name: 'C:', percent: 30 + (i * 13) % 50, totalGb: 256 }], at },
+    limits: { cpuPercent: 90, memoryPercent: 90, diskPercent: 90 },
+  }));
+  return [...base.filter((x) => x.status !== 'Up'), unreach, ...base.filter((x) => x.status === 'Up'), ...ok];
 }

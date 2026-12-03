@@ -37,6 +37,54 @@ public sealed class SecurityOptions
 
     /// <summary>Substitui a Content-Security-Policy padrão (vazio = padrão; "off" = não envia).</summary>
     public string ContentSecurityPolicy { get; set; } = "";
+
+    /// <summary>
+    /// Opcional (Windows): impressão digital de um certificado em "Computador Local\Pessoal" (LocalMachine\My) usado para
+    /// criptografar as chaves do Data Protection guardadas no banco. Sem isso, quem tem um backup do banco consegue
+    /// abrir os segredos (senha do SMTP, tokens do Telegram).
+    /// </summary>
+    public string KeyProtectionCertificateThumbprint { get; set; } = "";
+    /// <summary>Opcional (Linux/Docker): arquivo .pfx com o certificado para proteger as chaves (alternativa ao thumbprint).</summary>
+    public string KeyProtectionCertificatePath { get; set; } = "";
+    /// <summary>Senha do .pfx de <see cref="KeyProtectionCertificatePath"/>.</summary>
+    public string KeyProtectionCertificatePassword { get; set; } = "";
+}
+
+/// <summary>Certificado que protege as chaves do Data Protection (Security:KeyProtectionCertificate*).</summary>
+public static class KeyProtection
+{
+    /// <summary>
+    /// Carrega o certificado configurado; null se nada foi configurado. Configurado mas inválido = erro na partida
+    /// (melhor parar do que gravar chaves novas sem proteção achando que estão protegidas).
+    /// </summary>
+    public static System.Security.Cryptography.X509Certificates.X509Certificate2? Load(SecurityOptions o)
+    {
+        var thumb = new string((o.KeyProtectionCertificateThumbprint ?? "").Where(char.IsAsciiHexDigit).ToArray());
+        if (thumb.Length > 0)
+        {
+            using var store = new System.Security.Cryptography.X509Certificates.X509Store(
+                System.Security.Cryptography.X509Certificates.StoreName.My,
+                System.Security.Cryptography.X509Certificates.StoreLocation.LocalMachine);
+            store.Open(System.Security.Cryptography.X509Certificates.OpenFlags.ReadOnly);
+            var found = store.Certificates.Find(System.Security.Cryptography.X509Certificates.X509FindType.FindByThumbprint, thumb, false);
+            var cert = found.Count > 0 ? found[0] : throw new InvalidOperationException(
+                $"Security:KeyProtectionCertificateThumbprint: certificado {thumb} não encontrado em LocalMachine\\My.");
+            return cert.HasPrivateKey ? cert : throw new InvalidOperationException(
+                $"Security:KeyProtectionCertificateThumbprint: o certificado {thumb} não tem chave privada (ou o pool do IIS não pode lê-la).");
+        }
+        if (!string.IsNullOrWhiteSpace(o.KeyProtectionCertificatePath))
+        {
+            var flags = OperatingSystem.IsWindows()
+                ? System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.MachineKeySet
+                : System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.EphemeralKeySet;
+            var cert = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12FromFile(
+                o.KeyProtectionCertificatePath.Trim(), string.IsNullOrEmpty(o.KeyProtectionCertificatePassword) ? null : o.KeyProtectionCertificatePassword,
+                flags);
+            return cert.HasPrivateKey ? cert : throw new InvalidOperationException(
+                "Security:KeyProtectionCertificatePath: o arquivo .pfx não tem chave privada.");
+        }
+        return null;
+    }
 }
 
 /// <summary>Proteção contra SSRF: decide quais destinos o servidor pode chamar (Zabbix, Teams).</summary>

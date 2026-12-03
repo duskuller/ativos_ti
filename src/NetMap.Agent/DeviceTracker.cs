@@ -40,6 +40,13 @@ public sealed class DeviceTracker
     private int _resourceBusy;
     private ResourceEvaluation _resourceEval = ResourceEvaluation.None;
 
+    private SensorState _sensor = new();
+    private int _sensorFailures;
+    private int _sensorBusy;
+
+    /// <summary>Leituras de sensor (nobreak/temperatura) seguidas sem resposta até descartar a última leitura boa.</summary>
+    public const int SensorFailuresToDrop = 2;
+
     /// <summary>Leituras de recursos seguidas sem resposta até descartar a última leitura boa.</summary>
     public const int ResourceFailuresToDrop = 3;
 
@@ -82,6 +89,10 @@ public sealed class DeviceTracker
     public DateTimeOffset? LastPortDiagnosis { get; set; }
     public DateTimeOffset? LastResourcePoll { get; set; }
 
+    public DateTimeOffset? LastSensorPoll { get; set; }
+    public bool TryBeginSensorPoll() => Interlocked.CompareExchange(ref _sensorBusy, 1, 0) == 0;
+    public void EndSensorPoll() => Volatile.Write(ref _sensorBusy, 0);
+
     public bool TryBeginResourcePoll() => Interlocked.CompareExchange(ref _resourceBusy, 1, 0) == 0;
     public void EndResourcePoll() => Volatile.Write(ref _resourceBusy, 0);
 
@@ -113,6 +124,8 @@ public sealed class DeviceTracker
             SyncServices(device.Services, config, limitsChanged);
             if (device.Resources is null || device.Snmp is null || device.Snmp != Device.Snmp)
                 ClearResources();
+            if (device.Sensor != Device.Sensor || device.Snmp != Device.Snmp)
+                ClearSensor();
 
             if (device.Uplink != Device.Uplink) { _portDiagnosis = null; LastPortDiagnosis = null; }
             if (device.Snmp != Device.Snmp || device.Category != Device.Category) { _printer = null; LastPrinterPoll = null; }
@@ -148,6 +161,7 @@ public sealed class DeviceTracker
                 LastPrinterPoll = null;
                 LastPortDiagnosis = null;
                 ClearResources();
+                ClearSensor();
                 SyncServices(Device.Services, _config, reset: true); // serviços recomeçam do zero quando voltar
             }
             else if (changed && _hysteresis.IsUp == true)
@@ -156,6 +170,7 @@ public sealed class DeviceTracker
                 LastPortDiagnosis = null;
                 LastPrinterPoll = null; // voltou: lê a impressora na próxima oportunidade
                 LastResourcePoll = null;
+                LastSensorPoll = null;
             }
             Recompute(now);
             return changed && _hysteresis.IsUp == false;
@@ -203,6 +218,36 @@ public sealed class DeviceTracker
             ClearResources();
             Recompute(now);
         }
+    }
+
+    /// <summary>Nova leitura do nobreak/sensor de temperatura.</summary>
+    public void SetSensor(SensorReading reading, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_hysteresis.IsUp != true || Device.Sensor is null) return;
+            _sensorFailures = 0;
+            _sensor.Apply(reading, Device.Sensor);
+            Recompute(now);
+        }
+    }
+
+    /// <summary>Leitura do sensor falhou: mantém a última boa; na <see cref="SensorFailuresToDrop"/>ª falha seguida descarta. Nunca derruba.</summary>
+    public void SensorPollFailed(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_sensor.Reading is null || ++_sensorFailures < SensorFailuresToDrop) return;
+            ClearSensor();
+            Recompute(now);
+        }
+    }
+
+    private void ClearSensor()
+    {
+        _sensor = new SensorState();
+        _sensorFailures = 0;
+        LastSensorPoll = null;
     }
 
     private void ClearResources()
@@ -298,6 +343,12 @@ public sealed class DeviceTracker
                         : $"Serviços {string.Join(", ", servicesDown.Select(s => s.Name))} não respondem";
                     reasonKey = reason;
                 }
+                else if (_sensor.Outcome.Status == DeviceStatus.Down)
+                {
+                    status = DeviceStatus.Down;
+                    reason = _sensor.Outcome.Reason;
+                    reasonKey = _sensor.Outcome.Key;
+                }
                 else if (degradedByQuality)
                 {
                     status = DeviceStatus.Degraded;
@@ -309,6 +360,12 @@ public sealed class DeviceTracker
                     status = DeviceStatus.Degraded;
                     reason = _resourceEval.Reason;
                     reasonKey = "res:" + _resourceEval.Key; // sem números: variação de % sozinha não gera envio
+                }
+                else if (_sensor.Outcome.Status == DeviceStatus.Degraded)
+                {
+                    status = DeviceStatus.Degraded;
+                    reason = _sensor.Outcome.Reason;
+                    reasonKey = _sensor.Outcome.Key;
                 }
                 else if (_warning is not null)
                 {
@@ -380,12 +437,15 @@ public sealed class DeviceTracker
             return status == DeviceStatus.Down && _portDiagnosis is not null ? new DeviceDetails(PortDiagnosis: _portDiagnosis) : null;
         var services = ServiceList();
         var hasPrinter = _printer is not null && (_printer.Alerts.Count > 0 || _printer.Supplies.Count > 0);
-        if (!hasPrinter && services.Count == 0 && _resources is null) return null;
+        var sensor = _sensor.Reading;
+        if (!hasPrinter && services.Count == 0 && _resources is null && sensor is null) return null;
         return new DeviceDetails(
             PrinterAlerts: hasPrinter && _printer!.Alerts.Count > 0 ? _printer.Alerts : null,
             Supplies: hasPrinter && _printer!.Supplies.Count > 0 ? _printer.Supplies : null,
             Services: services.Count > 0 ? services : null,
-            Resources: _resources);
+            Resources: _resources,
+            Power: sensor?.Power,
+            TemperatureC: sensor?.TemperatureC);
     }
 
     /// <summary>O que, nos detalhes, justifica um envio. Latência de serviço e % de recursos ficam de fora
@@ -395,7 +455,9 @@ public sealed class DeviceTracker
         : string.Join(";", d.PrinterAlerts ?? []) + "|" +
           string.Join(";", (d.Supplies ?? []).Select(s => $"{s.Name}={s.Percent}")) + "|" + d.PortDiagnosis + "|" +
           string.Join(";", (d.Services ?? []).Select(s => $"{s.Name}:{s.Port}={(s.Up ? 1 : 0)}")) + "|" +
-          (d.Resources is null ? "" : "r");
+          (d.Resources is null ? "" : "r") + "|" +
+          (d.Power is { } p ? $"{p.OnBattery}:{p.BatteryStatus}" : "") + "|" +
+          (d.TemperatureC is null ? "" : "t");
 
     /// <summary>Cria histerese com novos limites já no estado atual.</summary>
     private static Hysteresis Seed(AgentConfig c, bool? isUp)

@@ -131,12 +131,24 @@ internal sealed class FakeResourceProbe : IResourceProbe
     }
 }
 
+/// <summary>Sensor falso: <see cref="Reading"/> null = SNMP sem resposta.</summary>
+internal sealed class FakeSensorProbe : ISensorProbe
+{
+    public SensorReading? Reading { get; set; }
+    public int Calls { get; private set; }
+    public Task<SensorReading> ReadAsync(AgentDevice device, CancellationToken ct)
+    {
+        Calls++;
+        return Reading is null ? throw new TimeoutException("SNMP sem resposta") : Task.FromResult(Reading);
+    }
+}
+
 internal static class EngineFactory
 {
     public static MonitorEngine Create(FakeChecker checker, ManualTime time,
         FakePrinterProbe? printer = null, FakePortDiagnoser? port = null,
-        ITcpChecker? tcp = null, IResourceProbe? resources = null) =>
+        ITcpChecker? tcp = null, IResourceProbe? resources = null, ISensorProbe? sensor = null) =>
         new(checker, printer ?? new FakePrinterProbe(), port ?? new FakePortDiagnoser(),
-            tcp ?? new FakeTcp(), resources ?? new FakeResourceProbe(), A.Options(), time,
+            tcp ?? new FakeTcp(), resources ?? new FakeResourceProbe(), sensor ?? new FakeSensorProbe(), A.Options(), time,
             NullLogger<MonitorEngine>.Instance);
 }

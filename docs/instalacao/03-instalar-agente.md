@@ -66,6 +66,20 @@ mesmo com o agente no mesmo servidor.
 
 Se o Ativos TI usa HTTPS com certificado **autoassinado**, acrescente `-IgnoreTlsErrors`.
 
+### Usar HTTPS
+
+Com `http://` para outro computador, a **chave do agente** e os resultados passam **sem criptografia** pela rede:
+quem capturar o tráfego pode se passar pelo agente. Por isso o script e o próprio agente (no log/Visualizador de
+Eventos) mostram um **aviso** quando o endereço é `http://` (exceto `http://localhost`).
+
+Para resolver, ative o HTTPS no servidor (veja [Ativar HTTPS no IIS](02-instalar-servidor-iis.md#ativar-https-no-iis-recomendado):
+`install-iis.ps1 -CertificateThumbprint ...`) e rode de novo `install-agent.ps1 -ServerUrl 'https://...'`.
+
+- Certificado da **CA interna** da empresa: funciona direto, sem opções extras (recomendado).
+- Certificado **autoassinado**: acrescente `-IgnoreTlsErrors` — só como solução **temporária**, porque com essa
+  opção o agente aceita qualquer certificado (inclusive de um impostor na rede). Troque pelo da CA interna assim
+  que possível e rode o script de novo com `-IgnoreTlsErrors:$false`.
+
 ## Passo 4 — Conferir
 
 1. No Ativos TI, no menu **Agentes**, o agente deve aparecer **online** em até 1 minuto.
