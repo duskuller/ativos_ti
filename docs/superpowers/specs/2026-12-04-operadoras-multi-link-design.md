@@ -1,6 +1,6 @@
 # Operadoras e vários links por filial: design
 
-Status: proposta (aguardando aprovação do usuário).
+Status: aprovado pelo usuário em 04/12/2026.
 
 ## Por que
 
