@@ -43,6 +43,16 @@ O Ativos TI tentou iniciar e falhou. Causas comuns, nesta ordem:
 4. Leia o arquivo mais novo em `C:\AtivosTI\server\logs`.
 5. **Volte para `false`** depois (o log cresce sem parar).
 
+## Excluir ou salvar dá "Erro 405"
+
+O **WebDAV** do IIS está instalado no servidor (outro sistema usa) e bloqueia as ações de salvar/excluir.
+A partir da versão 1.1.1 o `web.config` do Ativos TI já desliga o WebDAV só neste site. Em versões
+anteriores, atualize (rode o `install-iis.ps1` com o pacote novo) ou remova o WebDAV só do site:
+
+```powershell
+Import-Module WebAdministration; Remove-WebConfigurationProperty -PSPath 'IIS:\Sites\AtivosTI' -Filter system.webServer/modules -Name . -AtElement @{name='WebDAVModule'}
+```
+
 ## Site: erro 503 "Service Unavailable"
 
 O pool de aplicativos parou (o IIS para o pool se o site falhar várias vezes seguidas).
