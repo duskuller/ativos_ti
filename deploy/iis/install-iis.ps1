@@ -186,6 +186,11 @@ New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
 $logsPath = Join-Path $InstallPath 'logs'
 New-Item -ItemType Directory -Path $logsPath -Force | Out-Null
 
+# Em alguns Windows PowerShell 5.1 o $PSScriptRoot chega vazio no valor padrao do parametro.
+if (-not $PackagePath) { $PackagePath = $PSScriptRoot }
+if (-not $PackagePath -and $MyInvocation.MyCommand.Path) { $PackagePath = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $PackagePath) { $PackagePath = (Get-Location).Path }
+
 $source = $null
 $tempExtract = $null
 if ($PackagePath -and (Test-Path $PackagePath)) {

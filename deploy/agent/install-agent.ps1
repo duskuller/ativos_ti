@@ -77,6 +77,10 @@ $configPath = Join-Path $InstallPath 'appsettings.json'
 Step 'Localizando o pacote do agente'
 $source = $null
 $tempExtract = $null
+# Em alguns Windows PowerShell 5.1 o $PSScriptRoot chega vazio no valor padrao do parametro.
+if (-not $SourcePath) { $SourcePath = $PSScriptRoot }
+if (-not $SourcePath -and $MyInvocation.MyCommand.Path) { $SourcePath = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $SourcePath) { $SourcePath = (Get-Location).Path }
 if ($SourcePath -and (Test-Path $SourcePath)) {
     if ((Get-Item $SourcePath).PSIsContainer) { $source = (Resolve-Path $SourcePath).Path }
     elseif ($SourcePath -like '*.zip') {

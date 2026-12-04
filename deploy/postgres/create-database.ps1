@@ -69,4 +69,5 @@ try {
 
 Write-Host ''
 Write-Host 'Pronto! Use no install-iis.ps1:' -ForegroundColor Green
-Write-Host "  -DbHost $PgHost -DbName $DbName -DbUser $DbUser -DbPassword '<a senha que voce digitou>'" -ForegroundColor Green
+Write-Host "  -DbHost $PgHost -DbName $DbName -DbUser $DbUser" -ForegroundColor Green
+Write-Host "  (a senha NAO vai no comando: o install-iis.ps1 pede a senha em tela oculta)" -ForegroundColor Green
