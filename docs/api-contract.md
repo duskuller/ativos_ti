@@ -25,7 +25,8 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Autenticação
 - `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
 - `POST /api/auth/logout` → `204`
-- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory"}` | `401`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory", categoryLabels?: {[category]: string}}` | `401`
+  (`categoryLabels` = só os tipos que a empresa renomeou; o login devolve o mesmo corpo)
 - `POST /api/auth/password` `{currentPassword, newPassword}` → `204` | `400 {error}` (senha atual errada, nova senha fraca
   ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
   Troca o carimbo de segurança do usuário: as outras sessões dele são encerradas (em até 30 s).
@@ -163,11 +164,14 @@ Storage/NAS pode usar o mesmo "Configurar" dos servidores (serviços e disco).
 ## O que monitorar (Configurações)
 - `GET /api/groups` →
 ```ts
-{ categories: { category: DeviceCategory; label; icon; monitored: boolean; deviceCount: number }[];   // na ordem de exibição
+{ categories: { category: DeviceCategory; label; defaultLabel; icon; monitored: boolean; deviceCount: number }[];   // na ordem de exibição; label = nome dado pela empresa (ou o padrão)
   custom: { id; name; icon; monitored: boolean; deviceCount: number }[];
   icons: string[] }   // ícones permitidos para grupos da empresa
 ```
 - `PUT /api/groups/categories/{category}` `{monitored}` → `204` (liga/desliga um tipo padrão)
+- `PUT /api/groups/categories/{category}/label` `{label}` → `{category, label, defaultLabel}` (renomeia um tipo padrão; vazio ou
+  igual ao padrão = volta ao padrão) | `400 {error}` ("Já existe um tipo ou grupo com esse nome", "Use no máximo 40 caracteres").
+  O nome novo vale em `GroupDef.label`/`CategoryView.label` do painel e da TV.
 - `POST /api/groups` `{name, icon, monitored?}` → grupo criado | `400 {error}` ("Informe um nome", "Já existe um grupo com esse nome")
 - `PUT /api/groups/{id}` `{name, icon, monitored}` → grupo; `DELETE /api/groups/{id}` → `204` (equipamentos voltam ao tipo deles)
 Desligado = os equipamentos não são verificados pelo agente e não aparecem no painel (continuam cadastrados).

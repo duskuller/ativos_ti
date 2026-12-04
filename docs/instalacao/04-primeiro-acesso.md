@@ -137,6 +137,9 @@ Servidores, TVs, Balanças, Leitores de código de barras e Outros.
 
 - **Desmarcado**: os equipamentos desse tipo **não são verificados** pelo agente e **não aparecem** na TV.
   Eles continuam cadastrados; é só marcar de novo para voltar.
+- **Renomear um tipo**: clique no **lápis** ao lado do tipo (ex.: "Impressoras" → "Impressoras térmicas") e
+  **Salvar**. O nome novo vale nas telas, na TV e nos filtros. Para voltar ao nome original, use o botão de
+  setas (ou salve o campo vazio). Não pode repetir o nome de outro tipo ou grupo.
 - **Grupos da empresa**: em **Novo grupo**, crie um grupo próprio (ex.: "Catracas", "Relógios de ponto"),
   escolha um ícone e depois, no cadastro do equipamento, selecione o grupo em **Grupo da empresa**.
   O grupo aparece como uma subcategoria na TV e também pode ser ligado/desligado.

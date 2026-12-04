@@ -79,6 +79,25 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("Agents");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.CategoryLabel", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("TenantId", "Category");
+
+                    b.ToTable("CategoryLabels");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>
                 {
                     b.Property<Guid>("Id")

@@ -13,7 +13,9 @@ export type AlertLevel = 'Critical' | 'High' | 'Warning';
 export type UserRole = 'Admin' | 'Viewer';
 
 // ---- Autenticação ----
-export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean; source?: 'Local' | 'Directory' }
+export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean; source?: 'Local' | 'Directory';
+  /** Tipos renomeados pela empresa (nome do enum → nome novo). */
+  categoryLabels?: Partial<Record<DeviceCategory, string>> }
 
 // ---- Painel ----
 export interface DashboardSnapshot {
@@ -152,7 +154,7 @@ export interface DeviceInput {
 }
 
 // ---- O que monitorar ----
-export interface CategoryToggle { category: DeviceCategory; label: string; icon: string; monitored: boolean; deviceCount: number }
+export interface CategoryToggle { category: DeviceCategory; label: string; defaultLabel?: string; icon: string; monitored: boolean; deviceCount: number }
 export interface CustomGroup { id: string; name: string; icon: string; monitored: boolean; deviceCount: number }
 export interface GroupsResponse { categories: CategoryToggle[]; custom: CustomGroup[]; icons: string[] }
 export interface GroupInput { name: string; icon: string; monitored: boolean }

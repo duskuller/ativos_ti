@@ -39,6 +39,8 @@ export const api = {
     get: () => request<GroupsResponse>('/api/groups'),
     setCategory: (category: DeviceCategory, monitored: boolean) =>
       request<void>(`/api/groups/categories/${category}`, { method: 'PUT', body: { monitored } }),
+    renameCategory: (category: DeviceCategory, label: string) =>
+      request<{ category: DeviceCategory; label: string; defaultLabel: string }>(`/api/groups/categories/${category}/label`, { method: 'PUT', body: { label } }),
     create: (input: GroupInput) => request<CustomGroup>('/api/groups', { method: 'POST', body: input }),
     update: (id: string, input: GroupInput) => request<CustomGroup>(`/api/groups/${id}`, { method: 'PUT', body: input }),
     remove: (id: string) => request<void>(`/api/groups/${id}`, { method: 'DELETE' }),

@@ -28,6 +28,16 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   Other: 'Outros',
 };
 
+/** Nomes padrão (antes de a empresa renomear). */
+export const DEFAULT_CATEGORY_LABELS: Readonly<Record<DeviceCategory, string>> = { ...CATEGORY_LABELS };
+
+/** Aplica os nomes que a empresa deu aos tipos (Configurações → O que monitorar). Ausente = nome padrão. */
+export function applyCategoryLabels(custom: Partial<Record<DeviceCategory, string>> | undefined | null) {
+  for (const k of Object.keys(DEFAULT_CATEGORY_LABELS) as DeviceCategory[]) {
+    CATEGORY_LABELS[k] = custom?.[k] || DEFAULT_CATEGORY_LABELS[k];
+  }
+}
+
 /** Ordem de exibição (igual a CategoryInfo.DisplayOrder no servidor). */
 export const CATEGORY_ORDER: DeviceCategory[] = [
   'Link', 'Firewall', 'Switch', 'AccessPoint', 'Radio', 'Ups', 'Pos', 'FiscalSat', 'Printer', 'IpPhone',

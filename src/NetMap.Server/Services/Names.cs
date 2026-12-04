@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using NetMap.Shared;
 
 namespace NetMap.Server.Services;
 
@@ -28,6 +29,24 @@ public static class SiteNames
         var key = Normalize(n);
         if (otherNames.Any(o => Normalize(o) == key)) return $"Já existe {(what == "filial" ? "uma filial" : "um grupo")} com esse nome";
         return null;
+    }
+}
+
+/// <summary>Renomear um tipo padrão em "O que monitorar".</summary>
+public static class CategoryLabels
+{
+    /// <summary>
+    /// Valida o nome novo de um tipo. Vazio ou igual ao nome padrão = volta ao padrão (Label null).
+    /// Não pode repetir o nome de outro tipo (já renomeado ou padrão) nem de um grupo da empresa.
+    /// </summary>
+    public static (string? Label, string? Error) Normalize(DeviceCategory category, string? input, IEnumerable<string> otherNames)
+    {
+        var n = SiteNames.Clean(input);
+        if (n.Length == 0 || SiteNames.Normalize(n) == SiteNames.Normalize(CategoryInfo.Label(category))) return (null, null);
+        if (n.Length > SiteNames.MaxLength) return (null, $"Use no máximo {SiteNames.MaxLength} caracteres");
+        var key = SiteNames.Normalize(n);
+        if (otherNames.Any(o => SiteNames.Normalize(o) == key)) return (null, "Já existe um tipo ou grupo com esse nome");
+        return (n, null);
     }
 }
 

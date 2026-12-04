@@ -1,6 +1,7 @@
 // Configurações → "O que monitorar": liga/desliga tipos padrão e gerencia os grupos da empresa.
 import { useState } from 'react';
-import { api, errorMessage, type CustomGroup, type DeviceCategory, type GroupsResponse } from '../api';
+import { api, errorMessage, type CategoryToggle, type CustomGroup, type DeviceCategory, type GroupsResponse } from '../api';
+import { applyCategoryLabels, CATEGORY_LABELS, DEFAULT_CATEGORY_LABELS } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 import { GroupIcon, Icon } from './Icon';
 import { ErrorBox, Loading, Switch } from './ui';
@@ -37,21 +38,16 @@ export function MonitoringSection() {
   return (
     <section className="panel" aria-labelledby="monitor-title">
       <h2 className="panel-title" id="monitor-title"><Icon name="eye" size={18} /> O que monitorar</h2>
-      <p className="panel-help">Desmarcado: os equipamentos não são verificados nem aparecem no painel. Eles continuam cadastrados.</p>
+      <p className="panel-help">Desmarcado: os equipamentos não são verificados nem aparecem no painel. Eles continuam cadastrados.
+        Use o lápis para renomear um tipo. Para incluir um item novo, crie um grupo em <a href="#new-group-name">Grupos da empresa</a>, no fim da lista.</p>
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data && <Loading />}
       {data && (
         <>
           <ul className="monitor-list" aria-label="Tipos de equipamento">
             {data.categories.map((c) => (
-              <li key={c.category} className={`monitor-row${c.monitored ? '' : ' off'}`}>
-                <span className="monitor-icon"><GroupIcon icon={c.icon} /></span>
-                <span className="monitor-body">
-                  <span className="monitor-label">{c.label}</span>
-                  <span className="monitor-count">{count(c.deviceCount)}{c.monitored ? '' : ' · não monitorado'}</span>
-                </span>
-                <Switch checked={c.monitored} label={`Monitorar ${c.label}`} onChange={(v) => toggleCategory(c.category, v)} />
-              </li>
+              <CategoryRow key={c.category} cat={c} onToggle={(v) => toggleCategory(c.category, v)}
+                onRenamed={(label) => setData((d) => d && { ...d, categories: d.categories.map((x) => (x.category === c.category ? { ...x, label } : x)) })} />
             ))}
           </ul>
           {err && <div className="inline-error" role="alert">{err}</div>}
@@ -60,6 +56,82 @@ export function MonitoringSection() {
       )}
     </section>
   );
+}
+
+function CategoryRow({ cat, onToggle, onRenamed }: {
+  cat: CategoryToggle; onToggle: (v: boolean) => void; onRenamed: (label: string) => void;
+}) {
+  const defaultLabel = cat.defaultLabel ?? DEFAULT_CATEGORY_LABELS[cat.category];
+  const renamed = cat.label !== defaultLabel;
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(cat.label);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(label: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.groups.renameCategory(cat.category, label.trim());
+      applyCategoryLabels({ ...currentCustom(), [cat.category]: r.label === r.defaultLabel ? undefined : r.label });
+      onRenamed(r.label);
+      setName(r.label);
+      setEditing(false);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cancel() { setEditing(false); setName(cat.label); setError(null); }
+
+  if (editing) {
+    return (
+      <li className="monitor-row">
+        <span className="monitor-icon"><GroupIcon icon={cat.icon} /></span>
+        <form className="monitor-edit" onSubmit={(e) => { e.preventDefault(); void save(name); }}
+          onKeyDown={(e) => { if (e.key === 'Escape') cancel(); }}>
+          <div className="input-row">
+            <input value={name} maxLength={40} autoFocus aria-label={`Novo nome para ${defaultLabel}`}
+              onChange={(e) => { setName(e.target.value); setError(null); }} aria-invalid={error ? true : undefined} />
+            <button className="btn btn-primary" disabled={busy}>Salvar</button>
+            <button type="button" className="btn btn-secondary" onClick={cancel}>Cancelar</button>
+          </div>
+          <span className="help">Nome padrão: {defaultLabel}. Deixe vazio para voltar ao padrão.</span>
+          {error && <div className="inline-error" role="alert">{error}</div>}
+        </form>
+      </li>
+    );
+  }
+
+  return (
+    <li className={`monitor-row${cat.monitored ? '' : ' off'}`}>
+      <span className="monitor-icon"><GroupIcon icon={cat.icon} /></span>
+      <span className="monitor-body">
+        <span className="monitor-label">{cat.label}</span>
+        <span className="monitor-count">{count(cat.deviceCount)}{cat.monitored ? '' : ' · não monitorado'}{renamed ? ` · padrão: ${defaultLabel}` : ''}</span>
+        {error && <span className="inline-error" role="alert">{error}</span>}
+      </span>
+      <span className="monitor-actions">
+        <button className="icon-btn" aria-label={`Renomear ${cat.label}`} title="Renomear" onClick={() => setEditing(true)}><Icon name="edit" size={16} /></button>
+        {renamed && (
+          <button className="icon-btn" aria-label={`Voltar ${cat.label} ao nome padrão`} title="Voltar ao nome padrão" disabled={busy}
+            onClick={() => void save('')}><Icon name="refresh" size={16} /></button>
+        )}
+      </span>
+      <Switch checked={cat.monitored} label={`Monitorar ${cat.label}`} onChange={onToggle} />
+    </li>
+  );
+}
+
+/** Nomes renomeados que estão valendo agora (para atualizar um sem perder os outros). */
+function currentCustom(): Partial<Record<DeviceCategory, string>> {
+  const out: Partial<Record<DeviceCategory, string>> = {};
+  for (const k of Object.keys(DEFAULT_CATEGORY_LABELS) as DeviceCategory[]) {
+    if (CATEGORY_LABELS[k] !== DEFAULT_CATEGORY_LABELS[k]) out[k] = CATEGORY_LABELS[k];
+  }
+  return out;
 }
 
 function CustomGroups({ data, reload, setData }: {

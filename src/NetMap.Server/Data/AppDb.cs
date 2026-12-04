@@ -32,6 +32,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<SlaSettings> SlaSettings => Set<SlaSettings>();
     public DbSet<SlaIncident> SlaIncidents => Set<SlaIncident>();
     public DbSet<MonitoringGap> MonitoringGaps => Set<MonitoringGap>();
+    public DbSet<CategoryLabel> CategoryLabels => Set<CategoryLabel>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -57,6 +58,10 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<NotificationChannel>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DeviceGroup>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DeviceGroup>().HasIndex(g => g.TenantId);
+        b.Entity<CategoryLabel>().HasKey(x => new { x.TenantId, x.Category });
+        b.Entity<CategoryLabel>().Property(x => x.Category).HasConversion<string>().HasMaxLength(40);
+        b.Entity<CategoryLabel>().Property(x => x.Label).HasMaxLength(40);
+        b.Entity<CategoryLabel>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DirectorySettings>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<DirectorySettings>().HasIndex(d => d.TenantId).IsUnique();
         b.Entity<ScanJob>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);

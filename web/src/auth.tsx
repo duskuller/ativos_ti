@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api, setUnauthorizedHandler, type Me } from './api';
+import { applyCategoryLabels } from './lib/labels';
 
 interface AuthState {
   me: Me | null;
@@ -16,7 +17,8 @@ export const PASSWORD_PATH = '/minha-senha';
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMeState] = useState<Me | null>(null);
+  const setMe = useCallback((m: Me | null) => { applyCategoryLabels(m?.categoryLabels); setMeState(m); }, []);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -27,22 +29,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setMe]);
 
   useEffect(() => {
     void refresh();
     // Qualquer 401 numa chamada de admin derruba a sessão local → RequireAuth manda para /login.
     setUnauthorizedHandler(() => setMe(null));
     return () => setUnauthorizedHandler(null);
-  }, [refresh]);
+  }, [refresh, setMe]);
 
   const login = useCallback(async (email: string, password: string) => {
     setMe(await api.auth.login(email, password));
-  }, []);
+  }, [setMe]);
 
   const logout = useCallback(async () => {
     try { await api.auth.logout(); } finally { setMe(null); }
-  }, []);
+  }, [setMe]);
 
   return <AuthContext.Provider value={{ me, loading, login, logout, refresh }}>{children}</AuthContext.Provider>;
 }

@@ -97,6 +97,14 @@ public class DeviceGroup : ITenantOwned
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>Nome que a empresa deu a um tipo padrão (ex.: "Impressoras" → "Impressoras térmicas").</summary>
+public class CategoryLabel : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public DeviceCategory Category { get; set; }
+    public string Label { get; set; } = "";
+}
+
 public interface ITenantOwned
 {
     Guid TenantId { get; set; }

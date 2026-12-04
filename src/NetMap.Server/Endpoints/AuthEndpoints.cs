@@ -13,7 +13,7 @@ public static class AuthEndpoints
 {
     public sealed record LoginInput(string Email, string Password);
     public sealed record MeDto(string Name, string Email, UserRole Role, string TenantName, bool MustChangePassword = false,
-        UserSource Source = UserSource.Local);
+        UserSource Source = UserSource.Local, IReadOnlyDictionary<string, string>? CategoryLabels = null);
     public sealed record ChangePasswordInput(string CurrentPassword, string NewPassword);
 
     // Hash de uma senha qualquer: usado quando o e-mail não existe, para a resposta levar o mesmo tempo
@@ -155,10 +155,11 @@ public static class AuthEndpoints
                 ? await db.Users.Where(u => u.Id == uid).Select(u => new { u.MustChangePassword, u.Source }).FirstOrDefaultAsync()
                 : null;
             var mustChange = info?.MustChangePassword ?? false;
+            var labels = (await MonitoringScope.LoadAsync(db, tenantId)).CustomLabels();
             return Results.Ok(new MeDto(user.FindFirstValue(ClaimTypes.Name) ?? "",
                 user.FindFirstValue(ClaimTypes.Email) ?? "",
                 Enum.Parse<UserRole>(user.FindFirstValue(ClaimTypes.Role) ?? nameof(UserRole.Viewer)), tenant.Name, mustChange,
-                info?.Source ?? UserSource.Local));
+                info?.Source ?? UserSource.Local, labels));
         }).RequireAuthorization();
 
         // Modo TV: o link com a chave cria uma sessão somente leitura e abre o painel.
@@ -189,7 +190,8 @@ public static class AuthEndpoints
         var tenant = await db.Tenants.FirstAsync(t => t.Id == user.TenantId);
         await SignInAsync(http, user.Id.ToString(), user.Name, user.Email, user.Role, tenant.Id,
             stamp: SessionValidation.StampOf(user.SecurityStamp));
-        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword, user.Source));
+        var labels = (await MonitoringScope.LoadAsync(db, user.TenantId)).CustomLabels();
+        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword, user.Source, labels));
     }
 
     private static Task SignInAsync(HttpContext http, string id, string name, string email, UserRole role, Guid tenantId,

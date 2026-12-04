@@ -28,6 +28,7 @@ public static class ManagementEndpoints
         int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null);
     public sealed record RenameInput(string Name);
     public sealed record CategoryToggleInput(bool Monitored);
+    public sealed record CategoryLabelInput(string? Label);
     public sealed record GroupInput(string Name, string? Icon, bool Monitored = true);
 
     public sealed record ChannelDto(Guid Id, ChannelType Type, string Name, string Target, bool Enabled,
@@ -176,7 +177,7 @@ public static class ManagementEndpoints
             {
                 categories = CategoryInfo.DisplayOrder.Select(c => new
                 {
-                    category = c, label = CategoryInfo.Label(c), icon = CategoryInfo.Icon(c),
+                    category = c, label = scope.Label(c), defaultLabel = CategoryInfo.Label(c), icon = CategoryInfo.Icon(c),
                     monitored = scope.IsCategoryMonitored(c), deviceCount = counts.GetValueOrDefault(c),
                 }),
                 custom = groups.Select(g => new { g.Id, g.Name, g.Icon, g.Monitored, deviceCount = groupCounts.GetValueOrDefault(g.Id) }),
@@ -195,6 +196,25 @@ public static class ManagementEndpoints
             await SlaCancellation.CancelOrphansAsync(db, t.Id, DateTimeOffset.UtcNow);
             b.RequestUpdate(t.Id);
             return Results.NoContent();
+        });
+
+        // Renomear um tipo padrão (vazio ou o nome padrão = volta ao padrão).
+        admin.MapPut("/groups/categories/{category}/label", async (DeviceCategory category, CategoryLabelInput input, AppDb db,
+            ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var tenantId = Tenant(u);
+            var scope = await MonitoringScope.LoadAsync(db, tenantId);
+            var others = CategoryInfo.DisplayOrder.Where(c => c != category).Select(scope.Label)
+                .Concat(await db.DeviceGroups.Select(g => g.Name).ToListAsync());
+            var (label, err) = CategoryLabels.Normalize(category, input.Label, others);
+            if (err is not null) return Problem(err);
+            var row = await db.CategoryLabels.FirstOrDefaultAsync(x => x.Category == category);
+            if (label is null) { if (row is not null) db.CategoryLabels.Remove(row); }
+            else if (row is null) db.CategoryLabels.Add(new CategoryLabel { TenantId = tenantId, Category = category, Label = label });
+            else row.Label = label;
+            await db.SaveChangesAsync();
+            b.RequestUpdate(tenantId);
+            return Results.Ok(new { category, label = label ?? CategoryInfo.Label(category), defaultLabel = CategoryInfo.Label(category) });
         });
 
         admin.MapPost("/groups", async (GroupInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>

@@ -71,6 +71,32 @@ public class ServerLogicTests
 public class MonitoringAndNamesTests
 {
     [Fact]
+    public void Renamed_category_shows_new_name_and_keeps_the_rest()
+    {
+        var scope = new MonitoringScope([], [], [
+            new NetMap.Server.Data.CategoryLabel { Category = DeviceCategory.Printer, Label = "Impressoras térmicas" },
+        ]);
+        Assert.Equal("Impressoras térmicas", scope.Label(DeviceCategory.Printer));
+        Assert.Equal(CategoryInfo.Label(DeviceCategory.Ups), scope.Label(DeviceCategory.Ups));
+        Assert.Contains(scope.Definitions(), d => d.Key == "Printer" && d.Label == "Impressoras térmicas");
+        Assert.Equal(new Dictionary<string, string> { ["Printer"] = "Impressoras térmicas" }, scope.CustomLabels());
+    }
+
+    [Theory]
+    [InlineData("  Impressoras   térmicas ", "Impressoras térmicas", null)]
+    [InlineData("", null, null)]                      // vazio = volta ao padrão
+    [InlineData("impressoras", null, null)]           // igual ao padrão (sem diferenciar maiúsculas) = padrão
+    [InlineData("Nobreaks", null, "Já existe um tipo ou grupo com esse nome")]
+    [InlineData("Totens", null, "Já existe um tipo ou grupo com esse nome")]
+    [InlineData("12345678901234567890123456789012345678901", null, "Use no máximo 40 caracteres")]
+    public void Category_rename_rules(string input, string? label, string? error)
+    {
+        var (l, e) = CategoryLabels.Normalize(DeviceCategory.Printer, input, ["Nobreaks", "totens"]);
+        Assert.Equal(label, l);
+        Assert.Equal(error, e);
+    }
+
+    [Fact]
     public void Disabled_categories_and_unmonitored_groups_are_skipped()
     {
         var g1 = new NetMap.Server.Data.DeviceGroup { Name = "Catracas", Monitored = false };
