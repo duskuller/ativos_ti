@@ -73,6 +73,21 @@ public static class SiteRules
         return raw;
     }
 
+    /// <summary>
+    /// Status combinado dos links (operadoras) de uma unidade. Quem chama deve passar apenas os links
+    /// MONITORADOS (com equipamento/sonda associado). Vazio = null (sem link monitorado);
+    /// todos fora = Down (unidade sem acesso); algum fora/degradado = Degraded (ainda há caminho);
+    /// todos desconhecidos = Unknown; senão Up.
+    /// </summary>
+    public static DeviceStatus? CombinedLink(IReadOnlyCollection<DeviceStatus> monitoredLinks)
+    {
+        if (monitoredLinks.Count == 0) return null;
+        if (monitoredLinks.All(s => s == DeviceStatus.Down)) return DeviceStatus.Down;
+        if (monitoredLinks.Any(s => s is DeviceStatus.Down or DeviceStatus.Degraded)) return DeviceStatus.Degraded;
+        if (monitoredLinks.All(s => s == DeviceStatus.Unknown)) return DeviceStatus.Unknown;
+        return DeviceStatus.Up;
+    }
+
     public static SiteStatus Site(DeviceStatus? gatewayStatus, IEnumerable<DeviceStatus> effectiveStatuses)
     {
         if (gatewayStatus == DeviceStatus.Down) return SiteStatus.LinkDown;

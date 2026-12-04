@@ -173,6 +173,10 @@ public static class SlaRules
         return SlaLevel.Warning;
     }
 
+    /// <summary>Link principal fora = Critical; link de backup fora = High se outro link segue no ar, senão Critical.</summary>
+    public static SlaLevel LinkLevel(bool isPrimary, bool anotherLinkUp) =>
+        isPrimary || !anotherLinkUp ? SlaLevel.Critical : SlaLevel.High;
+
     public static int TargetFor(SlaLevel level, int critical, int high, int warning) => level switch
     {
         SlaLevel.Critical => critical,

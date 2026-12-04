@@ -23,6 +23,13 @@ public enum SiteStatus
     LinkDown = 3,
 }
 
+/// <summary>Papel de um link (operadora) na unidade.</summary>
+public enum LinkRole
+{
+    Primary = 0,
+    Backup = 1,
+}
+
 public enum DeviceCategory
 {
     Link = 0,
