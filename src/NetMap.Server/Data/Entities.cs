@@ -148,10 +148,16 @@ public class Site : ITenantOwned
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public bool IsHeadquarters { get; set; }
-    /// <summary>Equipamento "porta de entrada" (roteador/firewall/link) da unidade.</summary>
+    /// <summary>
+    /// Antigo "porta de entrada" (antes de <see cref="Device.IsLink"/>). Só leitura de compatibilidade: a migration
+    /// OperadorasMultiLink converteu em IsLink. Será removido numa versão futura.
+    /// </summary>
     public Guid? GatewayDeviceId { get; set; }
     public string? ZabbixGroupId { get; set; }
-    /// <summary>Operadora do link da unidade (texto livre, exibido nos relatórios de SLA).</summary>
+    /// <summary>
+    /// Antigo texto livre "operadora do link" (antes do cadastro <see cref="Data.LinkProvider"/>). Usado só como
+    /// reserva quando o link não tem operadora cadastrada. Será removido numa versão futura.
+    /// </summary>
     public string? LinkProvider { get; set; }
     public List<Device> Devices { get; set; } = [];
 }
@@ -197,6 +203,32 @@ public class Device : ITenantOwned
     public List<DeviceService> Services { get; set; } = [];
     public DeviceGroup? Group { get; set; }
     public DeviceState? State { get; set; }
+    /// <summary>Este equipamento é um link (porta de entrada) da filial. Uma filial pode ter vários (principal/backup).</summary>
+    public bool IsLink { get; set; }
+    /// <summary>Operadora do link (cadastro de operadoras). Só faz sentido com <see cref="IsLink"/>.</summary>
+    public Guid? LinkProviderId { get; set; }
+    public LinkProvider? LinkProvider { get; set; }
+    /// <summary>Papel do link: principal ou backup (só cadastro; não indica por onde passa o tráfego).</summary>
+    public LinkRole LinkRole { get; set; } = LinkRole.Primary;
+    /// <summary>Designação do circuito na operadora.</summary>
+    public string? CircuitId { get; set; }
+    /// <summary>Velocidade contratada, em Mbps.</summary>
+    public int? BandwidthMbps { get; set; }
+}
+
+/// <summary>Operadora de link (cadastro por empresa: contato de suporte e contrato).</summary>
+public class LinkProvider : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = "";
+    public string? SupportPhone { get; set; }
+    public string? SupportEmail { get; set; }
+    public string? ContractNumber { get; set; }
+    /// <summary>Prazo de reparo do contrato, em horas (opcional).</summary>
+    public double? ContractRepairHours { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Estado atual do equipamento (uma linha por equipamento).</summary>
@@ -325,6 +357,12 @@ public class SlaIncident : ITenantOwned
     /// equipamento se reconectando junto com o link: vira absorvido, não incidente da TI.
     /// </summary>
     public bool OpenedByLinkReturn { get; set; }
+    /// <summary>Operadora do link na abertura (congelada; sem FK, o relatório continua se a operadora for excluída).</summary>
+    public Guid? LinkProviderId { get; set; }
+    /// <summary>Circuito do link na abertura.</summary>
+    public string? CircuitId { get; set; }
+    /// <summary>Papel do link na abertura (só incidentes de link).</summary>
+    public LinkRole? LinkRole { get; set; }
 
     public SlaFacts ToFacts() => new(
         StartedAt, EndedAt, TargetMinutes, EscalatedAt, EscalatedTargetMinutes, SlaCalendar.Parse(Calendar));

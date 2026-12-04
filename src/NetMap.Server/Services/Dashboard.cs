@@ -79,10 +79,10 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var siteById = sites.ToDictionary(s => s.Id);
         var deviceById = devices.ToDictionary(d => d.Id);
 
+        // Links (portas de entrada) monitorados de cada filial; `devices` já contém só os monitorados.
+        var links = new SiteLinks(devices.Where(d => d.IsLink), scope.IsMonitored);
         DeviceStatus? GatewayStatus(Site s) =>
-            s.GatewayDeviceId is { } g && deviceById.TryGetValue(g, out var gd)
-                ? gd.State?.Status ?? DeviceStatus.Unknown
-                : null;
+            links.Combined(s.Id, id => deviceById.TryGetValue(id, out var ld) ? ld.State?.Status ?? DeviceStatus.Unknown : null);
 
         // Status efetivo de cada equipamento (cinza se o link da unidade caiu).
         var effective = new Dictionary<Guid, DeviceStatus>();
@@ -93,7 +93,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             if (!agent.Online) raw = DeviceStatus.Unknown;
             var site = siteById.GetValueOrDefault(d.SiteId);
             var gw = site is null || !agent.Online ? null : GatewayStatus(site);
-            effective[d.Id] = SiteRules.Effective(raw, site?.GatewayDeviceId == d.Id, gw);
+            effective[d.Id] = SiteRules.Effective(raw, links.IsLink(d.Id), gw);
         }
 
         static bool IsProblem(DeviceStatus s) => s is DeviceStatus.Down or DeviceStatus.Degraded;
@@ -102,7 +102,8 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         {
             var ds = devices.Where(d => d.SiteId == s.Id).ToList();
             var eff = ds.Select(d => effective[d.Id]).ToList();
-            var gwDev = s.GatewayDeviceId is { } g ? deviceById.GetValueOrDefault(g) : null;
+            var siteLinks = links.LinksOf(s.Id);
+            var gwDev = siteLinks.FirstOrDefault(); // link principal (latência/perda exibidas)
             var gwStatus = agent.Online ? GatewayStatus(s) : null;
             var status = agent.Online ? SiteRules.Site(gwStatus, eff) : SiteStatus.Unknown;
             var groups = ds.GroupBy(d => scope.KeyOf(d))
@@ -119,12 +120,13 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 }).ToList();
             var items = ds.Where(d => IsProblem(effective[d.Id]))
                 .Select(d => new SiteItemView(d.Id, d.Name, d.Sector, d.Ip, scope.KeyOf(d), effective[d.Id], DescribeReason(d),
-                    d.State?.Since ?? now, d.IsCritical, s.GatewayDeviceId == d.Id))
+                    d.State?.Since ?? now, d.IsCritical, links.IsLink(d.Id)))
                 .OrderByDescending(i => i.IsGateway).ThenByDescending(i => i.Status == DeviceStatus.Down)
                 .ThenByDescending(i => i.IsCritical).ThenBy(i => i.Since).ToList();
             return new SiteView(s.Id, s.Name, s.City, s.State, s.Latitude, s.Longitude, s.IsHeadquarters,
                 status, gwStatus, gwDev?.State?.LatencyMs, gwDev?.State?.LossPercent,
-                gwStatus == DeviceStatus.Down ? gwDev?.State?.Since : null,
+                // Fora desde = quando caiu o último link (todos fora).
+                gwStatus == DeviceStatus.Down ? siteLinks.Max(l => l.State?.Since) : null,
                 ds.Count, eff.Count(e => e == DeviceStatus.Up), eff.Count(IsProblem),
                 eff.Count(e => e == DeviceStatus.Unreachable), groups, items);
         }).ToList();

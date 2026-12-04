@@ -22,7 +22,9 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         // Estado dos gateways antes da mudança (para decidir se um equipamento estava "sem acesso").
         var siteIds = devices.Values.Select(d => d.SiteId).ToHashSet();
         var sites = await db.Sites.Where(s => siteIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
-        var gatewayIds = sites.Values.Where(s => s.GatewayDeviceId != null).Select(s => s.GatewayDeviceId!.Value).ToList();
+        var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
+        var links = await SiteLinks.LoadAsync(db, tenantId, siteIds, scope, ct);
+        var gatewayIds = siteIds.SelectMany(links.AllLinksOf).Select(l => l.Id).ToList();
         var gatewayStates = await db.DeviceStates.Where(s => gatewayIds.Contains(s.DeviceId))
             .ToDictionaryAsync(s => s.DeviceId, s => s.Status, ct);
 
@@ -62,11 +64,11 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
 
         foreach (var c in changes) await RecordOutageAsync(tenantId, c.Device, c.New, c.Reason, now, ct);
         await sla.ApplyAsync(tenantId,
-            changes.Select(c => new SlaChange(c.Device, c.Old, c.New, sites.GetValueOrDefault(c.Device.SiteId)?.GatewayDeviceId == c.Device.Id)).ToList(),
+            changes.Select(c => new SlaChange(c.Device, c.Old, c.New, links.IsLink(c.Device.Id))).ToList(),
             now, ct);
         await db.SaveChangesAsync(ct);
 
-        foreach (var c in changes) QueueNotification(tenantId, c, sites, gatewayStates, now);
+        foreach (var c in changes) QueueNotification(tenantId, c, sites, links, gatewayStates, now);
         broadcaster.RequestUpdate(tenantId);
     }
 
@@ -88,12 +90,12 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
 
     private void QueueNotification(Guid tenantId,
         (Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince) c,
-        Dictionary<Guid, Site> sites, Dictionary<Guid, DeviceStatus> gatewayStatesBefore, DateTimeOffset now)
+        Dictionary<Guid, Site> sites, SiteLinks links, Dictionary<Guid, DeviceStatus> gatewayStatesBefore, DateTimeOffset now)
     {
         var d = c.Device;
         var site = sites.GetValueOrDefault(d.SiteId);
         var siteName = site?.Name ?? "?";
-        var isGateway = site?.GatewayDeviceId == d.Id;
+        var isGateway = links.IsLink(d.Id);
         var wentDown = c.New == DeviceStatus.Down;
         var cameBack = c.Old == DeviceStatus.Down && c.New is DeviceStatus.Up or DeviceStatus.Degraded;
         var degraded = c.New == DeviceStatus.Degraded && c.Old is DeviceStatus.Up or DeviceStatus.Unknown;
@@ -119,9 +121,14 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         }
 
         // Equipamento atrás de um link fora não gera aviso próprio (o aviso do link já cobre).
-        var gwDown = site?.GatewayDeviceId is { } gid &&
-                     (gatewayStatesBefore.GetValueOrDefault(gid) == DeviceStatus.Down ||
-                      db.ChangeTracker.Entries<DeviceState>().Any(e => e.Entity.DeviceId == gid && e.Entity.Status == DeviceStatus.Down));
+        // Um link conta como fora se estava fora antes deste lote ou ficou fora nele.
+        DeviceStatus? LinkStatus(Guid id)
+        {
+            var before = gatewayStatesBefore.TryGetValue(id, out var b) ? b : (DeviceStatus?)null;
+            var nowStatus = db.ChangeTracker.Entries<DeviceState>().FirstOrDefault(e => e.Entity.DeviceId == id)?.Entity.Status;
+            return before == DeviceStatus.Down || nowStatus == DeviceStatus.Down ? DeviceStatus.Down : nowStatus ?? before;
+        }
+        var gwDown = links.Combined(d.SiteId, LinkStatus) == DeviceStatus.Down;
         if (gwDown) return;
 
         var label = $"{siteName}{(string.IsNullOrWhiteSpace(d.Sector) ? "" : " – " + d.Sector)} · {d.Name} ({d.Ip})";

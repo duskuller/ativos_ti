@@ -78,7 +78,7 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         var t = new Tenant { Name = "SLA " + Guid.NewGuid().ToString("N")[..6] };
         var site = new Site { TenantId = t.Id, Name = "Filial" };
         var gw = new Device { TenantId = t.Id, SiteId = site.Id, Name = "FW", Ip = "10.1.0.1", Category = DeviceCategory.Firewall };
-        site.GatewayDeviceId = gw.Id;
+        gw.IsLink = true;
         var list = Enumerable.Range(0, devices).Select(i => new Device
         {
             TenantId = t.Id, SiteId = site.Id, Name = $"PC {i}", Ip = $"10.1.0.{10 + i}",

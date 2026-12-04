@@ -33,6 +33,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<SlaIncident> SlaIncidents => Set<SlaIncident>();
     public DbSet<MonitoringGap> MonitoringGaps => Set<MonitoringGap>();
     public DbSet<CategoryLabel> CategoryLabels => Set<CategoryLabel>();
+    public DbSet<LinkProvider> LinkProviders => Set<LinkProvider>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -79,6 +80,17 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<MonitoringGap>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<MonitoringGap>().HasIndex(x => new { x.TenantId, x.StartedAt });
         b.Entity<Site>().Property(s => s.LinkProvider).HasMaxLength(60);
+        // Operadoras e links da filial.
+        b.Entity<LinkProvider>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<LinkProvider>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+        b.Entity<LinkProvider>().Property(x => x.Name).HasMaxLength(60);
+        b.Entity<LinkProvider>().Property(x => x.SupportPhone).HasMaxLength(40);
+        b.Entity<LinkProvider>().Property(x => x.SupportEmail).HasMaxLength(200);
+        b.Entity<LinkProvider>().Property(x => x.ContractNumber).HasMaxLength(60);
+        b.Entity<LinkProvider>().Property(x => x.Notes).HasMaxLength(1000);
+        b.Entity<Device>().HasOne(d => d.LinkProvider).WithMany().HasForeignKey(d => d.LinkProviderId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Device>().Property(d => d.CircuitId).HasMaxLength(60);
+        b.Entity<SlaIncident>().Property(x => x.CircuitId).HasMaxLength(60);
         b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
     }
 }

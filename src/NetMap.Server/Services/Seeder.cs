@@ -158,7 +158,7 @@ public static class DemoData
 
             var net = $"10.{octet}.1";
             var gw = Add($"Link {(s.Hq ? "Principal" : s.City)}", DeviceCategory.Link, $"{net}.1", null, true);
-            site.GatewayDeviceId = gw.Id;
+            gw.IsLink = true;
             Add($"FW-{Short(s.City)}", DeviceCategory.Firewall, $"{net}.2", "TI", true);
             var sw = Add($"SW-{Short(s.City)}-01", DeviceCategory.Switch, $"{net}.3", "TI", true);
             if (s.Hq) Add($"SW-{Short(s.City)}-02", DeviceCategory.Switch, $"{net}.4", "TI", true);
@@ -259,9 +259,9 @@ public static class DemoData
             });
 
         int Target(SlaLevel l) => SlaRules.TargetFor(l, settings.CriticalMinutes, settings.HighMinutes, settings.WarningMinutes);
-        var gateways = sites.Where(s => s.GatewayDeviceId != null).ToList();
         var siteById = sites.ToDictionary(s => s.Id);
-        var others = devices.Where(d => siteById.TryGetValue(d.SiteId, out var s) && s.GatewayDeviceId != d.Id).ToList();
+        var linkDevices = sites.SelectMany(s => devices.Where(d => d.IsLink && d.SiteId == s.Id)).ToList(); // na ordem das filiais
+        var others = devices.Where(d => siteById.ContainsKey(d.SiteId) && !d.IsLink).ToList();
         var historyDays = (now - since).TotalDays - 2;
 
         for (var n = 0; n < 62; n++)
@@ -274,8 +274,8 @@ public static class DemoData
             Device d; Site site; SlaLevel level; var cause = SlaCause.Ti;
             if (isLink)
             {
-                site = gateways[rnd.Next(gateways.Count)];
-                d = devices.First(x => x.Id == site.GatewayDeviceId);
+                d = linkDevices[rnd.Next(linkDevices.Count)];
+                site = siteById[d.SiteId];
                 level = SlaLevel.Critical; cause = SlaCause.Operadora;
             }
             else
@@ -433,7 +433,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         if (problems.Count > 0 && (problems.Count > 6 || rnd.NextDouble() < 0.45))
         {
             var fix = problems[rnd.Next(problems.Count)];
-            var siteDevices = fix.Site!.GatewayDeviceId == fix.Id
+            var siteDevices = fix.IsLink
                 ? devices.Where(d => d.SiteId == fix.SiteId && d.State?.Status != DeviceStatus.Up).ToList()
                 : [fix];
             readings.AddRange(siteDevices.Select(d => new DeviceReading(d.Id, DeviceStatus.Up, null,

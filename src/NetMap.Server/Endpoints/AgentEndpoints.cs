@@ -55,7 +55,7 @@ public static class AgentEndpoints
             var allById = all.ToDictionary(d => d.Id);
             var devices = all.Where(scope.IsMonitored).ToList();
             var byId = allById;
-            var gateways = devices.Where(d => d.Site?.GatewayDeviceId == d.Id).Select(d => d.Id).ToHashSet();
+            var gateways = devices.Where(d => d.IsLink).Select(d => d.Id).ToHashSet(); // links da filial (pode haver vários)
 
             static SnmpSettings? Snmp(Device d) =>
                 d.SnmpEnabled ? new SnmpSettings(string.IsNullOrWhiteSpace(d.SnmpCommunity) ? "public" : d.SnmpCommunity!, d.SnmpVersion) : null;

@@ -55,10 +55,13 @@ public static class ManagementEndpoints
         read.MapGet("/dashboard", (ClaimsPrincipal u, DashboardBuilder b, CancellationToken ct) => b.BuildAsync(Tenant(u), ct));
 
         // ---------- Unidades ----------
-        admin.MapGet("/sites", async (AppDb db) =>
-            (await db.Sites.AsNoTracking().OrderByDescending(s => s.IsHeadquarters).ThenBy(s => s.Name)
-                .Select(s => new { s, Count = s.Devices.Count }).ToListAsync())
-            .Select(x => ToDto(x.s, x.Count)));
+        admin.MapGet("/sites", async (AppDb db, ClaimsPrincipal u) =>
+        {
+            var list = await db.Sites.AsNoTracking().OrderByDescending(s => s.IsHeadquarters).ThenBy(s => s.Name)
+                .Select(s => new { s, Count = s.Devices.Count }).ToListAsync();
+            var links = await LoadLinksAsync(db, Tenant(u), null);
+            return list.Select(x => ToDto(x.s, x.Count, links));
+        });
 
         admin.MapPost("/sites", async (SiteInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
         {
@@ -68,7 +71,7 @@ public static class ManagementEndpoints
             db.Sites.Add(site);
             await db.SaveChangesAsync();
             b.RequestUpdate(site.TenantId);
-            return Results.Ok(ToDto(site, 0));
+            return Results.Ok(ToDto(site, 0, await LoadLinksAsync(db, site.TenantId, [site.Id])));
         });
 
         admin.MapPut("/sites/{id:guid}", async (Guid id, SiteInput input, AppDb db, StatusBroadcaster b) =>
@@ -79,7 +82,8 @@ public static class ManagementEndpoints
             await ApplyAsync(db, site, input);
             await db.SaveChangesAsync();
             b.RequestUpdate(site.TenantId);
-            return Results.Ok(ToDto(site, await db.Devices.CountAsync(d => d.SiteId == id)));
+            return Results.Ok(ToDto(site, await db.Devices.CountAsync(d => d.SiteId == id),
+                await LoadLinksAsync(db, site.TenantId, [site.Id])));
         });
 
         admin.MapDelete("/sites/{id:guid}", async (Guid id, AppDb db, StatusBroadcaster b) =>
@@ -111,7 +115,6 @@ public static class ManagementEndpoints
             var device = new Device { TenantId = Tenant(u) };
             if (await ApplyAsync(db, device, input) is { } err) return err;
             db.Devices.Add(device);
-            await SetGatewayAsync(db, device, input.IsGateway);
             await db.SaveChangesAsync();
             b.RequestUpdate(device.TenantId);
             device.Site = await db.Sites.FirstAsync(s => s.Id == device.SiteId);
@@ -122,12 +125,7 @@ public static class ManagementEndpoints
         {
             var device = await db.Devices.Include(d => d.State).FirstOrDefaultAsync(d => d.Id == id);
             if (device is null) return Results.NotFound();
-            var oldSite = device.SiteId;
             if (await ApplyAsync(db, device, input) is { } err) return err;
-            if (oldSite != device.SiteId)
-                await db.Sites.Where(s => s.Id == oldSite && s.GatewayDeviceId == id)
-                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
-            await SetGatewayAsync(db, device, input.IsGateway);
             await db.SaveChangesAsync();
             await SlaCancellation.CancelOrphansAsync(db, device.TenantId, DateTimeOffset.UtcNow); // desativado / mudou de grupo
             b.RequestUpdate(device.TenantId);
@@ -139,8 +137,6 @@ public static class ManagementEndpoints
         {
             var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == id);
             if (device is null) return Results.NotFound();
-            await db.Sites.Where(s => s.GatewayDeviceId == id)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
             await db.Devices.Where(d => d.UplinkSwitchId == id)
                 .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
             db.Devices.Remove(device);
@@ -409,10 +405,12 @@ public static class ManagementEndpoints
                 };
             }).ToList();
 
-            // Disponibilidade = tempo sem queda do link (porta de entrada) da unidade no período.
-            var availability = sites.Where(s => s.GatewayDeviceId != null).OrderBy(s => s.Name).Select(s =>
+            // Disponibilidade = tempo sem queda do link principal (porta de entrada) da unidade no período.
+            var links = new SiteLinks(devices.Values.Where(d => d.IsLink), _ => true);
+            var availability = sites.Where(s => links.PrimaryLinkId(s.Id) != null).OrderBy(s => s.Name).Select(s =>
             {
-                var down = outages.Where(o => o.DeviceId == s.GatewayDeviceId && o.Status == DeviceStatus.Down)
+                var gw = links.PrimaryLinkId(s.Id);
+                var down = outages.Where(o => o.DeviceId == gw && o.Status == DeviceStatus.Down)
                     .Sum(o => ((o.EndedAt ?? now) - (o.StartedAt < from ? from : o.StartedAt)).TotalSeconds);
                 var pct = Math.Round(100 * (1 - down / period.TotalSeconds), 2);
                 return new { SiteId = s.Id, SiteName = s.Name, Percent = Math.Clamp(pct, 0, 100) };
@@ -518,7 +516,9 @@ public static class ManagementEndpoints
         site.Longitude = i.Longitude;
         site.IsHeadquarters = i.IsHeadquarters;
         site.LinkProvider = string.IsNullOrWhiteSpace(i.LinkProvider) ? null : i.LinkProvider.Trim();
-        site.GatewayDeviceId = i.GatewayDeviceId is { } g && await db.Devices.AnyAsync(d => d.Id == g && d.SiteId == site.Id) ? g : null;
+        // Compatibilidade (formulário antigo): o equipamento indicado vira link da filial; os outros links continuam.
+        if (i.GatewayDeviceId is { } g && await db.Devices.FirstOrDefaultAsync(d => d.Id == g && d.SiteId == site.Id) is { } gw)
+            gw.IsLink = true;
         if (i.IsHeadquarters)
             await db.Sites.Where(s => s.Id != site.Id && s.IsHeadquarters)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadquarters, false));
@@ -552,18 +552,21 @@ public static class ManagementEndpoints
         d.UplinkPort = string.IsNullOrWhiteSpace(i.UplinkPort) ? null : i.UplinkPort.Trim();
         if (i.GroupId is { } gid && !await db.DeviceGroups.AnyAsync(g => g.Id == gid)) return Problem("Grupo não encontrado.");
         d.GroupId = i.GroupId;
+        d.IsLink = i.IsGateway; // "porta de entrada" = link da filial (pode haver vários)
         return null;
     }
 
-    private static async Task SetGatewayAsync(AppDb db, Device d, bool isGateway)
-    {
-        var site = await db.Sites.FirstAsync(s => s.Id == d.SiteId);
-        if (isGateway) site.GatewayDeviceId = d.Id;
-        else if (site.GatewayDeviceId == d.Id) site.GatewayDeviceId = null;
-    }
+    private static async Task<SiteLinks> LoadLinksAsync(AppDb db, Guid tenantId, IEnumerable<Guid>? siteIds) =>
+        await SiteLinks.LoadAsync(db, tenantId, siteIds, await MonitoringScope.LoadAsync(db, tenantId));
 
-    private static SiteDto ToDto(Site s, int count) => new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
-        s.IsHeadquarters, s.GatewayDeviceId, count, s.LinkProvider);
+    /// <summary>gatewayDeviceId/linkProvider de compatibilidade: o link principal e a operadora dele (ou o texto antigo).</summary>
+    private static SiteDto ToDto(Site s, int count, SiteLinks links)
+    {
+        var primary = links.PrimaryLinkId(s.Id);
+        var provider = (primary is { } p ? links.ProviderName(p) : null) ?? s.LinkProvider;
+        return new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
+            s.IsHeadquarters, primary, count, provider);
+    }
 
     private static DeviceDto ToDto(Device d) => ToDto(d, null);
 
@@ -577,7 +580,7 @@ public static class ManagementEndpoints
         }
         return new DeviceDto(d.Id, d.SiteId, d.Site?.Name ?? "", d.Name, d.Sector, d.Ip, d.Category, d.Method, d.TcpPort,
             d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
-            d.Site?.GatewayDeviceId == d.Id, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
+            d.IsLink, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
             d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled);
     }
 

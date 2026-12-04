@@ -28,28 +28,25 @@ public sealed class SlaTracker(AppDb db)
 
         var siteIds = changes.Select(c => c.Device.SiteId).ToHashSet();
         var deviceIds = changes.Select(c => c.Device.Id).ToHashSet();
-        var sites = await db.Sites.Where(s => s.TenantId == tenantId && siteIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
-        var gatewayIds = sites.Values.Where(s => s.GatewayDeviceId != null).Select(s => s.GatewayDeviceId!.Value).ToList();
-        // Carrega os estados dos gateways para o Local (os já rastreados mantêm os valores deste lote).
+        var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
+        var links = await SiteLinks.LoadAsync(db, tenantId, siteIds, scope, ct);
+        var gatewayIds = siteIds.SelectMany(links.LinksOf).Select(l => l.Id).ToList();
+        // Carrega os estados dos links para o Local (os já rastreados mantêm os valores deste lote).
         await db.DeviceStates.Where(s => s.TenantId == tenantId && gatewayIds.Contains(s.DeviceId)).LoadAsync(ct);
-        var gateways = await db.Devices.AsNoTracking()
-            .Where(d => d.TenantId == tenantId && gatewayIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, ct);
 
         var open = await db.SlaIncidents
             .Where(i => i.TenantId == tenantId && i.State == SlaIncidentState.Open
                         && (siteIds.Contains(i.SiteId) || deviceIds.Contains(i.DeviceId)))
             .ToListAsync(ct);
 
-        var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
         SlaSettings? settings = null;
         async Task<SlaSettings> Settings() => settings ??= await SlaSettingsStore.GetOrCreateAsync(db, tenantId, now, ct);
 
-        // Link fora = gateway MONITORADO em Down. Um gateway desativado/fora do escopo pode ter ficado gravado como Down
-        // (o agente parou de verificá-lo) e não pode silenciar a filial inteira.
+        // Link fora = links MONITORADOS da filial em Down (SiteLinks só combina os monitorados). Um link desativado/fora
+        // do escopo pode ter ficado gravado como Down (o agente parou de verificá-lo) e não pode silenciar a filial inteira.
         bool LinkDown(Guid siteId, Guid deviceId) =>
-            sites.GetValueOrDefault(siteId)?.GatewayDeviceId is { } gid && gid != deviceId
-            && gateways.TryGetValue(gid, out var gw) && scope.IsMonitored(gw)
-            && db.DeviceStates.Local.FirstOrDefault(s => s.DeviceId == gid)?.Status == DeviceStatus.Down;
+            !links.IsLink(deviceId)
+            && links.Combined(siteId, id => db.DeviceStates.Local.FirstOrDefault(s => s.DeviceId == id)?.Status) == DeviceStatus.Down;
 
         void Close(SlaIncident inc)
         {

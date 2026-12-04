@@ -92,9 +92,11 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
         var da = new Device { TenantId = ta.Id, SiteId = sa.Id, Name = "FW A", Ip = "10.0.0.1", Category = DeviceCategory.Firewall };
         var swb = new Device { TenantId = tb.Id, SiteId = sb.Id, Name = "SW B", Ip = "10.9.0.2", Category = DeviceCategory.Switch };
         var db1 = new Device { TenantId = tb.Id, SiteId = sb.Id, Name = "FW B", Ip = "10.9.0.1", Category = DeviceCategory.Firewall, IsCritical = true };
-        sb.GatewayDeviceId = db1.Id;
+        var provB = new LinkProvider { TenantId = tb.Id, Name = "Operadora B" };
+        db1.IsLink = true;
+        db1.LinkProviderId = provB.Id;
         var ua = new User { TenantId = ta.Id, Email = $"a-{Guid.NewGuid():N}@x.com", Name = "A", Role = UserRole.Admin, PasswordHash = "x" };
-        db.AddRange(ta, tb, sa, sb, da, swb, db1, ua,
+        db.AddRange(ta, tb, sa, sb, provB, da, swb, db1, ua,
             new User { TenantId = tb.Id, Email = $"b-{Guid.NewGuid():N}@x.com", Name = "B", PasswordHash = "x" },
             new NetMap.Server.Data.Agent { TenantId = tb.Id, Name = "ag B", KeyHash = Guid.NewGuid().ToString("N") },
             new NotificationChannel { TenantId = tb.Id, Name = "ch B", Target = "b@x.com" },
@@ -119,6 +121,7 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
         Assert.DoesNotContain(await db.Channels.ToListAsync(), c => c.TenantId == w.B);
         Assert.DoesNotContain(await db.Outages.ToListAsync(), o => o.TenantId == w.B);
         Assert.DoesNotContain(await db.DeviceStates.ToListAsync(), s => s.TenantId == w.B);
+        Assert.DoesNotContain(await db.LinkProviders.ToListAsync(), p => p.TenantId == w.B);
 
         // Referências por id de outra empresa (usadas na validação de DeviceInput/SiteInput) não são encontradas.
         Assert.False(await db.Sites.AnyAsync(s => s.Id == w.SiteB));
@@ -153,8 +156,8 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
             var db = scope.ServiceProvider.GetRequiredService<AppDb>();
             // Mesmo padrão do cadastro de unidade ("só uma matriz") e da exclusão de equipamento.
             await db.Sites.Where(s => s.IsHeadquarters).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadquarters, false));
-            await db.Sites.Where(s => s.GatewayDeviceId == w.DevB)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.GatewayDeviceId, (Guid?)null));
+            await db.Devices.Where(d => d.Id == w.DevB).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsLink, false));
+            Assert.Equal(0, await db.LinkProviders.ExecuteDeleteAsync());
             Assert.Equal(0, await db.Channels.ExecuteDeleteAsync());
             Assert.Equal(0, await db.Agents.ExecuteDeleteAsync());
         }
@@ -163,7 +166,8 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
             var db = scope.ServiceProvider.GetRequiredService<AppDb>();
             var siteB = await db.Sites.SingleAsync(s => s.Id == w.SiteB);
             Assert.True(siteB.IsHeadquarters);
-            Assert.Equal(w.DevB, siteB.GatewayDeviceId);
+            Assert.True((await db.Devices.SingleAsync(d => d.Id == w.DevB)).IsLink);
+            Assert.True(await db.LinkProviders.AnyAsync(p => p.TenantId == w.B));
             Assert.True(await db.Channels.AnyAsync(c => c.TenantId == w.B));
             Assert.True(await db.Agents.AnyAsync(a => a.TenantId == w.B));
         }

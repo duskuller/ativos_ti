@@ -104,8 +104,15 @@ namespace NetMap.Server.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("BandwidthMbps")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Category")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CircuitId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<int>("CpuLimit")
                         .HasColumnType("integer");
@@ -125,6 +132,15 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<bool>("IsCritical")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("IsLink")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("LinkProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LinkRole")
+                        .HasColumnType("integer");
 
                     b.Property<int>("MemoryLimit")
                         .HasColumnType("integer");
@@ -187,6 +203,8 @@ namespace NetMap.Server.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GroupId");
+
+                    b.HasIndex("LinkProviderId");
 
                     b.HasIndex("SiteId");
 
@@ -335,6 +353,50 @@ namespace NetMap.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("DirectorySettings");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.LinkProvider", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContractNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<double?>("ContractRepairHours")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("SupportEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SupportPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("LinkProviders");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.MonitoringGap", b =>
@@ -551,6 +613,10 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<int>("Cause")
                         .HasColumnType("integer");
 
+                    b.Property<string>("CircuitId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid");
 
@@ -569,6 +635,12 @@ namespace NetMap.Server.Data.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LinkProviderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("LinkRole")
                         .HasColumnType("integer");
 
                     b.Property<bool>("OpenedByLinkReturn")
@@ -773,6 +845,11 @@ namespace NetMap.Server.Data.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("NetMap.Server.Data.LinkProvider", "LinkProvider")
+                        .WithMany()
+                        .HasForeignKey("LinkProviderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NetMap.Server.Data.Site", "Site")
                         .WithMany("Devices")
                         .HasForeignKey("SiteId")
@@ -780,6 +857,8 @@ namespace NetMap.Server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+
+                    b.Navigation("LinkProvider");
 
                     b.Navigation("Site");
                 });

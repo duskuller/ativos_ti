@@ -29,7 +29,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var gw = new Device { TenantId = t.Id, SiteId = site.Id, Name = "FW", Ip = "10.1.0.1", Category = DeviceCategory.Firewall };
         var pc = new Device { TenantId = t.Id, SiteId = site.Id, Name = "PC", Ip = "10.1.0.10", Category = DeviceCategory.Desktop };
         var pr = new Device { TenantId = t.Id, SiteId = site.Id, Name = "Impressora", Ip = "10.1.0.20", Category = DeviceCategory.Printer };
-        if (gateway) site.GatewayDeviceId = gw.Id;
+        if (gateway) gw.IsLink = true;
         db.AddRange(t, site, gw, pc, pr,
             new NetMap.Server.Data.Agent { TenantId = t.Id, Name = "ag", KeyHash = Guid.NewGuid().ToString("N"), LastSeen = agentSeen ? Local(2026, 10, 1, 8) : null },
             new SlaSettings { TenantId = t.Id, MeasuredSince = measuredSince ?? Local(2026, 10, 15, 9) },

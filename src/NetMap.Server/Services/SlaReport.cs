@@ -142,8 +142,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
 
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var siteNames = sites.ToDictionary(s => s.Id, s => s.Name);
-        var gatewaySites = sites.Where(s => s.GatewayDeviceId != null).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var gatewayIds = gatewaySites.Select(s => s.GatewayDeviceId!.Value).ToList();
+        // Por enquanto, um link por filial no relatório: o principal (vários links por filial entram depois).
+        var links = await SiteLinks.LoadAsync(db, tenantId, null, await MonitoringScope.LoadAsync(db, tenantId, ct), ct);
+        var gatewayOf = sites.Where(s => links.PrimaryLinkId(s.Id) != null).ToDictionary(s => s.Id, s => links.PrimaryLinkId(s.Id)!.Value);
+        // Operadora do link: a cadastrada; sem cadastro, o texto antigo da filial.
+        string? ProviderOf(Site s) => links.ProviderName(gatewayOf[s.Id]) ?? s.LinkProvider;
+        var gatewaySites = sites.Where(s => gatewayOf.ContainsKey(s.Id)).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var gatewayIds = gatewayOf.Values.ToList();
         var outages = await db.Outages.AsNoTracking()
             .Where(o => o.TenantId == tenantId && o.Status == DeviceStatus.Down && gatewayIds.Contains(o.DeviceId)
                         && o.StartedAt < availEnd && (o.EndedAt == null || o.EndedAt > periodStart))
@@ -158,13 +163,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var siteDown = new Dictionary<Guid, TimeSpan>();
         var siteRows = gatewaySites.Select(s =>
         {
-            var downIntervals = Merge(outages.Where(o => o.DeviceId == s.GatewayDeviceId)
+            var downIntervals = Merge(outages.Where(o => o.DeviceId == gatewayOf[s.Id])
                 .Select(o => new Interval(o.StartedAt, o.EndedAt ?? now)));
             // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
             var down = period <= TimeSpan.Zero ? TimeSpan.Zero
                 : Overlap(availStart, availEnd, downIntervals) - Overlap(availStart, availEnd, Intersect(downIntervals, pauses));
             siteDown[s.Id] = down;
-            return new SlaSiteRow(s.Id, s.Name, s.LinkProvider, Availability(period, down, availUnmonitored),
+            return new SlaSiteRow(s.Id, s.Name, ProviderOf(s), Availability(period, down, availUnmonitored),
                 settings.AvailabilityTargetPercent, Minutes(down),
                 Minutes(SlaRules.AllowedDowntime(fullPeriod - fullUnmonitored, settings.AvailabilityTargetPercent)));
         }).ToList();
@@ -172,13 +177,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var totalDown = siteDown.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
         var availability = Availability(period * gatewaySites.Count, totalDown, availUnmonitored * gatewaySites.Count); // sem filiais com link: null
 
-        var providers = gatewaySites.Where(s => !string.IsNullOrWhiteSpace(s.LinkProvider))
-            .GroupBy(s => s.LinkProvider!.Trim(), StringComparer.CurrentCultureIgnoreCase)
+        var providers = gatewaySites.Where(s => !string.IsNullOrWhiteSpace(ProviderOf(s)))
+            .GroupBy(s => ProviderOf(s)!.Trim(), StringComparer.CurrentCultureIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(g =>
             {
                 var ids = g.Select(s => s.Id).ToHashSet();
-                var gws = g.Select(s => s.GatewayDeviceId!.Value).ToHashSet();
+                var gws = g.Select(s => gatewayOf[s.Id]).ToHashSet();
                 var down = g.Aggregate(TimeSpan.Zero, (a, s) => a + siteDown[s.Id]);
                 var provOutages = outages.Where(o => gws.Contains(o.DeviceId)).ToList();
                 var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
