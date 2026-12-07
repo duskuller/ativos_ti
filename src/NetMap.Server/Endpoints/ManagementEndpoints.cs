@@ -409,6 +409,9 @@ public static class ManagementEndpoints
                     Sector = string.IsNullOrWhiteSpace(d.Sector) ? null : d.Sector.Trim(), ZabbixHostId = d.HostId,
                     TcpPort = CategoryInfo.DefaultTcpPort(d.Category), SnmpEnabled = d.SnmpEnabled,
                     SnmpCommunity = d.SnmpEnabled ? d.SnmpCommunity ?? "public" : null,
+                    // Categoria "Link" (sugerida pelo nome/template ou escolhida na tela) = link da filial: entra como
+                    // principal e sem operadora (a TI escolhe a operadora depois no cadastro do equipamento).
+                    IsLink = d.Category == DeviceCategory.Link, LinkRole = LinkRole.Primary,
                 });
                 imported.Add(d.HostId);
                 devicesCreated++;

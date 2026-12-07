@@ -121,11 +121,34 @@ public static class DemoData
 
     private static readonly string[] Sectors = ["Financeiro", "Recepção", "Comercial", "RH", "Estoque", "Diretoria"];
 
+    /// <summary>Filiais da demonstração com link principal e backup.</summary>
+    private static readonly string[] TwoLinkCities = ["Recife", BackupScenarioCity];
+
+    /// <summary>Filial em que o simulador deixa o link principal fora: o painel mostra "Funcionando no backup (...)".</summary>
+    public const string BackupScenarioCity = "João Pessoa";
+
     public static void Seed(AppDb db, Guid tenantId)
     {
         var now = DateTimeOffset.UtcNow;
         var rnd = new Random(42);
         var octet = 0;
+        // Operadoras fictícias (contato e contrato de exemplo; telefones e e-mails não existem).
+        LinkProvider Provider(string name, string phone, string email, string contract, double hours)
+        {
+            var p = new LinkProvider
+            {
+                TenantId = tenantId, Name = name, SupportPhone = phone, SupportEmail = email, ContractNumber = contract,
+                ContractRepairHours = hours, Notes = "Operadora de demonstração.",
+            };
+            db.LinkProviders.Add(p);
+            return p;
+        }
+        LinkProvider[] providers =
+        [
+            Provider("Operadora Alfa", "(11) 0000-0001", "suporte@alfa.example.com", "ALFA-2026-001", 4),
+            Provider("Operadora Beta", "(11) 0000-0002", "noc@beta.example.com", "BETA-77", 6),
+            Provider("Operadora Gama", "(11) 0000-0003", "atendimento@gama.example.com", "GAMA-1234", 8),
+        ];
         foreach (var s in Sites)
         {
             octet++;
@@ -157,8 +180,22 @@ public static class DemoData
             }
 
             var net = $"10.{octet}.1";
-            var gw = Add($"Link {(s.Hq ? "Principal" : s.City)}", DeviceCategory.Link, $"{net}.1", null, true);
+            var twoLinks = TwoLinkCities.Contains(s.City);
+            var gw = Add($"Link {(s.Hq ? "Principal" : twoLinks ? "Principal " + s.City : s.City)}", DeviceCategory.Link, $"{net}.1", null, true);
             gw.IsLink = true;
+            gw.LinkRole = LinkRole.Primary;
+            gw.LinkProviderId = providers[(octet - 1) % providers.Length].Id;
+            gw.CircuitId = $"CIRC-{octet:000}-P";
+            gw.BandwidthMbps = s.Hq ? 500 : 100;
+            if (twoLinks)
+            {
+                var bk = Add($"Link Backup {s.City}", DeviceCategory.Link, $"{net}.6", null, true);
+                bk.IsLink = true;
+                bk.LinkRole = LinkRole.Backup;
+                bk.LinkProviderId = providers[octet % providers.Length].Id; // outra operadora
+                bk.CircuitId = $"CIRC-{octet:000}-B";
+                bk.BandwidthMbps = 50;
+            }
             Add($"FW-{Short(s.City)}", DeviceCategory.Firewall, $"{net}.2", "TI", true);
             var sw = Add($"SW-{Short(s.City)}-01", DeviceCategory.Switch, $"{net}.3", "TI", true);
             if (s.Hq) Add($"SW-{Short(s.City)}-02", DeviceCategory.Switch, $"{net}.4", "TI", true);
@@ -227,8 +264,7 @@ public static class DemoData
     public const string DemoAgentKeyHash = "demo-agent-no-key";
 
     /// <summary>
-    /// SLA da demonstração (só em Demo:Enabled, logo depois de <see cref="Seed"/> num banco vazio): operadoras fictícias
-    /// nas filiais, medição iniciada há ~3 meses, incidentes históricos (no prazo e fora, TI e Operadora), quedas
+    /// SLA da demonstração (só em Demo:Enabled, logo depois de <see cref="Seed"/> num banco vazio): medição iniciada há ~3 meses, incidentes históricos (no prazo e fora, TI e Operadora), quedas
     /// de link correspondentes, alguns incidentes abertos e um agente "visto" (o simulador mantém o sinal fresco).
     /// </summary>
     public static async Task SeedSlaAsync(AppDb db, Guid tenantId, DateTimeOffset now)
@@ -237,9 +273,6 @@ public static class DemoData
         var sites = await db.Sites.Where(s => s.TenantId == tenantId).OrderBy(s => s.Name).ToListAsync();
         var devices = await db.Devices.Where(d => d.TenantId == tenantId).ToListAsync();
         if (sites.Count == 0) return;
-
-        string[] providers = ["Operadora A", "Operadora B", "Operadora C"];
-        for (var i = 0; i < sites.Count; i++) sites[i].LinkProvider ??= providers[i % providers.Length];
 
         var since = now.AddMonths(-3).AddDays(-1);
         var settings = await db.SlaSettings.FirstOrDefaultAsync(s => s.TenantId == tenantId);
@@ -276,7 +309,8 @@ public static class DemoData
             {
                 d = linkDevices[rnd.Next(linkDevices.Count)];
                 site = siteById[d.SiteId];
-                level = SlaLevel.Critical; cause = SlaCause.Operadora;
+                // Principal fora = Crítico; backup fora (com o principal no ar) = Alto.
+                level = SlaRules.LinkLevel(d.LinkRole == LinkRole.Primary, anotherLinkUp: true); cause = SlaCause.Operadora;
             }
             else
             {
@@ -292,6 +326,8 @@ public static class DemoData
             {
                 TenantId = tenantId, DeviceId = d.Id, SiteId = site.Id, DeviceName = d.Name, Level = level, Cause = cause,
                 StartedAt = start, EndedAt = end, TargetMinutes = target, Calendar = calendar, State = SlaIncidentState.Resolved,
+                LinkProviderId = isLink ? d.LinkProviderId : null, CircuitId = isLink ? d.CircuitId : null,
+                LinkRole = isLink ? d.LinkRole : null,
             });
             // Queda do link correspondente: alimenta a disponibilidade das filiais e das operadoras.
             if (isLink)
@@ -375,6 +411,9 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         Set(d => d.Site!.City == "Teresina" && d.Category == DeviceCategory.Link, DeviceStatus.Down, "Sem resposta ao ping", 7);
         foreach (var d in devices.Where(d => d.Site!.City == "Teresina" && d.Category != DeviceCategory.Link))
             readings.Add(new DeviceReading(d.Id, DeviceStatus.Down, "Sem resposta ao ping", null, null, now.AddMinutes(-7), null));
+        // Filial com principal e backup: o principal cai e ela segue no backup ("Funcionando no backup (operadora)").
+        Set(d => d.Site!.City == DemoData.BackupScenarioCity && d.IsLink && d.LinkRole == LinkRole.Primary, DeviceStatus.Down,
+            "Sem resposta ao ping", 18);
         Set(d => d.Site!.City == "Recife" && d.Category == DeviceCategory.Printer, DeviceStatus.Degraded, "Sem papel", 14,
             new DeviceDetails(["Sem papel"], [new SupplyLevel("Toner preto", 62)]));
         Set(d => d.Site!.City == "Natal" && d.Category == DeviceCategory.Printer && d.Sector == "Recepção", DeviceStatus.Down,
@@ -427,7 +466,11 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
 
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
-        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded && d.Category is not (DeviceCategory.Server or DeviceCategory.Ups or DeviceCategory.TemperatureSensor)).ToList();
+        // O link principal da filial "no backup" não é consertado sozinho: o cenário fica sempre visível na demonstração
+        // (só volta se outra queda derrubar a filial inteira e ela for consertada junto).
+        var problems = devices.Where(d => d.State?.Status is DeviceStatus.Down or DeviceStatus.Degraded
+            && d.Category is not (DeviceCategory.Server or DeviceCategory.Ups or DeviceCategory.TemperatureSensor)
+            && !(d.IsLink && d.LinkRole == LinkRole.Primary && d.Site!.City == DemoData.BackupScenarioCity)).ToList();
 
         // Às vezes resolve um problema (inclusive um link inteiro), às vezes cria outro.
         if (problems.Count > 0 && (problems.Count > 6 || rnd.NextDouble() < 0.45))
