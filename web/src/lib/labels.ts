@@ -89,14 +89,29 @@ export const LINK_ROLE_LABELS: Record<LinkRole, string> = {
 /** Etiqueta do link nas listas: "LINK · PRINCIPAL" / "LINK · BACKUP". */
 export const linkTag = (role: LinkRole | null | undefined) => `LINK · ${LINK_ROLE_LABELS[role ?? 'Primary'].toUpperCase()}`;
 
-/** Resumo do link: "Vivo · Principal · 200 Mb · circ. ABC123" (sem operadora: "Sem operadora · …"). */
+/**
+ * Resumo do link: "Vivo · Principal · 200 Mb · circ. ABC123".
+ * provider null = link sem operadora ("Sem operadora · …"); undefined = operadoras não carregadas (omite).
+ */
 export function linkSummary(l: { linkRole?: LinkRole | null; circuitId?: string | null; bandwidthMbps?: number | null }, provider: string | null | undefined): string {
   return [
-    provider || 'Sem operadora',
+    provider === undefined ? null : provider || 'Sem operadora',
     LINK_ROLE_LABELS[l.linkRole ?? 'Primary'],
     l.bandwidthMbps != null ? `${l.bandwidthMbps.toLocaleString('pt-BR')} Mb` : null,
     l.circuitId ? `circ. ${l.circuitId}` : null,
   ].filter(Boolean).join(' · ');
+}
+
+/**
+ * Nome da operadora pelo id: null = link sem operadora; undefined = lista não carregada (erro/carregando)
+ * ou operadora desconhecida — nunca afirmar "sem operadora" sem saber.
+ */
+export function providerLookup(list: { id: string; name: string }[] | null | undefined) {
+  return (id: string | null | undefined): string | null | undefined => {
+    if (!list) return undefined;
+    if (!id) return null;
+    return list.find((p) => p.id === id)?.name;
+  };
 }
 
 /** Links na ordem de exibição: principal primeiro, depois nome. */

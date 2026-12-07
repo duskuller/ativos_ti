@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { LocationPicker } from '../components/map/LocationPicker';
 import { StatusBadge } from '../components/StatusBadge';
 import { Check, Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
-import { linkSummary, sortLinks } from '../lib/labels';
+import { linkSummary, providerLookup, sortLinks } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
 export function SitesPage() {
@@ -14,8 +14,8 @@ export function SitesPage() {
   const devices = useAsync(() => api.devices.list());
   const [editing, setEditing] = useState<SiteDto | 'new' | null>(null);
   const [created, setCreated] = useState<SiteDto | null>(null);
-  const providers = useAsync(() => api.providers.list().catch(() => [] as ProviderDto[]));
-  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
+  const providers = useAsync(() => api.providers.list());
+  const providerName = providerLookup(providers.data);
   /** Links da filial (equipamentos marcados como "Link da filial"). */
   const linksOf = (s: SiteDto) => (devices.data ?? []).filter((d) => d.siteId === s.id && d.isGateway);
   /** "Vivo + Claro" (operadoras dos links, principal primeiro, sem repetir). */
@@ -39,6 +39,7 @@ export function SitesPage() {
         actions={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Nova filial</button>}
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
+      {providers.error && <ErrorBox error={`Não foi possível carregar as operadoras: ${providers.error}`} onRetry={providers.reload} />}
       {loading && !sites && <Loading />}
       {created && (
         <div className="alert alert-ok" role="status">
@@ -83,7 +84,7 @@ export function SitesPage() {
                   </td>
                   <td data-label="Operadoras">
                     {linksOf(s).length > 0
-                      ? (providerNames(s) || <span className="muted">{linksOf(s).length === 1 ? 'Link sem operadora' : 'Links sem operadora'}</span>)
+                      ? !providers.data ? <span className="muted">—</span> : (providerNames(s) || <span className="muted">{linksOf(s).length === 1 ? 'Link sem operadora' : 'Links sem operadora'}</span>)
                       : s.deviceCount > 0
                         ? <Link className="warn-text" to={`/cadastro/equipamentos?unidade=${s.id}`} title="Sem link marcado, uma queda de link vira vários avisos soltos"><Icon name="alert" size={14} /> Marcar o link</Link>
                         : <span className="muted">—</span>}
@@ -134,7 +135,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const devices = useAsync<DeviceDto[]>(() => (site ? api.devices.list(site.id) : Promise.resolve([])), [site?.id]);
-  const providers = useAsync(() => (site ? api.providers.list().catch(() => [] as ProviderDto[]) : Promise.resolve([] as ProviderDto[])), [site?.id]);
+  const providers = useAsync(() => (site ? api.providers.list() : Promise.resolve([] as ProviderDto[])), [site?.id]);
+  const providerName = providerLookup(providers.data);
   const links = sortLinks((devices.data ?? []).filter((d) => d.isGateway));
 
   const set = <K extends keyof SiteInput>(k: K, v: SiteInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); };
@@ -246,7 +248,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
           {links.map((d) => (
             <li key={d.id}>
               <span className="link-name">{d.name}</span>
-              <span className="link-meta">{linkSummary(d, providers.data?.find((p) => p.id === d.linkProviderId)?.name)}</span>
+              <span className="link-meta">{linkSummary(d, providerName(d.linkProviderId))}</span>
               {d.enabled && <StatusBadge status={d.status} />}
             </li>
           ))}
@@ -254,6 +256,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       ) : (
         <p className="muted section-help">{site && devices.loading ? 'Carregando…' : 'Nenhum link cadastrado.'}</p>
       )}
+      {providers.error && links.length > 0 && <p className="help section-help warn-text"><Icon name="alert" size={13} /> Não foi possível carregar as operadoras.</p>}
       <p className="help section-help">
         <Icon name="info" size={13} /> Marque "Link da filial" no cadastro do equipamento.{' '}
         {site && <Link to={`/cadastro/equipamentos?unidade=${site.id}`}>Ir para os equipamentos desta filial</Link>}

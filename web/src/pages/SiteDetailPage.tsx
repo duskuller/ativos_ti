@@ -1,7 +1,7 @@
 // Detalhe de uma filial: equipamentos agrupados por categoria, com detalhes SNMP.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, type DeviceDto, type ProviderDto } from '../api';
+import { api, type DeviceDto } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
 import { ResourceBars, ServiceChips } from '../components/ServerBits';
@@ -10,7 +10,7 @@ import { SensorConfigDrawer } from '../components/SensorConfigDrawer';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
 import { fmtAgo } from '../lib/format';
-import { CATEGORY_LABELS, CATEGORY_ORDER, deviceTone, linkSummary, linkTag, sortLinks } from '../lib/labels';
+import { CATEGORY_LABELS, CATEGORY_ORDER, deviceTone, linkSummary, linkTag, providerLookup, sortLinks } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
 
@@ -18,7 +18,7 @@ export function SiteDetailPage() {
   const { id = '' } = useParams();
   const sites = useAsync(() => api.sites.list());
   const devices = useAsync(() => api.devices.list(id), [id]);
-  const providers = useAsync(() => api.providers.list().catch(() => [] as ProviderDto[]));
+  const providers = useAsync(() => api.providers.list());
   const [editing, setEditing] = useState<DeviceDto | null>(null);
   const now = useNow(15000);
 
@@ -37,7 +37,7 @@ export function SiteDetailPage() {
   const onAir = (d: DeviceDto) => d.status === 'Up' || d.status === 'Degraded';
   // Latência exibida: do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link.
   const gateway = links.find(onAir) ?? links[0];
-  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
+  const providerName = providerLookup(providers.data);
 
   return (
     <div className="page">
@@ -66,6 +66,7 @@ export function SiteDetailPage() {
       {links.length > 0 && (
         <section className="panel">
           <h2 className="panel-title">Links da filial <span className="muted">· {links.filter(onAir).length}/{links.length} no ar</span></h2>
+          {providers.error && <ErrorBox error={`Não foi possível carregar as operadoras: ${providers.error}`} onRetry={providers.reload} />}
           <ul className="link-list">
             {links.map((d) => (
               <li key={d.id}>

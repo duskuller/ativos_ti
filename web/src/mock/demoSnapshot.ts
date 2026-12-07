@@ -170,7 +170,7 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
       total, up: groups.reduce((a, g) => a + g.up, 0), problems: items.length, unreachable,
       groups, items: online && !nodata ? items : [],
       links: backupSeed ? [
-        { deviceId: `${id}-l1`, name: backupSeed.name, provider: backupSeed.provider ?? null, role: 'Primary', status: online ? 'Down' : 'Unknown' },
+        { deviceId: `${id}-d${seeds.indexOf(backupSeed)}`, name: backupSeed.name, provider: backupSeed.provider ?? null, role: 'Primary', status: online ? 'Down' : 'Unknown' },
         { deviceId: `${id}-l2`, name: 'Link Backup', provider: backupSeed.backup ?? null, role: 'Backup', status: online ? 'Up' : 'Unknown' },
       ] : undefined,
       backupNote: backupSeed && online && !nodata ? `Funcionando no backup (${backupSeed.backup})` : null,

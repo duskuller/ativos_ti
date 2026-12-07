@@ -12,10 +12,26 @@ export function isProblem(s: SiteView) {
   return s.status === 'LinkDown' || s.status === 'Warning';
 }
 
+/**
+ * Links fora que não derrubam a filial: com algum link no ar (Operando/Com alerta), os links Fora
+ * contam como atenção (laranja, "no backup"), não como item fora.
+ */
+function backedUpLinkIds(s: SiteView): Set<string> {
+  const links = s.links ?? [];
+  if (!links.some((l) => l.status === 'Up' || l.status === 'Degraded')) return new Set();
+  return new Set(links.filter((l) => l.status === 'Down').map((l) => l.deviceId));
+}
+
+/** Algum item realmente Fora (ignora o link fora com outro link segurando a filial). */
+function hasDownItem(s: SiteView): boolean {
+  const ignore = backedUpLinkIds(s);
+  return itemsOf(s).some((i) => i.status === 'Down' && !ignore.has(i.deviceId));
+}
+
 /** Pior item (para o selo): vermelho se a filial está com link fora ou algum item está Fora. */
 export function siteTone(s: SiteView): SiteTone {
   if (s.status === 'LinkDown') return 'down';
-  if (s.status === 'Warning') return itemsOf(s).some((i) => i.status === 'Down') ? 'down' : 'warn';
+  if (s.status === 'Warning') return hasDownItem(s) ? 'down' : 'warn';
   if (s.status === 'Ok') return 'ok';
   return 'nodata';
 }
@@ -24,7 +40,7 @@ export function siteTone(s: SiteView): SiteTone {
 export function siteRank(s: SiteView): number {
   switch (s.status) {
     case 'LinkDown': return 0;
-    case 'Warning': return itemsOf(s).some((i) => i.status === 'Down') ? 1 : 2;
+    case 'Warning': return hasDownItem(s) ? 1 : 2;
     case 'Ok': return 3;
     default: return 4;
   }

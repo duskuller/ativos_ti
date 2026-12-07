@@ -50,7 +50,7 @@ export function ProvidersPage() {
       {providers.loading && !providers.data && <Loading />}
       {providers.data && providers.data.length === 0 && (
         <EmptyState
-          icon="network"
+          icon="wifi"
           title="Nenhuma operadora cadastrada"
           action={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar a primeira operadora</button>}
         >

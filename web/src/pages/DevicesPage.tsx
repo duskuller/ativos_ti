@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, Switch } from '../components/ui';
 import { QuickAddDevice } from '../components/QuickAddDevice';
-import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, linkTag } from '../lib/labels';
+import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, linkTag, providerLookup } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
 export function DevicesPage() {
@@ -17,8 +17,9 @@ export function DevicesPage() {
   const groupsRes = useAsync(() => api.groups.get().catch(() => null));
   const groups = groupsRes.data?.custom ?? [];
   const groupName = (id: string | null) => (id ? groups.find((g) => g.id === id)?.name ?? null : null);
+  // Só para o tooltip da etiqueta do link: sem a lista, o tooltip fica vazio (não afirma "sem operadora").
   const providers = useAsync(() => api.providers.list().catch(() => null));
-  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
+  const providerName = providerLookup(providers.data);
   const [editing, setEditing] = useState<DeviceDto | 'new' | null>(null);
 
   const siteId = params.get('unidade') ?? '';

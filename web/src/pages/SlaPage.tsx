@@ -425,7 +425,7 @@ function Providers({ r, isAdmin }: { r: SlaReport; isAdmin: boolean }) {
   if (r.providers.length === 0) {
     return (
       <EmptyState icon="network" title="Nenhuma operadora informada"
-        action={isAdmin ? <Link to="/configuracoes/operadoras" className="btn btn-secondary"><Icon name="network" size={15} /> Ir para Operadoras</Link> : undefined}>
+        action={isAdmin ? <Link to="/configuracoes/operadoras" className="btn btn-secondary"><Icon name="wifi" size={15} /> Ir para Operadoras</Link> : undefined}>
         Cadastre as operadoras em Configurações → Operadoras e marque os links no cadastro dos equipamentos.
       </EmptyState>
     );
