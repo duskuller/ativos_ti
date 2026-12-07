@@ -56,6 +56,7 @@ public enum DeviceCategory
     Radio = 20,
     Pbx = 21,
     Storage = 22,
+    Notebook = 23,
 }
 
 public enum CheckMethod
@@ -73,7 +74,7 @@ public static class CategoryInfo
     [
         DeviceCategory.Link, DeviceCategory.Firewall, DeviceCategory.Switch, DeviceCategory.AccessPoint, DeviceCategory.Radio,
         DeviceCategory.Ups, DeviceCategory.Pos, DeviceCategory.FiscalSat, DeviceCategory.Printer, DeviceCategory.IpPhone,
-        DeviceCategory.Pbx, DeviceCategory.Camera, DeviceCategory.Recorder, DeviceCategory.Desktop, DeviceCategory.Server,
+        DeviceCategory.Pbx, DeviceCategory.Camera, DeviceCategory.Recorder, DeviceCategory.Desktop, DeviceCategory.Notebook, DeviceCategory.Server,
         DeviceCategory.Storage, DeviceCategory.Tv, DeviceCategory.Scale, DeviceCategory.BarcodeReader,
         DeviceCategory.TimeClock, DeviceCategory.AccessControl, DeviceCategory.TemperatureSensor, DeviceCategory.Other,
     ];
@@ -89,6 +90,7 @@ public static class CategoryInfo
         DeviceCategory.Camera => "Câmeras IP",
         DeviceCategory.Server => "Servidores",
         DeviceCategory.Desktop => "Desktops",
+        DeviceCategory.Notebook => "Notebooks",
         DeviceCategory.Scale => "Balanças",
         DeviceCategory.BarcodeReader => "Leitores de código de barras",
         DeviceCategory.Tv => "TVs",
@@ -117,6 +119,7 @@ public static class CategoryInfo
         DeviceCategory.Camera => "camera",
         DeviceCategory.Server => "server",
         DeviceCategory.Desktop => "desktop",
+        DeviceCategory.Notebook => "laptop",
         DeviceCategory.Scale => "scale",
         DeviceCategory.BarcodeReader => "barcode",
         DeviceCategory.Tv => "tv",
@@ -153,5 +156,5 @@ public static class CategoryInfo
 
     /// <summary>Ícones que um grupo personalizado pode usar.</summary>
     public static readonly string[] GroupIcons =
-        ["box", "tag", "cpu", "plug", "monitor", "desktop", "tv", "scale", "barcode", "camera", "phone", "printer", "wifi", "server", "shield", "switch", "link", "card", "lock", "speaker", "battery", "receipt", "pos", "recorder", "clock", "door", "thermometer", "antenna", "pbx", "database"];
+        ["box", "tag", "cpu", "plug", "monitor", "desktop", "laptop", "tv", "scale", "barcode", "camera", "phone", "printer", "wifi", "server", "shield", "switch", "link", "card", "lock", "speaker", "battery", "receipt", "pos", "recorder", "clock", "door", "thermometer", "antenna", "pbx", "database"];
 }

@@ -157,7 +157,7 @@ Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
 
 Menu **Configurações** → **O que monitorar**. Marque os tipos de equipamento que a empresa quer acompanhar:
 Links, Firewalls / Roteadores, Switches, Antenas / Wi-Fi, Impressoras, Telefones IP, Câmeras IP, Desktops,
-Servidores, TVs, Balanças, Leitores de código de barras e Outros.
+Notebooks, Servidores, TVs, Balanças, Leitores de código de barras e Outros.
 
 - **Desmarcado**: os equipamentos desse tipo **não são verificados** pelo agente e **não aparecem** na TV.
   Eles continuam cadastrados; é só marcar de novo para voltar.

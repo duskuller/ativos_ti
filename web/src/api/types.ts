@@ -6,7 +6,7 @@ export type DeviceCategory =
   | 'Link' | 'Firewall' | 'Switch' | 'Printer' | 'IpPhone'
   | 'AccessPoint' | 'Camera' | 'Server' | 'Other'
   | 'Desktop' | 'Scale' | 'BarcodeReader' | 'Tv'
-  | 'Ups' | 'FiscalSat' | 'Pos' | 'Recorder' | 'TimeClock' | 'AccessControl' | 'TemperatureSensor' | 'Radio' | 'Pbx' | 'Storage';
+  | 'Ups' | 'FiscalSat' | 'Pos' | 'Recorder' | 'TimeClock' | 'AccessControl' | 'TemperatureSensor' | 'Radio' | 'Pbx' | 'Storage' | 'Notebook';
 export type CheckMethod = 'Auto' | 'Icmp' | 'Tcp';
 export type ChannelType = 'Email' | 'Teams' | 'Telegram';
 export type AlertLevel = 'Critical' | 'High' | 'Warning';

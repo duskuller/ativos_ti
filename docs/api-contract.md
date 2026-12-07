@@ -12,9 +12,9 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Enums
 - `DeviceStatus`: `Unknown | Up | Degraded | Down | Unreachable`
 - `SiteStatus`: `Unknown | Ok | Warning | LinkDown`
-- `DeviceCategory`: `Link | Firewall | Switch | Printer | IpPhone | AccessPoint | Camera | Server | Other | Desktop | Scale | BarcodeReader | Tv | Ups | FiscalSat | Pos | Recorder | TimeClock | AccessControl | TemperatureSensor | Radio | Pbx | Storage`
+- `DeviceCategory`: `Link | Firewall | Switch | Printer | IpPhone | AccessPoint | Camera | Server | Other | Desktop | Scale | BarcodeReader | Tv | Ups | FiscalSat | Pos | Recorder | TimeClock | AccessControl | TemperatureSensor | Radio | Pbx | Storage | Notebook`
   (novos rótulos: Nobreaks, SAT / NFC-e, PDVs / Caixas, DVR / NVR, Relógios de ponto, Controle de acesso, Sensores de temperatura,
-  Rádios / enlaces, Centrais telefônicas (PABX), Storage / NAS; ícones: battery, receipt, pos, recorder, clock, door, thermometer, antenna, pbx, database)
+  Rádios / enlaces, Centrais telefônicas (PABX), Storage / NAS, Notebooks; ícones: battery, receipt, pos, recorder, clock, door, thermometer, antenna, pbx, database, laptop)
   (rótulos: Links, Firewalls / Roteadores, Switches, Impressoras, Telefones IP, Antenas / Wi-Fi, Câmeras IP, Servidores, Outros,
   Desktops, Balanças, Leitores de código de barras, TVs). Agentes recebem os 4 últimos como `Other` (compatibilidade).
 - `CheckMethod`: `Auto | Icmp | Tcp`

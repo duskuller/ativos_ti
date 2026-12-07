@@ -89,6 +89,7 @@ const GROUP_GLYPHS: Record<string, ReactNode> = {
   camera: <><path d="M23 7l-7 5 7 5V7z" /><rect x="1" y="5" width="15" height="14" rx="2" /></>,
   server: <><rect x="2" y="2" width="20" height="8" rx="2" /><rect x="2" y="14" width="20" height="8" rx="2" /><path d="M6 6h.01M6 18h.01" /></>,
   desktop: <><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></>,
+  laptop: <><rect x="4" y="4" width="16" height="11" rx="1.5" /><path d="M2 19h20l-2-4H4z" /></>,
   scale: <><path d="M4 20h16l-2-9H6z" /><path d="M12 11V6M8 6h8" /><circle cx="12" cy="15.5" r="1.5" /></>,
   barcode: <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14M3 5h2M19 5h2M3 19h2M19 19h2" />,
   tv: <><rect x="2" y="7" width="20" height="13" rx="2" /><path d="m17 2-5 5-5-5" /></>,

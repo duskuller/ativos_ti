@@ -127,6 +127,7 @@ public class MonitoringAndNamesTests
     {
         Assert.Equal(DeviceCategory.Other, CategoryInfo.ForAgent(DeviceCategory.Scale));
         Assert.Equal(DeviceCategory.Printer, CategoryInfo.ForAgent(DeviceCategory.Printer));
+        Assert.Equal(DeviceCategory.Other, CategoryInfo.ForAgent(DeviceCategory.Notebook));
         Assert.Equal(CategoryInfo.DisplayOrder.Length, Enum.GetValues<DeviceCategory>().Length);
     }
 
@@ -167,6 +168,8 @@ public class MonitoringAndNamesTests
     [InlineData("STORAGE-BACKUP", DeviceCategory.Storage)]
     [InlineData("PABX-MATRIZ", DeviceCategory.Pbx)]
     [InlineData("TV-OFERTAS", DeviceCategory.Tv)]
+    [InlineData("NOTEBOOK-GERENCIA", DeviceCategory.Notebook)]
+    [InlineData("Laptop Vendas 02", DeviceCategory.Notebook)]
     public void Zabbix_guesses_new_categories(string name, DeviceCategory expected) =>
         Assert.Equal(expected, ZabbixClient.GuessCategory(name, [], null));
 }

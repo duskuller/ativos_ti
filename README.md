@@ -53,7 +53,7 @@ tela só o que está fora e avisa a equipe no canal certo.
 |---|---|
 | **Painel da TV** | Visões *Destaques*, *Completa* e *Mapa*; link próprio da TV, sem senha, revogável. |
 | **Checagem a cada 5 s** | Ping ou porta TCP; cai após 3 falhas, volta após 2 sucessos (sem alarme falso). |
-| **23 tipos de equipamento** | Links, firewalls, switches, Wi-Fi, rádios, nobreaks, PDVs, SAT/NFC-e, impressoras, telefones IP, PABX, câmeras, DVR/NVR, desktops, servidores, storage/NAS, TVs, balanças, leitores, relógios de ponto, controle de acesso, sensores de temperatura + grupos próprios. |
+| **24 tipos de equipamento** | Links, firewalls, switches, Wi-Fi, rádios, nobreaks, PDVs, SAT/NFC-e, impressoras, telefones IP, PABX, câmeras, DVR/NVR, desktops, notebooks, servidores, storage/NAS, TVs, balanças, leitores, relógios de ponto, controle de acesso, sensores de temperatura + grupos próprios. |
 | **SNMP** | Impressoras (sem papel, atolada, toner), qualidade dos links, diagnóstico pela porta do switch, CPU/memória/disco de servidores, nobreak (na bateria, carga, autonomia), temperatura. |
 | **SLA de incidentes** | Cada queda vira um incidente com prazo (Crítico 4 h, Alto 8 h, Atenção 24 h), com a culpa separada entre TI e operadora do link; % no prazo, disponibilidade por filial, versão para imprimir, relatório mensal por e-mail e quadro opcional na TV. |
 | **Servidores** | Serviços por porta (ERP, SQL, AD, web...), limites de uso e destaque próprio na TV. |

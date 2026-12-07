@@ -12,6 +12,7 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   Camera: 'Câmeras IP',
   Server: 'Servidores',
   Desktop: 'Desktops',
+  Notebook: 'Notebooks',
   Tv: 'TVs',
   Scale: 'Balanças',
   BarcodeReader: 'Leitores de código de barras',
@@ -41,14 +42,14 @@ export function applyCategoryLabels(custom: Partial<Record<DeviceCategory, strin
 /** Ordem de exibição (igual a CategoryInfo.DisplayOrder no servidor). */
 export const CATEGORY_ORDER: DeviceCategory[] = [
   'Link', 'Firewall', 'Switch', 'AccessPoint', 'Radio', 'Ups', 'Pos', 'FiscalSat', 'Printer', 'IpPhone',
-  'Pbx', 'Camera', 'Recorder', 'Desktop', 'Server', 'Storage', 'Tv', 'Scale', 'BarcodeReader',
+  'Pbx', 'Camera', 'Recorder', 'Desktop', 'Notebook', 'Server', 'Storage', 'Tv', 'Scale', 'BarcodeReader',
   'TimeClock', 'AccessControl', 'TemperatureSensor', 'Other',
 ];
 
 /** Ícone de cada tipo (igual a CategoryInfo.Icon no servidor). */
 export const CATEGORY_ICONS: Record<DeviceCategory, string> = {
   Link: 'link', Firewall: 'shield', Switch: 'switch', Printer: 'printer', IpPhone: 'phone',
-  AccessPoint: 'wifi', Camera: 'camera', Server: 'server', Desktop: 'desktop', Scale: 'scale',
+  AccessPoint: 'wifi', Camera: 'camera', Server: 'server', Desktop: 'desktop', Notebook: 'laptop', Scale: 'scale',
   BarcodeReader: 'barcode', Tv: 'tv', Other: 'box',
   Ups: 'battery', FiscalSat: 'receipt', Pos: 'pos', Recorder: 'recorder', TimeClock: 'clock', AccessControl: 'door',
   TemperatureSensor: 'thermometer', Radio: 'antenna', Pbx: 'pbx', Storage: 'database',

@@ -197,7 +197,9 @@ public sealed class ZabbixClient(IHttpClientFactory http)
             return DeviceCategory.BarcodeReader;
         if (Has("smart tv", "tv-", "tv ", "televis", "display", "painel led", "digital signage"))
             return DeviceCategory.Tv;
-        if (Has("desktop", "estação", "estacao", "workstation", "pc-", "pdv", "caixa", "notebook"))
+        if (Has("notebook", "laptop", "ultrabook"))
+            return DeviceCategory.Notebook;
+        if (Has("desktop", "estação", "estacao", "workstation", "pc-", "pdv", "caixa"))
             return DeviceCategory.Desktop;
         if (Has("windows", "linux", "server", "servidor", "srv", "vmware", "esxi", "hyper-v"))
             return DeviceCategory.Server;
