@@ -117,7 +117,7 @@ export function SiteDetailPage() {
 }
 
 function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () => void }) {
-  const tone = deviceTone(d.status);
+  const tone = d.mayBeOff && d.status === 'Down' ? 'unknown' : deviceTone(d.status);
   return (
     <div className={`device-card tone-${tone}`}>
       <div className="device-card-head">
@@ -128,7 +128,7 @@ function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () 
         <button className="icon-btn" title="Editar" onClick={onEdit}><Icon name="edit" size={15} /></button>
       </div>
       <div className="device-card-status">
-        <StatusBadge status={d.status} />
+        <StatusBadge status={d.status} off={d.mayBeOff} />
         {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
         {d.isGateway && <span className="tag tag-info">{linkTag(d.linkRole)}</span>}
         {d.since && d.status !== 'Up' && <span className="muted small">{fmtAgo(d.since, now)}</span>}

@@ -266,4 +266,24 @@ public class MultiLinkTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal($"Link principal fora – {w.SiteName} no backup", ev.Title);
         Assert.Equal("Funcionando no backup", (await SiteAsync(w.Tenant)).BackupNote);
     }
+
+    [Fact]
+    public async Task May_be_off_device_down_is_grey_without_alert()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(twoLinks: false);
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            (await db.Devices.SingleAsync(d => d.Id == w.Printer)).MayBeOff = true;
+            await db.SaveChangesAsync();
+        }
+        await IngestAsync(w.Tenant, (w.Printer, DeviceStatus.Down));
+
+        Assert.Empty(Events(w.Tenant));
+        var s = await SiteAsync(w.Tenant);
+        Assert.Equal(SiteStatus.Ok, s.Status);
+        Assert.Equal(0, s.Problems);
+        Assert.Equal(DeviceStatus.Unknown, Item(s, w.Printer)?.Status ?? DeviceStatus.Unknown);
+    }
 }

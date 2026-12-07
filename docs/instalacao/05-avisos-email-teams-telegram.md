@@ -38,6 +38,7 @@ Regras que evitam excesso de mensagens:
 
 - Quedas que acontecem juntas (dentro de **20 segundos**) chegam numa **mensagem só**.
 - Equipamentos "sem acesso" (filial sem nenhum link no ar) **não** geram aviso próprio — o aviso do link já basta.
+- Equipamentos marcados como **"Pode ficar desligado"** (ex.: notebooks) **não** geram aviso quando desligam.
 - Cada canal recebe **só os níveis marcados** nele. A normalização chega se **"Avisar quando normalizar"**
   estiver marcado e se o nível do problema estiver marcado.
 

@@ -143,7 +143,7 @@ export function DevicesPage() {
               {filtered.map((d) => (
                 <tr key={d.id} className={d.enabled && d.monitored !== false ? '' : 'row-disabled'}>
                   <td data-label="Monitorar" className="cell-switch"><Switch checked={d.enabled} label={`Monitorar ${d.name}`} onChange={(v) => toggleEnabled(d, v)} /></td>
-                  <td>{d.enabled ? <StatusBadge status={d.status} /> : <span className="badge tone-unknown">Pausado</span>}</td>
+                  <td>{d.enabled ? <StatusBadge status={d.status} off={d.mayBeOff} /> : <span className="badge tone-unknown">Pausado</span>}</td>
                   <td>
                     <span className="strong">{d.name}</span>
                     {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}

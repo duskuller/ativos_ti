@@ -116,6 +116,18 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
     }
 
     [Fact]
+    public async Task May_be_off_device_down_opens_no_incident()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync(2);
+        await UpdateAsync(async db => (await db.Devices.SingleAsync(d => d.Id == w.Devices[0])).MayBeOff = true);
+        await IngestAsync(w.Tenant, (w.Devices[0], DeviceStatus.Down), (w.Devices[1], DeviceStatus.Down));
+
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(w.Devices[1], inc.DeviceId); // só o equipamento normal abre incidente
+    }
+
+    [Fact]
     public async Task Link_down_creates_one_incident_and_absorbs_devices()
     {
         if (fx.ConnectionString is null) return;

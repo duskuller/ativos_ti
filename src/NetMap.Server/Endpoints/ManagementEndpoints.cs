@@ -13,6 +13,8 @@ namespace NetMap.Server.Endpoints;
 /// <summary>Painel, cadastro (unidades, equipamentos, canais, agentes), histórico e configurações.</summary>
 public static class ManagementEndpoints
 {
+    /// <summary>Versão deste servidor (sem "+hash"), usada para avisar agentes desatualizados.</summary>
+    public static readonly string ServerVersion = VersionRules.Of(typeof(ManagementEndpoints).Assembly);
     public sealed record SiteDto(Guid Id, string Name, string? City, string? State, string? Address, double? Latitude,
         double? Longitude, bool IsHeadquarters, Guid? GatewayDeviceId, int DeviceCount, string? LinkProvider);
     public sealed record SiteInput(string Name, string? City, string? State, string? Address, double? Latitude,
@@ -23,11 +25,12 @@ public static class ManagementEndpoints
         string? SnmpCommunity, int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway,
         DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
         Guid? GroupId, bool Monitored, Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary,
-        string? CircuitId = null, int? BandwidthMbps = null);
+        string? CircuitId = null, int? BandwidthMbps = null, bool MayBeOff = false);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
         int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null,
-        Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary, string? CircuitId = null, int? BandwidthMbps = null);
+        Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary, string? CircuitId = null, int? BandwidthMbps = null,
+        bool? MayBeOff = null);
     public sealed record ProviderDto(Guid Id, string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
         double? ContractRepairHours, string? Notes, int LinkCount);
     public sealed record RenameInput(string Name);
@@ -327,10 +330,14 @@ public static class ManagementEndpoints
         admin.MapGet("/agents", async (AppDb db) =>
         {
             var now = DateTimeOffset.UtcNow;
+            var latest = ServerVersion;
             return (await db.Agents.AsNoTracking().OrderBy(a => a.Name).ToListAsync()).Select(a => new
             {
                 a.Id, a.Name, a.KeyPrefix, a.LastSeen, a.Version,
                 Online = a.LastSeen != null && now - a.LastSeen < DashboardBuilder.AgentOfflineAfter,
+                // Servidor e agente saem juntos em cada versão: agente mais antigo que o servidor = atualizar.
+                Outdated = VersionRules.IsOutdated(a.Version, latest),
+                LatestVersion = latest,
             });
         });
 
@@ -394,6 +401,7 @@ public static class ManagementEndpoints
                     // Categoria "Link" (sugerida pelo nome/template ou escolhida na tela) = link da filial: entra como
                     // principal e sem operadora (a TI escolhe a operadora depois no cadastro do equipamento).
                     IsLink = d.Category == DeviceCategory.Link, LinkRole = LinkRole.Primary,
+                    MayBeOff = d.Category == DeviceCategory.Notebook,
                     LinkSince = d.Category == DeviceCategory.Link ? DateTimeOffset.UtcNow : null,
                 });
                 imported.Add(d.HostId);
@@ -570,6 +578,8 @@ public static class ManagementEndpoints
         if (i.IsGateway && !d.IsLink) d.LinkSince = DateTimeOffset.UtcNow;
         else if (!i.IsGateway) d.LinkSince = null;
         d.IsLink = i.IsGateway;
+        // Ausente (clientes antigos): notebook novo já vem como "pode ficar desligado"; nos demais, mantém o valor.
+        d.MayBeOff = !d.IsLink && (i.MayBeOff ?? (db.Entry(d).State == EntityState.Detached ? d.Category == DeviceCategory.Notebook : d.MayBeOff));
         if (i.IsGateway)
         {
             if (ProviderRules.ValidateLinkFields(i.CircuitId, i.BandwidthMbps) is { } linkErr) return Problem(linkErr);
@@ -693,7 +703,7 @@ public static class ManagementEndpoints
             d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
             d.IsLink, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
             d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled,
-            d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps);
+            d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps, d.MayBeOff);
     }
 
     private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled,

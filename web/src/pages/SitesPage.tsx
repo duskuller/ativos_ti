@@ -249,7 +249,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
             <li key={d.id}>
               <span className="link-name">{d.name}</span>
               <span className="link-meta">{linkSummary(d, providerName(d.linkProviderId))}</span>
-              {d.enabled && <StatusBadge status={d.status} />}
+              {d.enabled && <StatusBadge status={d.status} off={d.mayBeOff} />}
             </li>
           ))}
         </ul>

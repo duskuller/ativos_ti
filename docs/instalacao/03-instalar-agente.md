@@ -230,6 +230,10 @@ No Linux, enviar ping exige permissão especial. O agente precisa rodar **como r
 
 ## Atualizar o agente
 
+Quando o servidor é atualizado, o menu **Agentes** mostra um aviso amarelo e a etiqueta **Atualizar** na coluna
+**Versão** dos agentes mais antigos que o servidor. Baixe o `AtivosTI-Agente.zip` da mesma versão do servidor (página de
+*releases* do projeto) e atualize cada agente marcado:
+
 Extraia o novo `AtivosTI-Agente.zip` e rode **sem parâmetros** (a configuração atual é mantida):
 
 ```powershell

@@ -94,10 +94,11 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma filial, **Gere
 |---|---|
 | Filial, Nome, Setor | Ex.: `Filial Recife`, `Impressora RH`, `RH` |
 | IP | IP ou nome do equipamento |
-| Categoria | Link, Firewall / Roteador, Switch, Antena / Wi-Fi, Impressora, Telefone IP, Câmera IP, Desktop, Servidor, TV, Balança, Leitor de código de barras, Outro |
+| Categoria | Link, Firewall / Roteador, Switch, Antena / Wi-Fi, Impressora, Telefone IP, Câmera IP, Desktop, Notebook, Servidor, TV, Balança, Leitor de código de barras, Outro |
 | Grupo da empresa | Opcional: um grupo criado em **O que monitorar** (ex.: "Catracas"). |
 | **Link da filial (porta de entrada)** | Marque no equipamento de **cada link** de internet da filial (roteador/modem/firewall da operadora). Aparecem mais campos: **Operadora** (da lista de [Operadoras](#operadoras-dos-links), ou **+ Nova operadora**), **Papel** (**Principal** ou **Backup**), **Circuito** (designação na operadora, opcional) e **Velocidade (Mb)** (opcional). Se **todos** os links caírem, a filial fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. Se só o principal cair e o backup estiver no ar, ela fica em **Atenção** com *"Funcionando no backup (operadora)"*. |
 | **Crítico (gera aviso)** | Marque nos equipamentos mais importantes (ex.: servidor, central telefônica): a queda deles vira aviso de nível **Crítico**. Os demais equipamentos fora geram nível **Alto** ([níveis](05-avisos-email-teams-telegram.md#níveis-de-aviso)). |
+| **Pode ficar desligado** | Para **notebooks** e similares que são desligados ou levados para casa. Desligado aparece **cinza "Desligado"** na TV e nas telas, **não** gera aviso e **não** abre incidente de SLA. Já vem marcado quando a categoria é **Notebook**. Não aparece em links. |
 | Ativo | Desmarque para pausar o monitoramento desse equipamento. |
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
 | Porta TCP | Ex.: `80`, `443`, `9100` (impressoras), `22`. |

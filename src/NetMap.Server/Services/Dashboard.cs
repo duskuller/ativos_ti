@@ -98,6 +98,8 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             var site = siteById.GetValueOrDefault(d.SiteId);
             var gw = site is null || !agent.Online ? null : GatewayStatus(site);
             effective[d.Id] = SiteRules.Effective(raw, links.IsLink(d.Id), gw);
+            // "Pode ficar desligado" (notebook): fora = desligado, cinza (sem dados), não é problema.
+            if (d.MayBeOff && !links.IsLink(d.Id) && effective[d.Id] == DeviceStatus.Down) effective[d.Id] = DeviceStatus.Unknown;
         }
 
         static bool IsProblem(DeviceStatus s) => s is DeviceStatus.Down or DeviceStatus.Degraded;

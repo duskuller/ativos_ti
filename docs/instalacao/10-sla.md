@@ -23,6 +23,7 @@ O Ativos TI mede isso sozinho, sem ninguém precisar clicar em nada.
 - Só o equipamento voltar a **funcionar (Verde)** encerra o incidente. Equipamento excluído, desativado ou que deixou de ser monitorado tem o incidente **cancelado** na hora (não entra na conta). Exceção: se o prazo **já tinha estourado** quando o equipamento foi excluído/desativado, o atraso continua contando como **fora do prazo** (no mês em que venceu). Assim ninguém "limpa" um atraso apagando o equipamento, e um mês fechado não muda.
 - Reativar o equipamento depois não reabre o incidente cancelado.
 - Quando o sistema vê um equipamento **pela primeira vez** (acabou de ser cadastrado ou o agente acabou de começar) e ele já está com problema, **não abre incidente**: o problema pode ser anterior ao monitoramento. Uma queda depois disso, sim.
+- Equipamento marcado como **"Pode ficar desligado"** (ex.: notebook) **não** abre incidente quando desliga.
 - Você pode mudar os prazos em **Configurações → SLA**.
 
 ## 24 horas ou horário comercial

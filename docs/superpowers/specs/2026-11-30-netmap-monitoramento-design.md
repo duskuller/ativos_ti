@@ -131,6 +131,10 @@ globais do EF garantem isolamento. Fase 1 cria um tenant único na primeira exec
 `Up` (verde) · `Degraded` (amarelo: impressora com erro, link lento/com perda) ·
 `Down` (vermelho) · `Unreachable` (cinza: atrás de um link fora) · `Unknown`.
 
+Equipamento com **"Pode ficar desligado"** (`Device.MayBeOff`, padrão para notebooks; nunca em links): `Down` vira `Unknown`
+no painel (cinza "Desligado"), sem aviso e sem incidente de SLA. A tela Agentes avisa agentes com versão menor que a do
+servidor (`VersionRules.IsOutdated`).
+
 Status da unidade: **todos** os links monitorados Down ⇒ **LinkDown** ("LINK FORA");
 senão algum link ou equipamento Down/Degraded ⇒ **Warning** (Atenção); senão **Ok**.
 Com vários links, o status combinado dos links (`SiteRules.CombinedLink`) é: todos Down = Down;

@@ -92,7 +92,8 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             // sem link nele (o aviso do link já cobre). Com um link ainda no ar, os equipamentos avisam normalmente.
             var siteWithoutLink = linksBefore.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down
                 || linksAfter.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down;
-            if (!siteWithoutLink) QueueDeviceNotification(tenantId, c, sites, now);
+            // "Pode ficar desligado" (notebook): ligar/desligar não gera aviso.
+            if (!siteWithoutLink && !c.Device.MayBeOff) QueueDeviceNotification(tenantId, c, sites, now);
         }
         broadcaster.RequestUpdate(tenantId);
     }

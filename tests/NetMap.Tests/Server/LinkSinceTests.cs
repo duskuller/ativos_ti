@@ -67,6 +67,40 @@ public class LinkSinceTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         }
     }
 
+    private static ManagementEndpoints.DeviceInput Notebook(Guid site, bool? mayBeOff, bool gateway = false) => new(site, "Note", null,
+        "10.9.0.50", DeviceCategory.Notebook, CheckMethod.Icmp, null, false, true, false, null, 2, null, null, gateway, MayBeOff: mayBeOff);
+
+    [Fact]
+    public async Task May_be_off_defaults_to_true_for_new_notebook_only()
+    {
+        if (fx.ConnectionString is null) return;
+        var (t, s) = await SeedAsync();
+        using var scope = Scope(t.Id);
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+
+        var a = new Device { TenantId = t.Id };
+        Assert.Null(await ManagementEndpoints.ApplyAsync(db, a, Notebook(s.Id, null)));
+        Assert.True(a.MayBeOff); // notebook novo: marcado por padrão
+
+        var b = new Device { TenantId = t.Id };
+        Assert.Null(await ManagementEndpoints.ApplyAsync(db, b, Notebook(s.Id, false)));
+        Assert.False(b.MayBeOff); // escolha explícita vale
+
+        var c = new Device { TenantId = t.Id };
+        Assert.Null(await ManagementEndpoints.ApplyAsync(db, c, Notebook(s.Id, true, gateway: true)));
+        Assert.False(c.MayBeOff); // link nunca "pode ficar desligado"
+
+        var pc = new Device { TenantId = t.Id };
+        Assert.Null(await ManagementEndpoints.ApplyAsync(db, pc, Input(s.Id, gateway: false)));
+        Assert.False(pc.MayBeOff);
+
+        // Equipamento já salvo: sem o campo no pedido (cliente antigo), mantém o valor gravado.
+        db.Devices.Add(b);
+        await db.SaveChangesAsync();
+        Assert.Null(await ManagementEndpoints.ApplyAsync(db, b, Notebook(s.Id, null)));
+        Assert.False(b.MayBeOff);
+    }
+
     [Fact]
     public async Task Duplicate_provider_name_in_db_is_unique_violation()
     {

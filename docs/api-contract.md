@@ -112,17 +112,21 @@ DeviceDto { id; siteId; siteName; name; sector; ip; category; method; tcpPort: n
   lossPercent: number|null; details: { printerAlerts?: string[]; supplies?: {name: string; percent: number|null}[];
   portDiagnosis?: string } | null;
   groupId: string|null; monitored: boolean /* false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo */;
-  linkProviderId: string|null; linkRole: LinkRole; circuitId: string|null; bandwidthMbps: number|null }
+  linkProviderId: string|null; linkRole: LinkRole; circuitId: string|null; bandwidthMbps: number|null;
+  mayBeOff: boolean /* "Pode ficar desligado" */ }
 DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical; enabled; snmpEnabled;
   snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean; groupId?: string|null;
   linkProviderId?: string|null; linkRole?: LinkRole /* padrão "Primary" */; circuitId?: string|null /* até 60 */;
-  bandwidthMbps?: number|null /* 1–100000 */ }
+  bandwidthMbps?: number|null /* 1–100000 */; mayBeOff?: boolean }
 LinkRole = "Primary" | "Backup"   // Principal | Backup (só cadastro: não diz por onde passa o tráfego)
 ```
 `isGateway: true` = o equipamento é um **link da filial** ("Link da filial" na tela; nome antigo "porta de entrada"). Uma filial
 pode ter vários. Os campos de link só valem com `isGateway: true`; com `false` são limpos (sem operadora, `Primary`, sem circuito e
 velocidade). Ao marcar `isGateway` o servidor guarda desde quando o equipamento é link (não exposto; usado no relatório de SLA e
-no Histórico); ao desmarcar, apaga. Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
+no Histórico); ao desmarcar, apaga. `mayBeOff: true` = **"Pode ficar desligado"** (notebooks e similares): `Down` aparece
+como `Unknown` no painel/TV (cinza "Desligado" nas telas, não conta como problema), não gera aviso nem incidente de SLA;
+`Degraded` continua normal. Nunca vale para link (`isGateway: true` força `false`). Sem o campo: equipamento novo da categoria
+`Notebook` (e importado do Zabbix como notebook) = `true`, outro novo = `false`, existente mantém o valor. Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
 
 ## Operadoras (Configurações → Operadoras) — Admin
 - `GET /api/providers` → `ProviderDto[]` (por nome)
@@ -234,7 +238,8 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
 - `POST /api/settings/email/test` `{to}` → `{ ok; error }` (no máximo 5 por minuto por empresa → `429`)
 
 ## Agentes
-- `GET /api/agents` → `{ id; name; keyPrefix; lastSeen: string|null; version: string|null; online: boolean }[]`
+- `GET /api/agents` → `{ id; name; keyPrefix; lastSeen: string|null; version: string|null; online: boolean;
+  outdated: boolean /* versão do agente menor que a do servidor (desconhecida = false) */; latestVersion: string /* versão do servidor */ }[]`
 - `POST /api/agents` `{name}` → `{ id; name; key }` (a chave só aparece nesta resposta)
 - `DELETE /api/agents/{id}` → `204`
 

@@ -156,6 +156,7 @@ public sealed class SlaTracker(AppDb db)
                     else
                     {
                         if (!scope.IsMonitored(d)) break;
+                        if (d.MayBeOff && !c.IsGateway) break; // pode ficar desligado (notebook): não abre incidente
                         if (!c.IsGateway && SiteWithoutLink(d.SiteId)) break; // o incidente do link já cobre
                         if (c.Old == DeviceStatus.Unknown) break; // primeira observação: problema pode ser anterior ao monitoramento
                         await Open(d, c.New, c.IsGateway);

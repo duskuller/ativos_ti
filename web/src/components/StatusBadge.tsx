@@ -11,7 +11,11 @@ const ICONS: Record<DeviceStatus, IconName> = {
   Unknown: 'minusCircle',
 };
 
-export function StatusBadge({ status }: { status: DeviceStatus }) {
+/** off = equipamento que pode ficar desligado (notebook): "Fora" aparece como "Desligado", em cinza. */
+export function StatusBadge({ status, off }: { status: DeviceStatus; off?: boolean }) {
+  if (off && status === 'Down') {
+    return <span className="badge tone-unknown"><Icon name="minusCircle" size={14} />Desligado</span>;
+  }
   return (
     <span className={`badge tone-${deviceTone(status)}`}>
       <Icon name={ICONS[status]} size={14} />

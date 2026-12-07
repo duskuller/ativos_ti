@@ -204,6 +204,9 @@ public class Device : ITenantOwned
     public DeviceGroup? Group { get; set; }
     public DeviceState? State { get; set; }
     /// <summary>Este equipamento é um link (porta de entrada) da filial. Uma filial pode ter vários (principal/backup).</summary>
+    /// <summary>Pode ficar desligado (ex.: notebook): "Fora" vira "Desligado" (cinza), sem aviso e sem incidente de SLA.
+    /// Não vale para links.</summary>
+    public bool MayBeOff { get; set; }
     public bool IsLink { get; set; }
     /// <summary>
     /// Quando o equipamento virou link (null = desde sempre: links que já existiam antes desta coluna). Antes disso ele

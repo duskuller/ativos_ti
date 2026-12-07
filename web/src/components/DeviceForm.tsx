@@ -44,12 +44,12 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     uplinkSwitchId: device.uplinkSwitchId, uplinkPort: device.uplinkPort ?? '', isGateway: device.isGateway,
     groupId: device.groupId ?? null,
     linkProviderId: device.linkProviderId ?? null, linkRole: device.linkRole ?? 'Primary',
-    circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null,
+    circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null, mayBeOff: device.mayBeOff ?? false,
   } : {
     siteId: defaultSiteId ?? sites[0]?.id ?? '', name: '', sector: '', ip: '', category: 'Printer',
     method: 'Auto', tcpPort: DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
-    groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null,
+    groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null, mayBeOff: false,
   });
   const providers = useAsync(() => api.providers.list());
   // Criação rápida de operadora (só com o nome), sem sair do formulário.
@@ -69,7 +69,9 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
       // Troca a porta sugerida se o usuário ainda não tinha mudado a anterior.
       const prevDefault = DEFAULT_TCP_PORT[f.category] ?? null;
       const tcpPort = f.tcpPort == null || f.tcpPort === prevDefault ? DEFAULT_TCP_PORT[c] ?? null : f.tcpPort;
-      return { ...f, category: c, tcpPort };
+      // Notebook vai para casa e é desligado: sugere "Pode ficar desligado" (no cadastro novo).
+      const mayBeOff = !device && c !== f.category ? c === 'Notebook' : f.mayBeOff;
+      return { ...f, category: c, tcpPort, mayBeOff };
     });
   }
 
@@ -226,6 +228,9 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
       <div className="checks">
         <Check label="Crítico (gera aviso)" help="Avisa por e-mail/Teams quando cair e quando voltar." checked={form.isCritical} onChange={(v) => set('isCritical', v)} />
         <Check label="Link da filial (porta de entrada)" help="Se todos os links da filial caírem, ela fica LINK FORA." checked={form.isGateway} onChange={(v) => set('isGateway', v)} />
+        {!form.isGateway && (
+          <Check label="Pode ficar desligado" help="Para notebooks e similares: desligado fica cinza na TV, sem aviso e sem incidente de SLA." checked={!!form.mayBeOff} onChange={(v) => set('mayBeOff', v)} />
+        )}
         <Check label="Ativo" help="Desmarque para pausar o monitoramento." checked={form.enabled} onChange={(v) => set('enabled', v)} />
       </div>
       {form.isGateway && (

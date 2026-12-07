@@ -145,6 +145,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<DateTimeOffset?>("LinkSince")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("MayBeOff")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("MemoryLimit")
                         .HasColumnType("integer");
 

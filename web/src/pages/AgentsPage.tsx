@@ -37,6 +37,17 @@ export function AgentsPage() {
           <b> Sem agente, nada é monitorado.</b> Gere a chave aqui e use-a na instalação.
         </EmptyState>
       )}
+      {data && data.some((a) => a.outdated) && (
+        <div className="alert alert-warn" role="status">
+          <Icon name="alert" size={16} />
+          <span>
+            <b>{data.filter((a) => a.outdated).length === 1 ? '1 agente está' : `${data.filter((a) => a.outdated).length} agentes estão`} com versão antiga</b>
+            {' '}(a deste servidor é {data[0].latestVersion}). Baixe o <b>AtivosTI-Agente</b> da mesma versão em{' '}
+            <a href="https://github.com/duskuller/ativos_ti/releases" target="_blank" rel="noopener noreferrer">github.com/duskuller/ativos_ti/releases</a>,
+            extraia no computador do agente e rode <code>install-agent.ps1</code> sem parâmetros (mantém a chave).
+          </span>
+        </div>
+      )}
       {data && data.length > 0 && (
         <div className="table-wrap">
           <table className="table">
@@ -53,7 +64,10 @@ export function AgentsPage() {
                   <td className="strong">{a.name}</td>
                   <td className="mono muted">{a.keyPrefix}…</td>
                   <td title={fmtDateTime(a.lastSeen)}>{a.lastSeen ? fmtAgo(a.lastSeen, now) : '—'}</td>
-                  <td className="muted">{a.version ?? '—'}</td>
+                  <td className="muted">
+                    {a.version ?? '—'}
+                    {a.outdated && <span className="badge tone-warn" style={{ marginLeft: 8 }} title={`Versão ${a.latestVersion} disponível`}>Atualizar</span>}
+                  </td>
                   <td className="row-actions">
                     <button className="icon-btn danger" title="Excluir" aria-label={`Excluir ${a.name}`} onClick={() => remove(a.id, a.name)}><Icon name="trash" size={16} /></button>
                   </td>

@@ -149,6 +149,8 @@ export interface DeviceDto {
   status: DeviceStatus; reason: string | null; since: string | null;
   latencyMs: number | null; lossPercent: number | null; details: DeviceDetails | null;
   groupId: string | null;
+  /** Pode ficar desligado (notebook): "Fora" aparece como "Desligado", sem aviso e sem SLA. */
+  mayBeOff?: boolean;
   /** false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo. */
   monitored: boolean;
   /** Só links (isGateway = "é link da filial"): operadora, papel, circuito e velocidade. */
@@ -162,6 +164,8 @@ export interface DeviceInput {
   uplinkSwitchId?: string | null; uplinkPort?: string | null; isGateway: boolean;
   groupId?: string | null;
   linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
+  /** Pode ficar desligado (notebook). Ausente = notebook novo já vem marcado. */
+  mayBeOff?: boolean;
 }
 
 // ---- Operadoras ----
@@ -202,6 +206,8 @@ export interface ChannelTestResult { ok: boolean; error: string | null }
 // ---- Agentes ----
 export interface AgentDto {
   id: string; name: string; keyPrefix: string; lastSeen: string | null; version: string | null; online: boolean;
+  /** Versão mais antiga que a do servidor: atualizar o agente. */
+  outdated?: boolean; latestVersion?: string;
 }
 export interface AgentCreated { id: string; name: string; key: string }
 
