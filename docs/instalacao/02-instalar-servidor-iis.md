@@ -113,6 +113,17 @@ No final deve aparecer em verde **"Ativos TI instalado e respondendo!"**.
 
 Deu erro? Veja [Solução de problemas](07-solucao-de-problemas.md).
 
+## Passo 6 — Ligar o backup automático do banco
+
+Na pasta `banco` do pacote (ex.: `C:\Temp\AtivosTI-Servidor\banco`), no PowerShell como administrador:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\backup-database.ps1 -Schedule
+```
+
+Todo dia às 02:30 o banco é salvo em `C:\AtivosTI\backups` (guarda 14 dias). Copie essa pasta para fora do
+servidor (NAS, backup da empresa). Detalhes e como restaurar: [guia do PostgreSQL](../../deploy/postgres/README.md#backup-automático-recomendado).
+
 Próximos passos: [Instalar o agente](03-instalar-agente.md) → [Primeiro acesso e cadastros](04-primeiro-acesso.md).
 
 ---
@@ -167,7 +178,8 @@ O script **não sobrescreve** esse arquivo quando você roda de novo.
 
 ## Atualizar para uma versão nova
 
-1. **Backup do banco** antes (veja o [guia do PostgreSQL](../../deploy/postgres/README.md#backup-rápido)).
+1. **Backup do banco** antes: na pasta `C:\AtivosTI\scripts` (ou `banco` do pacote), rode
+   `powershell -ExecutionPolicy Bypass -File .\backup-database.ps1` (veja o [guia do PostgreSQL](../../deploy/postgres/README.md#backup-automático-recomendado)).
 2. Copie e extraia o novo `AtivosTI-Servidor.zip` (Passo 1).
 3. No PowerShell como administrador:
 
@@ -182,25 +194,60 @@ O script **não sobrescreve** esse arquivo quando você roda de novo.
 ## Ativar HTTPS no IIS (recomendado)
 
 Com HTTP, as senhas de login e a **chave dos agentes** passam abertas pela rede interna. Com HTTPS, tudo vai
-criptografado. Você precisa de um certificado para o nome do servidor (ex.: `ativosti.empresa.local`):
+criptografado.
 
-- **Da CA interna da empresa (melhor)**: peça à equipe do AD/Windows um certificado de "Servidor Web" para o
-  nome do Ativos TI. Os computadores do domínio já confiam nele (sem aviso no navegador e sem `-IgnoreTlsErrors`).
-- **Autoassinado (provisório)**: no PowerShell como administrador:
+### 1. Escolher o nome do servidor
+
+Use um nome fixo, por exemplo `ativosti.empresa.local`. Peça à equipe de rede/AD um registro **DNS** (tipo A)
+apontando esse nome para o IP do servidor. Teste em outro computador: `ping ativosti.empresa.local`.
+
+### 2. Conseguir o certificado para esse nome
+
+Escolha **uma** das opções:
+
+- **CA interna da empresa (AD CS) — melhor opção**: peça à equipe do AD/Windows um certificado do modelo
+  **"Servidor Web"** para o nome do passo 1. Os computadores do domínio já confiam nele: sem aviso no navegador
+  e sem `-IgnoreTlsErrors` nos agentes. Se você mesmo tiver acesso: no servidor, abra `certlm.msc` →
+  **Pessoal** → botão direito → **Todas as Tarefas** → **Solicitar Novo Certificado...** → modelo
+  **Servidor Web** → em *Nome comum* e *DNS* coloque o nome do passo 1.
+- **Certificado comprado** (ex.: de uma autoridade pública, para um nome de um domínio que a empresa tem, como
+  `ativosti.suaempresa.com.br`): a empresa que vende entrega um arquivo **.pfx** (com senha). Funciona em todos os
+  computadores, inclusive fora do domínio.
+- **Autoassinado (só provisório)**: no PowerShell como administrador:
   `New-SelfSignedCertificate -DnsName ativosti.empresa.local -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(3)`
   (o comando mostra a impressão digital). Navegadores mostram aviso e os agentes precisam de `-IgnoreTlsErrors`
-  — use só até conseguir o certificado da CA interna.
+  — use só até conseguir um dos certificados acima.
 
-Passos:
+### 3. Instalar o certificado e ativar no Ativos TI
 
 1. Certificado em .pfx? Importe em **Computador Local → Pessoal**: abra `certlm.msc` →
-   **Pessoal** → **Certificados** → botão direito → **Todas as Tarefas** → **Importar...**.
+   **Pessoal** → **Certificados** → botão direito → **Todas as Tarefas** → **Importar...** (digite a senha do .pfx).
 2. Abra o certificado → aba **Detalhes** → **Impressão digital** → copie o valor.
-3. Rode o script com `-CertificateThumbprint 'VALOR_COPIADO'` (junto com `-HostName`): ele cria a ligação HTTPS
-   (porta 443; outra com `-HttpsPort`) e libera a porta no firewall.
-4. Se a configuração já existia, edite `App:PublicUrl` para `https://...` e recicle o pool.
-5. Agentes: rode o `install-agent.ps1 -ServerUrl 'https://...'` de novo em cada um (certificado autoassinado:
-   acrescente `-IgnoreTlsErrors`, de forma **temporária**). Veja o [guia do agente](03-instalar-agente.md#usar-https).
+3. Na pasta do pacote do servidor, rode (PowerShell como administrador):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install-iis.ps1 -HostName ativosti.empresa.local -CertificateThumbprint 'VALOR_COPIADO'
+   ```
+
+   O script cria a ligação HTTPS (porta 443; outra com `-HttpsPort`), libera a porta no firewall e, se o Ativos TI
+   já estava instalado, troca o **endereço público** (`App:PublicUrl`, usado no link da TV e nos avisos) para
+   `https://ativosti.empresa.local`. A configuração restante é mantida.
+4. Abra `https://ativosti.empresa.local` no navegador: deve aparecer o cadeado, sem aviso.
+5. **Agentes**: em cada agente, rode de novo o instalador com o endereço novo (a chave é mantida):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install-agent.ps1 -ServerUrl 'https://ativosti.empresa.local'
+   ```
+
+   Só com certificado autoassinado, acrescente `-IgnoreTlsErrors`, de forma **temporária**. Veja o
+   [guia do agente](03-instalar-agente.md#usar-https). No menu **Agentes**, confira que todos ficam **online**.
+6. **TV**: copie o link de novo (**Configurações → Link da TV**) — o link novo já vem com `https://`.
+
+O HTTP continua respondendo (para não derrubar quem ainda usa o endereço antigo). Depois de entrar uma vez pelo
+`https://`, o navegador passa a usar sempre HTTPS (HSTS, já ligado por padrão em `Security:Hsts`).
+
+**Renovação**: certificados vencem (os da CA interna normalmente em 1 ou 2 anos). Antes de vencer, instale o novo
+e rode o passo 3 de novo com a impressão digital nova.
 
 ## Proteger os segredos guardados no banco (recomendado)
 

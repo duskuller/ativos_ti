@@ -244,6 +244,11 @@ Detalhes: [Usuários e login pelo AD](09-usuarios-e-ad.md).
   levado junto: instale o mesmo certificado (.pfx) ou digite de novo a senha do e-mail e os tokens na tela.
 - Servidor não inicia com erro "Security:KeyProtectionCertificate...": o certificado configurado não foi achado
   ou o pool/container não consegue ler a chave privada (veja os mesmos links).
+- Backup automático (Windows) não gerou arquivo: veja `C:\AtivosTI\backups\backup.log`. *"password authentication
+  failed"* = a senha do banco no `appsettings.Production.json` está errada; *"pg_dump.exe nao encontrado"* = reinstale o
+  PostgreSQL com *Command Line Tools*. Mudou a pasta do servidor? Rode `backup-database.ps1 -Schedule -ConfigPath ...` de novo.
+- Conferir se a tarefa existe: **Agendador de Tarefas** → **Biblioteca** → *AtivosTI - Backup do banco* (coluna
+  *Resultado da Última Execução* = `0x0` quando deu certo).
 
 ## Mapa sem imagem de fundo (cinza/preto)
 

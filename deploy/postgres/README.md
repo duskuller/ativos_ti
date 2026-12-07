@@ -63,16 +63,46 @@ A *connection string* fica assim (o `install-iis.ps1` monta para você):
 Host=localhost;Port=5432;Database=ativosti;Username=ativosti;Password=SUA_SENHA
 ```
 
-## Backup rápido
+## Backup automático (recomendado)
 
-```bat
-"C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U ativosti -h localhost -Fc -f C:\Backup\ativosti.dump ativosti
+Na pasta **`banco`** do pacote extraído, no **PowerShell como Administrador**, rode **uma vez**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\backup-database.ps1 -Schedule
 ```
 
-Restaurar (num banco vazio):
+Pronto: todo dia às **02:30** o Windows faz um backup do banco em **`C:\AtivosTI\backups`**
+(arquivos `ativosti-AAAAMMDD-HHMM.dump`) e apaga os com mais de **14 dias**. A senha do banco é lida do
+`appsettings.Production.json` do servidor — não é preciso digitar nada. A tarefa aparece no **Agendador de
+Tarefas** como **"AtivosTI - Backup do banco"** e os scripts ficam copiados em `C:\AtivosTI\scripts`.
 
-```bat
-"C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -U ativosti -h localhost -d ativosti --clean --if-exists C:\Backup\ativosti.dump
+- **Testar agora**: Agendador de Tarefas → **Biblioteca** → *AtivosTI - Backup do banco* → **Executar**, e veja o
+  arquivo novo em `C:\AtivosTI\backups`. O resultado de cada backup fica em `C:\AtivosTI\backups\backup.log`.
+- **Backup manual** (ex.: antes de atualizar): `powershell -ExecutionPolicy Bypass -File .\backup-database.ps1`
+- **Outro horário, outra pasta ou mais dias**:
+  `.\backup-database.ps1 -Schedule -At 23:00 -BackupPath D:\Backups\AtivosTI -KeepDays 30`
+- **Remover o agendamento**: `.\backup-database.ps1 -Unschedule`
+
+> **Importante:** um backup no mesmo disco não protege se o servidor for perdido. Copie a pasta de backups para
+> outro lugar (outro servidor, NAS, backup da empresa). A pasta fica acessível só para **Administradores** — os
+> backups têm os dados da empresa; trate-os como confidenciais.
+
+## Restaurar um backup
+
+> Substitui **todos** os dados atuais pelos do backup. Use só se precisar voltar no tempo ou num servidor novo.
+
+No **PowerShell como Administrador**:
+
+```powershell
+cd C:\AtivosTI\scripts
+powershell -ExecutionPolicy Bypass -File .\restore-database.ps1
 ```
 
-Dica: agende o backup no **Agendador de Tarefas** do Windows (diariamente).
+Sem parâmetros ele usa o backup **mais novo**; para outro, acrescente
+`-File C:\AtivosTI\backups\ativosti-20261201-0230.dump`. O script pede para digitar **RESTAURAR**, guarda uma
+cópia do banco atual (`antes-de-restaurar-....dump`), para o site, restaura e liga o site de novo.
+
+**Servidor novo**: instale o PostgreSQL e crie o banco (passos 1 e 2), rode o `install-iis.ps1` e depois o
+`restore-database.ps1 -File ...` com o backup copiado. Se você usa o
+[certificado que protege os segredos](../../docs/instalacao/02-instalar-servidor-iis.md#proteger-os-segredos-guardados-no-banco-recomendado),
+importe-o (.pfx) no servidor novo antes.

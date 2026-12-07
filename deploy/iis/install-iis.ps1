@@ -271,6 +271,14 @@ if (Test-Path $configFile) {
     try {
         $current = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($current.Demo -and $current.Demo.Enabled) { Warn 'Demo:Enabled esta true no appsettings.Production.json. Em producao deixe false!' }
+        # Ativando HTTPS numa instalacao existente (com -HostName ou -PublicUrl): troca a URL publica (link da TV e dos
+        # avisos) de http:// para https:// para nao precisar editar o arquivo a mao.
+        $askedUrl = $PSBoundParameters.ContainsKey('PublicUrl') -or ($CertificateThumbprint -and $HostName)
+        if ($askedUrl -and $current.App -and $current.App.PublicUrl -ne $PublicUrl -and $PublicUrl -like 'https://*') {
+            $current.App.PublicUrl = $PublicUrl
+            Write-Utf8NoBom $configFile ($current | ConvertTo-Json -Depth 10)
+            Ok "App:PublicUrl atualizado para $PublicUrl"
+        }
     } catch { Warn "Nao consegui ler $configFile ($($_.Exception.Message)). Confira se o JSON esta valido." }
 } else {
     # Senhas: parametro (desaconselhado: fica no historico) > variavel de ambiente > pergunta sem eco.
