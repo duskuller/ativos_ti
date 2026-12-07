@@ -199,8 +199,18 @@ Desenho: `docs/superpowers/specs/2026-12-04-operadoras-multi-link-design.md`.
 - **Limitações conhecidas**:
   - links **desativados** (ou fora de "O que monitorar") ficam fora da disponibilidade da filial e da operadora (não têm quedas
     gravadas e pareceriam sempre no ar); filial cujo **único** link está desativado sai do relatório de filiais;
-  - links não guardam **data de criação**: um backup cadastrado no meio do mês faz a filial parecer no ar na parte anterior desse
-    mês (no relatório desse mês, o backup "cobre" quedas do principal que aconteceram antes dele existir).
+  - incidente antigo (sem `LinkProviderId` gravado) de um link **excluído** não é atribuído a nenhuma operadora (a operadora vem
+    do link atual, que não existe mais); incidentes novos guardam o id da operadora e não dependem do link.
+- **Desde quando é link** (`Device.LinkSince`, migração `LinkSince`): gravado com a hora atual quando o equipamento passa a ser
+  link (cadastro do equipamento, `gatewayDeviceId` da filial antiga, importação do Zabbix) e apagado (null) quando deixa de
+  ser. null = "sempre foi link" (links que já existiam antes da coluna, convertidos e demonstração). No relatório:
+  - o link é medido a partir de `max(início do período medido, LinkSince)`; antes disso ele **não segura a filial** (conta como
+    fora na interseção), então quedas do principal antes de um backup existir continuam como filial fora;
+  - a filial é medida desde o link mais antigo dela (filial cujo único link foi marcado no meio do período: o tempo antes não
+    entra no denominador);
+  - na operadora, cada link entra com o seu próprio período (de `LinkSince` em diante) e quedas que terminaram antes de
+    `LinkSince` não contam (nem em quedas nem no tempo médio de reparo);
+  - desmarcar e marcar de novo recomeça a contagem (limitação aceita).
 
 ### Mostradores (03/12/2026, aprovado pelo dono)
 

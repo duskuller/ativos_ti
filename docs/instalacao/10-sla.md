@@ -129,9 +129,14 @@ As operadoras são cadastradas em **Configurações → Operadoras** (nome, tele
 
 - Um link **desativado** (ou com o tipo desmarcado em **O que monitorar**) não entra na disponibilidade. Se era o único link da
   filial, ela sai da aba **Filiais**.
-- O sistema não guarda a data em que o link foi cadastrado. Se você cadastrar um **backup no meio do mês**, o relatório desse
-  mês trata a filial como se já tivesse o backup desde o começo do mês (quedas do principal antes do cadastro do backup podem
-  não aparecer como filial fora). A partir do mês seguinte fica tudo certo.
+- Um link só conta **a partir do dia em que foi marcado como link** (caixa "Link da filial" no equipamento, filial antiga ou
+  importação do Zabbix). Se você cadastrar um **backup no meio do mês**, as quedas do principal antes disso continuam
+  aparecendo como filial fora, e a operadora do backup só é medida a partir desse dia. Uma filial cujo primeiro link foi
+  marcado no meio do mês é medida a partir desse dia (o tempo antes não conta nem como fora, nem como no ar).
+- Links que **já existiam antes desta atualização** contam como se sempre tivessem sido links. Desmarcar e marcar de novo
+  "Link da filial" recomeça a contagem desse link no dia em que foi marcado de novo.
+- Queda antiga (de antes do cadastro de operadoras) de um link que depois foi **excluído** não é atribuída a nenhuma
+  operadora (não há mais de onde saber qual era); as quedas novas guardam a operadora e continuam aparecendo.
 
 ## Perguntas comuns
 

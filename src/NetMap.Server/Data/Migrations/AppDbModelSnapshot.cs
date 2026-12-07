@@ -142,6 +142,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<int>("LinkRole")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("LinkSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("MemoryLimit")
                         .HasColumnType("integer");
 

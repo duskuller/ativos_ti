@@ -619,6 +619,52 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task Backup_added_later_does_not_hide_earlier_site_downtime()
+    {
+        if (fx.ConnectionString is null) return;
+        var m = await SeedMultiAsync();
+        var w = m.W;
+        // Backup (Claro) só virou link no dia 10: antes disso não segura a filial nem conta para a Claro.
+        var since = Local(2026, 11, 10, 0);
+        using (var scope = fx.Services!.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<AppDb>().Devices.Where(d => d.Id == m.L2)
+                .ExecuteUpdateAsync(x => x.SetProperty(d => d.LinkSince, since));
+        await AddAsync(Down(w, w.Gateway, Local(2026, 11, 1, 10), Local(2026, 11, 1, 12)),
+            // queda do backup antes de ser link: não conta para a Claro
+            Down(w, m.L2, Local(2026, 11, 5, 10), Local(2026, 11, 5, 11)),
+            Down(w, m.L2, Local(2026, 11, 20, 10), Local(2026, 11, 20, 13)));
+
+        var r = await BuildAsync(w.Tenant, Nov1, Nov30);
+        var site = Assert.Single(r.Sites);
+        Assert.Equal(120, site.DownMinutes); // a queda do dia 1 continua (o backup não existia)
+        var month = TimeSpan.FromDays(30);
+        Assert.Equal(SlaRules.AvailabilityPercent(month, TimeSpan.FromHours(2), TimeSpan.Zero), site.AvailabilityPercent);
+
+        var claro = r.Providers.Single(p => p.Provider == "Claro");
+        Assert.Equal(SlaRules.AvailabilityPercent(Local(2026, 12, 1, 0) - since, TimeSpan.FromHours(3), TimeSpan.Zero), claro.AvailabilityPercent);
+        Assert.Equal((1, 180.0), (claro.Outages, claro.AvgRepairMinutes!.Value));
+        var vivo = r.Providers.Single(p => p.Provider == "Vivo");
+        Assert.Equal(SlaRules.AvailabilityPercent(month, TimeSpan.FromHours(2), TimeSpan.Zero), vivo.AvailabilityPercent);
+    }
+
+    [Fact]
+    public async Task Single_link_marked_mid_period_is_measured_from_then()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        var since = Local(2026, 11, 16, 0);
+        using (var scope = fx.Services!.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<AppDb>().Devices.Where(d => d.Id == w.Gateway)
+                .ExecuteUpdateAsync(x => x.SetProperty(d => d.LinkSince, since));
+        await AddAsync(Down(w, w.Gateway, Local(2026, 11, 2, 10), Local(2026, 11, 2, 12)), // antes de ser link
+            Down(w, w.Gateway, Local(2026, 11, 20, 10), Local(2026, 11, 20, 11)));
+        var r = await BuildAsync(w.Tenant, Nov1, Nov30);
+        var site = Assert.Single(r.Sites);
+        Assert.Equal(60, site.DownMinutes);
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromDays(15), TimeSpan.FromHours(1), TimeSpan.Zero), site.AvailabilityPercent);
+    }
+
+    [Fact]
     public async Task Provider_sums_each_link_across_sites()
     {
         if (fx.ConnectionString is null) return;

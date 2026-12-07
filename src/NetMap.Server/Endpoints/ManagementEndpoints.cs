@@ -267,27 +267,9 @@ public static class ManagementEndpoints
             return list.Select(p => ToDto(p, counts.GetValueOrDefault(p.Id))).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
         });
 
-        admin.MapPost("/providers", async (ProviderInput input, AppDb db, ClaimsPrincipal u) =>
-        {
-            var existing = await db.LinkProviders.Select(p => p.Name).ToListAsync();
-            if (ProviderRules.Validate(input, existing) is { } err) return Problem(err);
-            var p = new LinkProvider { TenantId = Tenant(u) };
-            ApplyProvider(p, input);
-            db.LinkProviders.Add(p);
-            await db.SaveChangesAsync();
-            return Results.Ok(ToDto(p, 0));
-        });
+        admin.MapPost("/providers", (ProviderInput input, AppDb db, ClaimsPrincipal u) => CreateProviderAsync(db, Tenant(u), input));
 
-        admin.MapPut("/providers/{id:guid}", async (Guid id, ProviderInput input, AppDb db) =>
-        {
-            var p = await db.LinkProviders.FirstOrDefaultAsync(x => x.Id == id);
-            if (p is null) return Results.NotFound();
-            var existing = await db.LinkProviders.Where(x => x.Id != id).Select(x => x.Name).ToListAsync();
-            if (ProviderRules.Validate(input, existing) is { } err) return Problem(err);
-            ApplyProvider(p, input);
-            await db.SaveChangesAsync();
-            return Results.Ok(ToDto(p, await db.Devices.CountAsync(d => d.IsLink && d.LinkProviderId == id)));
-        });
+        admin.MapPut("/providers/{id:guid}", (Guid id, ProviderInput input, AppDb db) => UpdateProviderAsync(db, id, input));
 
         admin.MapDelete("/providers/{id:guid}", async (Guid id, AppDb db) =>
             await ProviderRules.DeleteAsync(db, id) == 0 ? Results.NotFound() : Results.NoContent());
@@ -412,6 +394,7 @@ public static class ManagementEndpoints
                     // Categoria "Link" (sugerida pelo nome/template ou escolhida na tela) = link da filial: entra como
                     // principal e sem operadora (a TI escolhe a operadora depois no cadastro do equipamento).
                     IsLink = d.Category == DeviceCategory.Link, LinkRole = LinkRole.Primary,
+                    LinkSince = d.Category == DeviceCategory.Link ? DateTimeOffset.UtcNow : null,
                 });
                 imported.Add(d.HostId);
                 devicesCreated++;
@@ -422,7 +405,7 @@ public static class ManagementEndpoints
         });
 
         // ---------- Histórico ----------
-        admin.MapGet("/outages", async (int? days, AppDb db) =>
+        admin.MapGet("/outages", async (int? days, AppDb db, ClaimsPrincipal u) =>
         {
             var period = TimeSpan.FromDays(Math.Clamp(days ?? 30, 1, 365));
             var now = DateTimeOffset.UtcNow;
@@ -446,16 +429,7 @@ public static class ManagementEndpoints
                 };
             }).ToList();
 
-            // Disponibilidade = tempo sem queda do link principal (porta de entrada) da unidade no período.
-            var links = new SiteLinks(devices.Values.Where(d => d.IsLink), _ => true);
-            var availability = sites.Where(s => links.PrimaryLinkId(s.Id) != null).OrderBy(s => s.Name).Select(s =>
-            {
-                var gw = links.PrimaryLinkId(s.Id);
-                var down = outages.Where(o => o.DeviceId == gw && o.Status == DeviceStatus.Down)
-                    .Sum(o => ((o.EndedAt ?? now) - (o.StartedAt < from ? from : o.StartedAt)).TotalSeconds);
-                var pct = Math.Round(100 * (1 - down / period.TotalSeconds), 2);
-                return new { SiteId = s.Id, SiteName = s.Name, Percent = Math.Clamp(pct, 0, 100) };
-            }).ToList();
+            var availability = await LinkAvailabilityAsync(db, Tenant(u), from, now);
             return Results.Ok(new { items, availability });
         });
 
@@ -553,14 +527,18 @@ public static class ManagementEndpoints
         site.Longitude = i.Longitude;
         site.IsHeadquarters = i.IsHeadquarters;
         // Compatibilidade (formulário antigo): o equipamento indicado vira link da filial; os outros links continuam.
-        if (i.GatewayDeviceId is { } g && await db.Devices.FirstOrDefaultAsync(d => d.Id == g && d.SiteId == site.Id) is { } gw)
+        if (i.GatewayDeviceId is { } g && await db.Devices.FirstOrDefaultAsync(d => d.Id == g && d.SiteId == site.Id) is { } gw
+            && !gw.IsLink)
+        {
             gw.IsLink = true;
+            gw.LinkSince = DateTimeOffset.UtcNow;
+        }
         if (i.IsHeadquarters)
             await db.Sites.Where(s => s.Id != site.Id && s.IsHeadquarters)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsHeadquarters, false));
     }
 
-    private static async Task<IResult?> ApplyAsync(AppDb db, Device d, DeviceInput i)
+    internal static async Task<IResult?> ApplyAsync(AppDb db, Device d, DeviceInput i)
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome do equipamento.");
         var ip = i.Ip?.Trim() ?? "";
@@ -588,7 +566,10 @@ public static class ManagementEndpoints
         d.UplinkPort = string.IsNullOrWhiteSpace(i.UplinkPort) ? null : i.UplinkPort.Trim();
         if (i.GroupId is { } gid && !await db.DeviceGroups.AnyAsync(g => g.Id == gid)) return Problem("Grupo não encontrado.");
         d.GroupId = i.GroupId;
-        d.IsLink = i.IsGateway; // "porta de entrada" = link da filial (pode haver vários)
+        // "porta de entrada" = link da filial (pode haver vários). LinkSince: desde quando é link (relatório de SLA).
+        if (i.IsGateway && !d.IsLink) d.LinkSince = DateTimeOffset.UtcNow;
+        else if (!i.IsGateway) d.LinkSince = null;
+        d.IsLink = i.IsGateway;
         if (i.IsGateway)
         {
             if (ProviderRules.ValidateLinkFields(i.CircuitId, i.BandwidthMbps) is { } linkErr) return Problem(linkErr);
@@ -615,6 +596,74 @@ public static class ManagementEndpoints
         var provider = (primary is { } p ? links.ProviderName(p) : null) ?? s.LinkProvider;
         return new(s.Id, s.Name, s.City, s.State, s.Address, s.Latitude, s.Longitude,
             s.IsHeadquarters, primary, count, provider);
+    }
+
+    internal sealed record SiteAvailability(Guid SiteId, string SiteName, double Percent);
+
+    /// <summary>
+    /// Disponibilidade do link por filial (Histórico), igual ao relatório de SLA: só links MONITORADOS; a filial fica
+    /// fora quando TODOS os links estão fora; cada link conta desde que virou link (a filial, desde o link mais antigo).
+    /// Diferente do relatório, não desconta períodos sem monitoramento.
+    /// </summary>
+    internal static async Task<List<SiteAvailability>> LinkAvailabilityAsync(AppDb db, Guid tenantId, DateTimeOffset from, DateTimeOffset now)
+    {
+        var links = await LoadLinksAsync(db, tenantId, null);
+        var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync();
+        var withLinks = sites.Where(s => links.LinksOf(s.Id).Count > 0).ToList();
+        var ids = withLinks.SelectMany(s => links.LinksOf(s.Id)).Select(d => d.Id).ToList();
+        var outages = await db.Outages.AsNoTracking()
+            .Where(o => o.TenantId == tenantId && o.Status == DeviceStatus.Down && ids.Contains(o.DeviceId)
+                        && o.StartedAt < now && (o.EndedAt == null || o.EndedAt > from))
+            .ToListAsync();
+        var down = outages.GroupBy(o => o.DeviceId)
+            .ToDictionary(g => g.Key, g => Intervals.Merge(g.Select(o => new Interval(o.StartedAt, o.EndedAt ?? now))));
+        return withLinks.OrderBy(s => s.Name).Select(s =>
+        {
+            var l = links.LinksOf(s.Id);
+            var siteStart = l.Min(d => Intervals.LinkStart(from, d.LinkSince));
+            var allDown = Intervals.SiteDown(
+                l.Select(d => (down.GetValueOrDefault(d.Id) ?? [], Intervals.LinkStart(from, d.LinkSince))).ToList(), siteStart);
+            var period = now - siteStart;
+            var pct = period <= TimeSpan.Zero ? 100
+                : Math.Round(100 * (1 - Intervals.Overlap(siteStart, now, allDown) / period), 2);
+            return new SiteAvailability(s.Id, s.Name, Math.Clamp(pct, 0, 100));
+        }).ToList();
+    }
+
+    internal static async Task<IResult> CreateProviderAsync(AppDb db, Guid tenantId, ProviderInput input)
+    {
+        var existing = await db.LinkProviders.Select(p => p.Name).ToListAsync();
+        if (ProviderRules.Validate(input, existing) is { } err) return Problem(err);
+        var p = new LinkProvider { TenantId = tenantId };
+        ApplyProvider(p, input);
+        db.LinkProviders.Add(p);
+        if (!await SaveProviderAsync(db)) return Problem(ProviderRules.DuplicateName);
+        return Results.Ok(ToDto(p, 0));
+    }
+
+    internal static async Task<IResult> UpdateProviderAsync(AppDb db, Guid id, ProviderInput input)
+    {
+        var p = await db.LinkProviders.FirstOrDefaultAsync(x => x.Id == id);
+        if (p is null) return Results.NotFound();
+        var existing = await db.LinkProviders.Where(x => x.Id != id).Select(x => x.Name).ToListAsync();
+        if (ProviderRules.Validate(input, existing, currentName: p.Name) is { } err) return Problem(err);
+        ApplyProvider(p, input);
+        if (!await SaveProviderAsync(db)) return Problem(ProviderRules.DuplicateName);
+        return Results.Ok(ToDto(p, await db.Devices.CountAsync(d => d.IsLink && d.LinkProviderId == id)));
+    }
+
+    /// <summary>Grava; false = outro pedido criou/renomeou ao mesmo tempo uma operadora com o mesmo nome (índice único).</summary>
+    private static async Task<bool> SaveProviderAsync(AppDb db)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex) when (ProviderRules.IsUniqueViolation(ex))
+        {
+            return false;
+        }
     }
 
     private static void ApplyProvider(LinkProvider p, ProviderInput i)

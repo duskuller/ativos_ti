@@ -205,6 +205,11 @@ public class Device : ITenantOwned
     public DeviceState? State { get; set; }
     /// <summary>Este equipamento é um link (porta de entrada) da filial. Uma filial pode ter vários (principal/backup).</summary>
     public bool IsLink { get; set; }
+    /// <summary>
+    /// Quando o equipamento virou link (null = desde sempre: links que já existiam antes desta coluna). Antes disso ele
+    /// não segura a filial no relatório de SLA nem conta para a operadora. Volta a null quando deixa de ser link.
+    /// </summary>
+    public DateTimeOffset? LinkSince { get; set; }
     /// <summary>Operadora do link (cadastro de operadoras). Só faz sentido com <see cref="IsLink"/>.</summary>
     public Guid? LinkProviderId { get; set; }
     public LinkProvider? LinkProvider { get; set; }

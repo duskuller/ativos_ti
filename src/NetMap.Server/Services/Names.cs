@@ -67,13 +67,19 @@ public static class ProviderRules
     public const double MinRepairHours = 0.25, MaxRepairHours = 720;
     public const int MinBandwidth = 1, MaxBandwidth = 100000;
 
-    public static string? Validate(ProviderInput input, IEnumerable<string> otherNames)
+    public const string DuplicateName = "Já existe uma operadora com esse nome";
+
+    /// <param name="currentName">
+    /// Nome atual (edição). Se o nome não mudou, não verifica repetição: a migração pode ter criado nomes quase iguais
+    /// ("Telefônica" e "Telefonica") e a TI precisa conseguir editar os outros campos.
+    /// </param>
+    public static string? Validate(ProviderInput input, IEnumerable<string> otherNames, string? currentName = null)
     {
         var n = SiteNames.Clean(input.Name);
         if (n.Length == 0) return "Informe um nome";
         if (n.Length > MaxName) return $"Use no máximo {MaxName} caracteres";
         var key = SiteNames.Normalize(n);
-        if (otherNames.Any(o => SiteNames.Normalize(o) == key)) return "Já existe uma operadora com esse nome";
+        if ((currentName is null || n != SiteNames.Clean(currentName)) && otherNames.Any(o => SiteNames.Normalize(o) == key)) return DuplicateName;
         if (Trim(input.SupportPhone)?.Length > MaxPhone) return $"Telefone: use no máximo {MaxPhone} caracteres";
         if (Trim(input.SupportEmail) is { } e && (e.Length > MaxEmail || !ValidEmail(e))) return "E-mail do suporte inválido";
         if (Trim(input.ContractNumber)?.Length > MaxContract) return $"Contrato: use no máximo {MaxContract} caracteres";
@@ -89,6 +95,10 @@ public static class ProviderRules
         if (bandwidthMbps is { } b && (b < MinBandwidth || b > MaxBandwidth)) return "Velocidade entre 1 e 100000 Mb";
         return null;
     }
+
+    /// <summary>Violação de índice único no PostgreSQL (23505): outro pedido gravou o mesmo nome ao mesmo tempo.</summary>
+    public static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
 
     public static string? Trim(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

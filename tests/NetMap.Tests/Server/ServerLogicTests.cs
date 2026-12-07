@@ -247,6 +247,16 @@ public class ProviderRulesTests
     }
 
     [Fact]
+    public void Unchanged_name_skips_duplicate_check()
+    {
+        // Migração deixou "Telefônica" e "Telefonica": editar a "Telefonica" sem mudar o nome tem de funcionar.
+        Assert.Null(ProviderRules.Validate(P(" Telefonica "), ["Telefônica"], currentName: "Telefonica"));
+        // Renomear para um nome quase igual ao de outra continua barrado.
+        Assert.Equal(ProviderRules.DuplicateName, ProviderRules.Validate(P("Telefonica"), ["Telefônica"], currentName: "Vivo"));
+        Assert.Equal(ProviderRules.DuplicateName, ProviderRules.Validate(P("TELEFONICA"), ["Telefônica"], currentName: "Telefonica"));
+    }
+
+    [Fact]
     public void Contact_and_contract_rules()
     {
         Assert.Equal("E-mail do suporte inválido", ProviderRules.Validate(P(email: "x"), []));

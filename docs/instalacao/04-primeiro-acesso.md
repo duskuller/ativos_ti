@@ -196,4 +196,5 @@ Como usar na TV: [passo 6](06-tv-modo-painel.md).
 ## Histórico
 
 Menu **Histórico**: lista as quedas com início, fim e duração, e a **disponibilidade (%)**
-do link de cada filial no período.
+do link de cada filial no período. Com principal e backup, a filial só conta como fora quando **todos** os links
+monitorados estão fora ao mesmo tempo (links desativados não entram).

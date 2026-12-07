@@ -88,6 +88,10 @@ de cobrar desconto. O usuário pediu as duas coisas: um **cadastro de operadoras
 - Disponibilidade:
   - **da filial** = tempo com **pelo menos um** link no ar (a filial funcionando);
   - **da operadora** = tempo de cada link dela no ar, somando os links dessa operadora.
+  - cada link conta só a partir do dia em que foi marcado como link (`Device.LinkSince`; null = sempre foi link). Detalhes em
+    `2026-12-03-sla-design.md`.
+  - Histórico (`GET /api/outages`): a disponibilidade por filial segue a mesma regra (links monitorados, todos fora ao mesmo
+    tempo, desde `LinkSince`), sem descontar períodos sem monitoramento.
 - Relatório (tela SLA → Operadoras, versão para imprimir e e-mail mensal):
   - cada operadora mostra nome, contato, contrato e "prazo do contrato";
   - "Reparos fora do prazo" usa o prazo do contrato quando preenchido; senão usa o prazo de SLA do nível;

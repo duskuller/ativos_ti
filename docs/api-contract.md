@@ -121,12 +121,15 @@ LinkRole = "Primary" | "Backup"   // Principal | Backup (só cadastro: não diz 
 ```
 `isGateway: true` = o equipamento é um **link da filial** ("Link da filial" na tela; nome antigo "porta de entrada"). Uma filial
 pode ter vários. Os campos de link só valem com `isGateway: true`; com `false` são limpos (sem operadora, `Primary`, sem circuito e
-velocidade). Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
+velocidade). Ao marcar `isGateway` o servidor guarda desde quando o equipamento é link (não exposto; usado no relatório de SLA e
+no Histórico); ao desmarcar, apaga. Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
 
 ## Operadoras (Configurações → Operadoras) — Admin
 - `GET /api/providers` → `ProviderDto[]` (por nome)
 - `POST /api/providers` `ProviderInput` → `ProviderDto`; `PUT /api/providers/{id}` `ProviderInput` → `ProviderDto` | `400 {error}` | `404`
 - `DELETE /api/providers/{id}` → `204` | `404` — os links dela ficam "sem operadora"; incidentes antigos não mudam.
+  Nome repetido (inclusive dois pedidos ao mesmo tempo) → `400 {error: "Já existe uma operadora com esse nome"}`. Editar sem mudar
+  o nome não verifica repetição (nomes quase iguais vindos da migração, como "Telefônica" e "Telefonica", continuam editáveis).
 ```ts
 ProviderDto { id; name; supportPhone: string|null; supportEmail: string|null; contractNumber: string|null;
   contractRepairHours: number|null; notes: string|null; linkCount: number /* links que usam a operadora */ }
@@ -324,7 +327,10 @@ leitura de um equipamento (estado ainda desconhecido) nunca abre incidente; inci
 - `GET /api/outages?days=30` →
 ```ts
 { items: { id; siteName; deviceName; ip; category; status; reason; startedAt; endedAt: string|null; durationSeconds: number }[];
-  availability: { siteId; siteName; percent: number }[] }   // disponibilidade do link principal da unidade no período
+  availability: { siteId; siteName; percent: number }[] }
+// availability: só filiais com link MONITORADO. % = tempo em que pelo menos um link monitorado estava no ar (filial fora =
+// todos os links fora ao mesmo tempo), cada link contando desde que virou link (a filial, desde o link mais antigo).
+// Não desconta períodos sem monitoramento (o relatório de SLA desconta).
 ```
 
 ## Configurações

@@ -112,8 +112,8 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var earliest = candidates.Count > 0 && candidates.Min(i => i.StartedAt) < loadStart ? candidates.Min(i => i.StartedAt) : loadStart;
         var gaps = await db.MonitoringGaps.AsNoTracking()
             .Where(g => g.TenantId == tenantId && (g.EndedAt == null || g.EndedAt > earliest)).ToListAsync(ct);
-        var pauses = Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
-        var unmonitored = Overlap(periodStart, availEnd, pauses);
+        var pauses = Intervals.Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
+        var unmonitored = Intervals.Overlap(periodStart, availEnd, pauses);
 
         var evaluated = new List<Evaluated>(candidates.Count);
         foreach (var i in candidates)
@@ -189,38 +189,47 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                         && o.StartedAt < availEnd && (o.EndedAt == null || o.EndedAt > periodStart))
             .ToListAsync(ct);
         var downByLink = outages.GroupBy(o => o.DeviceId)
-            .ToDictionary(g => g.Key, g => Merge(g.Select(o => new Interval(o.StartedAt, o.EndedAt ?? now))));
+            .ToDictionary(g => g.Key, g => Intervals.Merge(g.Select(o => new Interval(o.StartedAt, o.EndedAt ?? now))));
         List<Interval> DownOf(Guid deviceId) => downByLink.GetValueOrDefault(deviceId) ?? [];
 
-        // Período medido da disponibilidade: [availStart, availEnd). Pode ser ≤ 0 (monitoramento começou depois) → "—".
-        var period = availEnd - availStart;
-        var availUnmonitored = period > TimeSpan.Zero ? Overlap(availStart, availEnd, pauses) : TimeSpan.Zero;
+        // Período medido da disponibilidade: [início, availEnd). Pode ser ≤ 0 (monitoramento começou depois) → "—".
         var allowedStart = availStart < periodEnd ? availStart : periodEnd;
-        var fullPeriod = periodEnd - allowedStart;
-        var fullUnmonitored = Overlap(allowedStart, periodEnd, pauses);
         // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
-        TimeSpan MeasuredDown(List<Interval> down) => period <= TimeSpan.Zero ? TimeSpan.Zero
-            : Overlap(availStart, availEnd, down) - Overlap(availStart, availEnd, Intersect(down, pauses));
+        // Cada link é medido a partir do dia em que virou link (LinkSince; null = desde sempre).
+        TimeSpan MeasuredDown(DateTimeOffset start, List<Interval> down) => availEnd - start <= TimeSpan.Zero ? TimeSpan.Zero
+            : Intervals.Overlap(start, availEnd, down) - Intervals.Overlap(start, availEnd, Intervals.Intersect(down, pauses));
+        TimeSpan Measured(DateTimeOffset start) => availEnd > start ? availEnd - start : TimeSpan.Zero;
+        TimeSpan Unmonitored(DateTimeOffset start) => availEnd > start ? Intervals.Overlap(start, availEnd, pauses) : TimeSpan.Zero;
+        DateTimeOffset LinkStart(Device l) => Intervals.LinkStart(availStart, l.LinkSince);
 
         var siteDown = new Dictionary<Guid, TimeSpan>();
+        TimeSpan sitePeriods = TimeSpan.Zero, siteUnmonitored = TimeSpan.Zero;
         var siteRows = siteLinks.Select(x =>
         {
-            // Filial fora = TODOS os links monitorados fora ao mesmo tempo (interseção das quedas).
-            var allDown = x.Links.Skip(1).Aggregate(DownOf(x.Links[0].Id), (acc, l) => Intersect(acc, DownOf(l.Id)));
-            var down = MeasuredDown(allDown);
+            // Filial fora = TODOS os links monitorados fora ao mesmo tempo (interseção das quedas). Um link marcado
+            // depois não segura a filial antes de existir; a filial é medida desde o link mais antigo.
+            var siteStart = x.Links.Min(LinkStart);
+            var allDown = Intervals.SiteDown(x.Links.Select(l => (DownOf(l.Id), LinkStart(l))).ToList(), siteStart);
+            var down = MeasuredDown(siteStart, allDown);
+            var per = Measured(siteStart);
+            var unmon = Unmonitored(siteStart);
             siteDown[x.Site.Id] = down;
+            sitePeriods += per;
+            siteUnmonitored += unmon;
+            var budgetStart = siteStart > allowedStart ? (siteStart < periodEnd ? siteStart : periodEnd) : allowedStart;
             var names = x.Links.Select(l => RefOf(l, x.Site)?.Name).OfType<string>()
                 .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
             return new SlaSiteRow(x.Site.Id, x.Site.Name, names.Count > 0 ? string.Join(" + ", names) : null,
-                Availability(period, down, availUnmonitored), settings.AvailabilityTargetPercent, Minutes(down),
-                Minutes(SlaRules.AllowedDowntime(fullPeriod - fullUnmonitored, settings.AvailabilityTargetPercent)));
+                Availability(per, down, unmon), settings.AvailabilityTargetPercent, Minutes(down),
+                Minutes(SlaRules.AllowedDowntime(periodEnd - budgetStart - Intervals.Overlap(budgetStart, periodEnd, pauses),
+                    settings.AvailabilityTargetPercent)));
         }).ToList();
 
         var totalDown = siteDown.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
-        var availability = Availability(period * siteLinks.Count, totalDown, availUnmonitored * siteLinks.Count); // sem filiais com link: null
+        var availability = siteLinks.Count == 0 ? null : Availability(sitePeriods, totalDown, siteUnmonitored); // sem filiais com link: null
 
-        // Operadoras: cada link conta separado (por link, não por filial). Aparecem as que têm link monitorado ou
-        // incidente contado no período.
+        // Operadoras: cada link conta separado (por link, não por filial), medido desde que virou link. Aparecem as que
+        // têm link monitorado ou incidente contado no período.
         var linkRows = siteLinks.SelectMany(x => x.Links.Select(l => (SiteId: x.Site.Id, Link: l, Ref: RefOf(l, x.Site))))
             .Where(r => r.Ref is not null).ToList();
         var operadora = counted.Where(e => e.Incident.Cause == SlaCause.Operadora)
@@ -231,8 +240,13 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         {
             var mine = linkRows.Where(r => r.Ref!.Key == p.Key).ToList();
             var ids = mine.Select(r => r.Link.Id).ToHashSet();
-            var down = mine.Aggregate(TimeSpan.Zero, (a, r) => a + MeasuredDown(DownOf(r.Link.Id)));
-            var provOutages = outages.Where(o => ids.Contains(o.DeviceId)).ToList();
+            var down = mine.Aggregate(TimeSpan.Zero, (a, r) => a + MeasuredDown(LinkStart(r.Link), DownOf(r.Link.Id)));
+            var per = mine.Aggregate(TimeSpan.Zero, (a, r) => a + Measured(LinkStart(r.Link)));
+            var unmon = mine.Aggregate(TimeSpan.Zero, (a, r) => a + Unmonitored(LinkStart(r.Link)));
+            // Quedas de antes de o equipamento virar link não são da operadora.
+            var sinceOf = mine.ToDictionary(r => r.Link.Id, r => r.Link.LinkSince);
+            var provOutages = outages.Where(o => ids.Contains(o.DeviceId)
+                && !(sinceOf[o.DeviceId] is { } ls && (o.EndedAt ?? now) <= ls)).ToList();
             var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
             var contract = p.Registered?.ContractRepairHours;
             // Fora do prazo: com prazo de contrato preenchido, ele substitui o prazo do SLA (tempo corrido);
@@ -242,7 +256,7 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                     ? (x.Eval.Incident.EndedAt ?? now) - x.Eval.Incident.StartedAt > TimeSpan.FromHours(h)
                     : IsLate(x.Eval)));
             return new SlaProviderRow(p.Name, mine.Select(r => r.SiteId).Distinct().Count(),
-                Availability(period * ids.Count, down, availUnmonitored * ids.Count),
+                ids.Count == 0 ? null : Availability(per, down, unmon),
                 provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null, late,
                 p.Registered?.Id, ids.Count, p.Registered?.SupportPhone, p.Registered?.SupportEmail,
                 p.Registered?.ContractNumber, contract);
@@ -305,7 +319,7 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var earliest = open.Min(i => i.StartedAt);
         var gaps = await db.MonitoringGaps.AsNoTracking()
             .Where(g => g.TenantId == tenantId && (g.EndedAt == null || g.EndedAt > earliest)).ToListAsync(ct);
-        var pauses = Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
+        var pauses = Intervals.Merge(gaps.Select(g => new Interval(g.StartedAt, g.EndedAt ?? now)));
 
         var siteIds = open.Select(i => i.SiteId).Distinct().ToList();
         var siteNames = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId && siteIds.Contains(s.Id))
@@ -391,47 +405,5 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         // Fusos que pulam a meia-noite (horário de verão): usa o primeiro instante válido.
         while (tz.IsInvalidTime(local)) local = local.AddMinutes(30);
         return new DateTimeOffset(local, tz.GetUtcOffset(local)).ToUniversalTime();
-    }
-
-    /// <summary>Une intervalos sobrepostos, ordenados.</summary>
-    private static List<Interval> Merge(IEnumerable<Interval> items)
-    {
-        var result = new List<Interval>();
-        foreach (var i in items.Where(i => i.End > i.Start).OrderBy(i => i.Start))
-        {
-            if (result.Count > 0 && i.Start <= result[^1].End)
-            {
-                if (i.End > result[^1].End) result[^1] = result[^1] with { End = i.End };
-            }
-            else result.Add(i);
-        }
-        return result;
-    }
-
-    /// <summary>Interseção de duas listas já unidas (ordenadas, sem sobreposição).</summary>
-    private static List<Interval> Intersect(List<Interval> a, List<Interval> b)
-    {
-        var result = new List<Interval>();
-        foreach (var x in a)
-            foreach (var y in b)
-            {
-                var s = x.Start > y.Start ? x.Start : y.Start;
-                var e = x.End < y.End ? x.End : y.End;
-                if (e > s) result.Add(new Interval(s, e));
-            }
-        return Merge(result);
-    }
-
-    /// <summary>Tempo de uma lista unida que cai dentro de [start, end).</summary>
-    private static TimeSpan Overlap(DateTimeOffset start, DateTimeOffset end, List<Interval> merged)
-    {
-        var total = TimeSpan.Zero;
-        foreach (var i in merged)
-        {
-            var s = i.Start > start ? i.Start : start;
-            var e = i.End < end ? i.End : end;
-            if (e > s) total += e - s;
-        }
-        return total;
     }
 }
