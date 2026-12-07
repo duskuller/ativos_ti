@@ -26,7 +26,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         var links = await SiteLinks.LoadAsync(db, tenantId, siteIds, scope, ct);
         var gatewayIds = siteIds.SelectMany(links.AllLinksOf).Select(l => l.Id).ToList();
         var gatewayStates = await db.DeviceStates.Where(s => gatewayIds.Contains(s.DeviceId))
-            .ToDictionaryAsync(s => s.DeviceId, s => s.Status, ct);
+            .ToDictionaryAsync(s => s.DeviceId, s => (s.Status, s.Since), ct);
 
         var now = DateTimeOffset.UtcNow;
 
@@ -68,8 +68,106 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             now, ct);
         await db.SaveChangesAsync(ct);
 
-        foreach (var c in changes) QueueNotification(tenantId, c, sites, links, gatewayStates, now);
+        // Status combinado dos links de cada filial antes e depois do lote inteiro (vários links podem mudar juntos).
+        var linksBefore = new Dictionary<Guid, DeviceStatus?>();
+        var linksAfter = new Dictionary<Guid, DeviceStatus?>();
+        foreach (var siteId in siteIds)
+        {
+            linksBefore[siteId] = links.Combined(siteId, id => gatewayStates.TryGetValue(id, out var b) ? b.Status : null);
+            linksAfter[siteId] = links.Combined(siteId, id => devices.TryGetValue(id, out var ld) && ld.State is { } st
+                ? st.Status
+                : gatewayStates.TryGetValue(id, out var b) ? b.Status : null);
+        }
+
+        foreach (var g in changes.Where(c => links.IsLink(c.Device.Id)).GroupBy(c => c.Device.SiteId))
+            QueueLinkNotifications(tenantId, g.Key, g.ToList(), sites, links, gatewayStates, devices,
+                linksBefore.GetValueOrDefault(g.Key), linksAfter.GetValueOrDefault(g.Key), now);
+        foreach (var c in changes.Where(c => !links.IsLink(c.Device.Id)))
+        {
+            // Equipamento atrás dos links não gera aviso próprio se a filial estava sem link antes do lote ou ficou
+            // sem link nele (o aviso do link já cobre). Com um link ainda no ar, os equipamentos avisam normalmente.
+            var siteWithoutLink = linksBefore.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down
+                || linksAfter.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down;
+            if (!siteWithoutLink) QueueDeviceNotification(tenantId, c, sites, now);
+        }
         broadcaster.RequestUpdate(tenantId);
+    }
+
+    /// <summary>
+    /// Avisos dos links de uma filial. Decide pelo combinado antes/depois do lote: filial ficou sem nenhum link →
+    /// um único "LINK FORA" (Crítico); voltou a ter link → um único "Link normalizado"; queda/volta de um link com
+    /// outro no ar → aviso Alto do próprio link ("Link principal fora – ... no backup (operadora)" / "Link backup fora").
+    /// </summary>
+    private void QueueLinkNotifications(Guid tenantId, Guid siteId,
+        List<(Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince)> siteChanges,
+        Dictionary<Guid, Site> sites, SiteLinks links, Dictionary<Guid, (DeviceStatus Status, DateTimeOffset Since)> before,
+        Dictionary<Guid, Device> devices, DeviceStatus? combinedBefore, DeviceStatus? combinedAfter, DateTimeOffset now)
+    {
+        var siteName = sites.GetValueOrDefault(siteId)?.Name ?? "?";
+        var monitored = links.LinksOf(siteId);
+        // Link fora do monitoramento (desativado / grupo não monitorado) não avisa.
+        var changes = siteChanges.Where(c => monitored.Any(l => l.Id == c.Device.Id)).ToList();
+        if (changes.Count == 0) return;
+
+        if (combinedBefore != DeviceStatus.Down && combinedAfter == DeviceStatus.Down)
+        {
+            var fell = changes.Where(c => c.New == DeviceStatus.Down).ToList();
+            var detail = fell.Count == 1
+                ? $"{fell[0].Device.Name} ({fell[0].Device.Ip}) sem resposta. {fell[0].Reason}".Trim()
+                : string.Join(", ", fell.Select(c => $"{c.Device.Name} ({c.Device.Ip})")) + " sem resposta.";
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkDown, siteName,
+                $"LINK FORA – {siteName}", detail, now, SiteId: siteId));
+            return;
+        }
+        if (combinedBefore == DeviceStatus.Down && combinedAfter != DeviceStatus.Down)
+        {
+            // Sem link desde a queda do último link (o mais recente entre os "fora desde" anteriores).
+            var downSince = monitored.Select(l => before.TryGetValue(l.Id, out var b) ? b.Since : now).Max();
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkUp, siteName,
+                $"Link normalizado – {siteName}", $"Fora por {Format.Duration(now - downSince)}.", now, SiteId: siteId));
+            return;
+        }
+        if (combinedAfter == DeviceStatus.Down) return; // filial continua sem link: o aviso já foi dado
+
+        // Links no ar depois do lote (principal primeiro): a operadora do primeiro aparece no aviso.
+        var onAir = monitored.Where(l => devices.TryGetValue(l.Id, out var ld) && ld.State is { } st
+                ? st.Status is DeviceStatus.Up or DeviceStatus.Degraded
+                : before.TryGetValue(l.Id, out var b) && b.Status is DeviceStatus.Up or DeviceStatus.Degraded)
+            .ToList();
+
+        foreach (var c in changes)
+        {
+            var d = c.Device;
+            var role = d.LinkRole == LinkRole.Backup ? "backup" : "principal";
+            var label = $"{d.Name} ({d.Ip})";
+            var duration = now - c.OldSince;
+            if (c.New == DeviceStatus.Down)
+            {
+                string title;
+                if (d.LinkRole == LinkRole.Backup) title = $"Link backup fora – {siteName}";
+                else
+                {
+                    var provider = onAir.Select(l => links.ProviderName(l.Id)).FirstOrDefault();
+                    // Sem outro link no ar (ex.: ainda desconhecido) não dá para dizer "no backup".
+                    title = onAir.Count == 0 ? $"Link principal fora – {siteName}"
+                        : string.IsNullOrWhiteSpace(provider) ? $"Link principal fora – {siteName} no backup"
+                        : $"Link principal fora – {siteName} no backup ({provider})";
+                }
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDown, siteName, title,
+                    $"{label} sem resposta. {c.Reason}".Trim(), now, d.Id.ToString(), siteId, AlertLevel.High));
+            }
+            else if (c.Old == DeviceStatus.Down && c.New is DeviceStatus.Up or DeviceStatus.Degraded)
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
+                    $"Link {role} normalizado – {siteName}", $"{label} – fora por {Format.Duration(duration)}.", now,
+                    d.Id.ToString(), siteId, AlertLevel.High));
+            else if (c.New == DeviceStatus.Degraded && c.Old is DeviceStatus.Up or DeviceStatus.Unknown)
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDegraded, siteName,
+                    $"Link instável – {siteName}", $"{label}. {c.Reason}".Trim(), now, d.Id.ToString(), siteId, AlertLevel.Warning));
+            else if (c.Old == DeviceStatus.Degraded && c.New == DeviceStatus.Up)
+                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
+                    $"Link estável de novo – {siteName}", $"{label} – instável por {Format.Duration(duration)}.", now,
+                    d.Id.ToString(), siteId, AlertLevel.Warning));
+        }
     }
 
     private async Task RecordOutageAsync(Guid tenantId, Device device, DeviceStatus status, string? reason,
@@ -88,48 +186,17 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         }
     }
 
-    private void QueueNotification(Guid tenantId,
+    private void QueueDeviceNotification(Guid tenantId,
         (Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince) c,
-        Dictionary<Guid, Site> sites, SiteLinks links, Dictionary<Guid, DeviceStatus> gatewayStatesBefore, DateTimeOffset now)
+        Dictionary<Guid, Site> sites, DateTimeOffset now)
     {
         var d = c.Device;
-        var site = sites.GetValueOrDefault(d.SiteId);
-        var siteName = site?.Name ?? "?";
-        var isGateway = links.IsLink(d.Id);
+        var siteName = sites.GetValueOrDefault(d.SiteId)?.Name ?? "?";
         var wentDown = c.New == DeviceStatus.Down;
         var cameBack = c.Old == DeviceStatus.Down && c.New is DeviceStatus.Up or DeviceStatus.Degraded;
         var degraded = c.New == DeviceStatus.Degraded && c.Old is DeviceStatus.Up or DeviceStatus.Unknown;
         var degradeCleared = c.Old == DeviceStatus.Degraded && c.New == DeviceStatus.Up;
         var duration = now - c.OldSince;
-
-        if (isGateway)
-        {
-            if (wentDown)
-                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkDown, siteName,
-                    $"LINK FORA – {siteName}", $"{d.Name} ({d.Ip}) sem resposta. {c.Reason}".Trim(), now, SiteId: d.SiteId));
-            else if (cameBack)
-                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkUp, siteName,
-                    $"Link normalizado – {siteName}", $"Fora por {Format.Duration(duration)}.", now, SiteId: d.SiteId));
-            else if (degraded)
-                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceDegraded, siteName,
-                    $"Link instável – {siteName}", $"{d.Name} ({d.Ip}). {c.Reason}".Trim(), now, d.Id.ToString(), d.SiteId, AlertLevel.Warning));
-            else if (degradeCleared)
-                notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
-                    $"Link estável de novo – {siteName}", $"{d.Name} ({d.Ip}) – instável por {Format.Duration(duration)}.", now,
-                    d.Id.ToString(), d.SiteId, AlertLevel.Warning));
-            return;
-        }
-
-        // Equipamento atrás de um link fora não gera aviso próprio (o aviso do link já cobre).
-        // Um link conta como fora se estava fora antes deste lote ou ficou fora nele.
-        DeviceStatus? LinkStatus(Guid id)
-        {
-            var before = gatewayStatesBefore.TryGetValue(id, out var b) ? b : (DeviceStatus?)null;
-            var nowStatus = db.ChangeTracker.Entries<DeviceState>().FirstOrDefault(e => e.Entity.DeviceId == id)?.Entity.Status;
-            return before == DeviceStatus.Down || nowStatus == DeviceStatus.Down ? DeviceStatus.Down : nowStatus ?? before;
-        }
-        var gwDown = links.Combined(d.SiteId, LinkStatus) == DeviceStatus.Down;
-        if (gwDown) return;
 
         var label = $"{siteName}{(string.IsNullOrWhiteSpace(d.Sector) ? "" : " – " + d.Sector)} · {d.Name} ({d.Ip})";
         // Crítico = equipamento marcado como crítico; Alto = qualquer outro fora; Atenção = problema leve.

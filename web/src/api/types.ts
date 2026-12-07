@@ -81,6 +81,15 @@ export interface SiteView {
   total: number; up: number; problems: number; unreachable: number;
   groups: SiteGroupView[];
   items: SiteItemView[];
+  /** Links monitorados da filial (principal primeiro, depois nome). Ausente em servidores antigos. */
+  links?: SiteLinkView[];
+  /** "Funcionando no backup (Claro)" quando um link está fora e outro no ar; senão null. */
+  backupNote?: string | null;
+}
+
+export type LinkRole = 'Primary' | 'Backup';
+export interface SiteLinkView {
+  deviceId: string; name: string; provider: string | null; role: LinkRole; status: DeviceStatus;
 }
 
 export interface CategoryView {

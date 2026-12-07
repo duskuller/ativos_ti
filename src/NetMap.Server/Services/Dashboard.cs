@@ -32,7 +32,11 @@ public sealed record SiteView(
     Guid Id, string Name, string? City, string? State, double? Lat, double? Lon, bool IsHq,
     SiteStatus Status, DeviceStatus? LinkStatus, double? LinkLatencyMs, double? LinkLossPercent,
     DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable,
-    IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items);
+    IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items,
+    IReadOnlyList<SiteLinkView> Links, string? BackupNote);
+
+/// <summary>Link (porta de entrada) monitorado da filial, com o status de cada um.</summary>
+public sealed record SiteLinkView(Guid DeviceId, string Name, string? Provider, LinkRole Role, DeviceStatus Status);
 
 /// <summary>Uma subcategoria dentro da filial (ex.: Impressoras 1/2).</summary>
 public sealed record SiteGroupView(string Key, int Total, int Up, int Problems, int Unreachable, DeviceStatus Status);
@@ -64,7 +68,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var tenant = await db.Tenants.FirstAsync(t => t.Id == tenantId, ct);
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var scope = await MonitoringScope.LoadAsync(db, tenantId, ct);
-        var devices = (await db.Devices.AsNoTracking().Include(d => d.State).Include(d => d.Services)
+        var devices = (await db.Devices.AsNoTracking().Include(d => d.State).Include(d => d.Services).Include(d => d.LinkProvider)
             .Where(d => d.TenantId == tenantId && d.Enabled).ToListAsync(ct)).Where(scope.IsMonitored).ToList();
         var defs = scope.Definitions();
         var defByKey = defs.ToDictionary(d => d.Key);
@@ -103,8 +107,17 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             var ds = devices.Where(d => d.SiteId == s.Id).ToList();
             var eff = ds.Select(d => effective[d.Id]).ToList();
             var siteLinks = links.LinksOf(s.Id);
-            var gwDev = siteLinks.FirstOrDefault(); // link principal (latência/perda exibidas)
             var gwStatus = agent.Online ? GatewayStatus(s) : null;
+            // Status de cada link como exibido (monitoramento parado = desconhecido, nada verde).
+            DeviceStatus LinkStatusOf(Device l) => agent.Online ? l.State?.Status ?? DeviceStatus.Unknown : DeviceStatus.Unknown;
+            static bool IsOnAir(DeviceStatus st) => st is DeviceStatus.Up or DeviceStatus.Degraded;
+            var onAir = siteLinks.Where(l => IsOnAir(LinkStatusOf(l))).ToList();
+            // Latência/perda exibidas = do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link.
+            var gwDev = onAir.FirstOrDefault() ?? siteLinks.FirstOrDefault();
+            var linkViews = siteLinks.Select(l => new SiteLinkView(l.Id, l.Name, l.LinkProvider?.Name, l.LinkRole, LinkStatusOf(l))).ToList();
+            // "Funcionando no backup": algum link fora e outro no ar (operadora do primeiro link no ar).
+            var backupNote = siteLinks.Any(l => LinkStatusOf(l) == DeviceStatus.Down) && onAir.Count > 0
+                ? BackupNote(onAir[0].LinkProvider?.Name) : null;
             var status = agent.Online ? SiteRules.Site(gwStatus, eff) : SiteStatus.Unknown;
             var groups = ds.GroupBy(d => scope.KeyOf(d))
                 .OrderBy(g => defs.ToList().FindIndex(x => x.Key == g.Key))
@@ -128,7 +141,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 // Fora desde = quando caiu o último link (todos fora).
                 gwStatus == DeviceStatus.Down ? siteLinks.Max(l => l.State?.Since) : null,
                 ds.Count, eff.Count(e => e == DeviceStatus.Up), eff.Count(IsProblem),
-                eff.Count(e => e == DeviceStatus.Unreachable), groups, items);
+                eff.Count(e => e == DeviceStatus.Unreachable), groups, items, linkViews, backupNote);
         }).ToList();
 
         var categories = devices.GroupBy(d => scope.KeyOf(d)).Where(g => defByKey.ContainsKey(g.Key))
@@ -189,6 +202,10 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers,
             sla?.Items, sla?.Total, sla?.Late);
     }
+
+    /// <summary>Texto do cartão da filial com um link fora e outro no ar.</summary>
+    public static string BackupNote(string? provider) =>
+        string.IsNullOrWhiteSpace(provider) ? "Funcionando no backup" : $"Funcionando no backup ({provider})";
 
     private static DeviceDetails? DetailsOf(Device d)
     {
