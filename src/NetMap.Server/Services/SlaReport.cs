@@ -25,7 +25,8 @@ public sealed record SlaTotals(
 public sealed record SlaIncidentRow(
     long Id, string SiteName, string DeviceName, SlaLevel Level, SlaCause Cause, DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt, SlaOutcome Outcome, double CountedMinutes, double? RemainingMinutes, DateTimeOffset? DueAt,
-    double? LateMinutes = null, double? TargetMinutes = null);
+    double? LateMinutes = null, double? TargetMinutes = null, string? Provider = null, string? CircuitId = null,
+    LinkRole? LinkRole = null);
 
 /// <summary>Quadro da TV: até N incidentes abertos (vencimento mais próximo primeiro) e os totais de todos os abertos.</summary>
 public sealed record SlaOpenNow(IReadOnlyList<SlaIncidentRow> Items, int Total, int Late);
@@ -35,7 +36,10 @@ public sealed record SlaSiteRow(
     Guid SiteId, string SiteName, string? Provider, double? AvailabilityPercent, double TargetPercent, double DownMinutes,
     double AllowedMinutes);
 
-public sealed record SlaProviderRow(string Provider, int Sites, double? AvailabilityPercent, int Outages, double? AvgRepairMinutes, int Late);
+public sealed record SlaProviderRow(
+    string Provider, int Sites, double? AvailabilityPercent, int Outages, double? AvgRepairMinutes, int Late,
+    Guid? ProviderId = null, int Links = 0, string? SupportPhone = null, string? SupportEmail = null,
+    string? ContractNumber = null, double? ContractRepairHours = null);
 
 public sealed record SlaLevelRow(SlaLevel Level, int TargetMinutes, int OnTime, int Late);
 
@@ -61,6 +65,16 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
     public const int MaxMonths = 6;
 
     private sealed record Evaluated(SlaIncident Incident, SlaEvaluation Eval, DateTimeOffset Due);
+
+    /// <summary>Operadora de um link no relatório: Key = "id:…" (cadastrada) ou "txt:…" (texto antigo da filial).</summary>
+    private sealed record ProviderRef(string Key, string Name, LinkProvider? Registered)
+    {
+        public static ProviderRef Of(LinkProvider p) => new("id:" + p.Id, p.Name, p);
+    }
+
+    /// <summary>Nome da operadora congelada no incidente; null se não tem ou se ela foi excluída.</summary>
+    private static string? ProviderNameOf(SlaIncident i, IReadOnlyDictionary<Guid, LinkProvider> byId) =>
+        i.LinkProviderId is { } id ? byId.GetValueOrDefault(id)?.Name : null;
 
     public async Task<SlaReport> BuildAsync(Guid tenantId, DateOnly from, DateOnly to, DateTimeOffset now, CancellationToken ct)
     {
@@ -142,17 +156,41 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
 
         var sites = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var siteNames = sites.ToDictionary(s => s.Id, s => s.Name);
-        // Por enquanto, um link por filial no relatório: o principal (vários links por filial entram depois).
         var links = await SiteLinks.LoadAsync(db, tenantId, null, await MonitoringScope.LoadAsync(db, tenantId, ct), ct);
-        var gatewayOf = sites.Where(s => links.PrimaryLinkId(s.Id) != null).ToDictionary(s => s.Id, s => links.PrimaryLinkId(s.Id)!.Value);
-        // Operadora do link: a cadastrada; sem cadastro, o texto antigo da filial.
-        string? ProviderOf(Site s) => links.ProviderName(gatewayOf[s.Id]) ?? s.LinkProvider;
-        var gatewaySites = sites.Where(s => gatewayOf.ContainsKey(s.Id)).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var gatewayIds = gatewayOf.Values.ToList();
+        var registered = await db.LinkProviders.AsNoTracking().Where(p => p.TenantId == tenantId).ToListAsync(ct);
+        var providerById = registered.ToDictionary(p => p.Id);
+        var providerByName = registered.GroupBy(p => p.Name.Trim(), StringComparer.CurrentCultureIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.CurrentCultureIgnoreCase);
+        // Operadora do link: a cadastrada; sem cadastro, o texto antigo da filial (ligado à cadastrada de mesmo nome).
+        ProviderRef? RefOf(Device link, Site site)
+        {
+            if (link.LinkProviderId is { } id && providerById.TryGetValue(id, out var p)) return ProviderRef.Of(p);
+            var text = site.LinkProvider?.Trim();
+            if (string.IsNullOrEmpty(text)) return null;
+            return providerByName.TryGetValue(text, out var byName) ? ProviderRef.Of(byName)
+                : new ProviderRef("txt:" + text.ToUpperInvariant(), text, null);
+        }
+        // Operadora de cada link (inclusive desativados): atribui incidentes antigos, gravados antes das operadoras.
+        var refByDevice = new Dictionary<Guid, ProviderRef>();
+        foreach (var s in sites)
+            foreach (var l in links.AllLinksOf(s.Id))
+                if (RefOf(l, s) is { } pr) refByDevice[l.Id] = pr;
+        ProviderRef? IncidentRef(SlaIncident i) =>
+            i.LinkProviderId is { } id
+                ? (providerById.TryGetValue(id, out var p) ? ProviderRef.Of(p) : null) // operadora excluída: sem linha
+                : refByDevice.GetValueOrDefault(i.DeviceId);
+
+        // Só links MONITORADOS: um link desativado não tem quedas gravadas e pareceria sempre no ar (verde enganoso).
+        var siteLinks = sites.Select(s => (Site: s, Links: links.LinksOf(s.Id))).Where(x => x.Links.Count > 0)
+            .OrderBy(x => x.Site.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var linkIds = siteLinks.SelectMany(x => x.Links).Select(d => d.Id).ToList();
         var outages = await db.Outages.AsNoTracking()
-            .Where(o => o.TenantId == tenantId && o.Status == DeviceStatus.Down && gatewayIds.Contains(o.DeviceId)
+            .Where(o => o.TenantId == tenantId && o.Status == DeviceStatus.Down && linkIds.Contains(o.DeviceId)
                         && o.StartedAt < availEnd && (o.EndedAt == null || o.EndedAt > periodStart))
             .ToListAsync(ct);
+        var downByLink = outages.GroupBy(o => o.DeviceId)
+            .ToDictionary(g => g.Key, g => Merge(g.Select(o => new Interval(o.StartedAt, o.EndedAt ?? now))));
+        List<Interval> DownOf(Guid deviceId) => downByLink.GetValueOrDefault(deviceId) ?? [];
 
         // Período medido da disponibilidade: [availStart, availEnd). Pode ser ≤ 0 (monitoramento começou depois) → "—".
         var period = availEnd - availStart;
@@ -160,38 +198,53 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var allowedStart = availStart < periodEnd ? availStart : periodEnd;
         var fullPeriod = periodEnd - allowedStart;
         var fullUnmonitored = Overlap(allowedStart, periodEnd, pauses);
+        // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
+        TimeSpan MeasuredDown(List<Interval> down) => period <= TimeSpan.Zero ? TimeSpan.Zero
+            : Overlap(availStart, availEnd, down) - Overlap(availStart, availEnd, Intersect(down, pauses));
+
         var siteDown = new Dictionary<Guid, TimeSpan>();
-        var siteRows = gatewaySites.Select(s =>
+        var siteRows = siteLinks.Select(x =>
         {
-            var downIntervals = Merge(outages.Where(o => o.DeviceId == gatewayOf[s.Id])
-                .Select(o => new Interval(o.StartedAt, o.EndedAt ?? now)));
-            // Queda dentro de um período sem monitoramento não conta (esse tempo já saiu do denominador).
-            var down = period <= TimeSpan.Zero ? TimeSpan.Zero
-                : Overlap(availStart, availEnd, downIntervals) - Overlap(availStart, availEnd, Intersect(downIntervals, pauses));
-            siteDown[s.Id] = down;
-            return new SlaSiteRow(s.Id, s.Name, ProviderOf(s), Availability(period, down, availUnmonitored),
-                settings.AvailabilityTargetPercent, Minutes(down),
+            // Filial fora = TODOS os links monitorados fora ao mesmo tempo (interseção das quedas).
+            var allDown = x.Links.Skip(1).Aggregate(DownOf(x.Links[0].Id), (acc, l) => Intersect(acc, DownOf(l.Id)));
+            var down = MeasuredDown(allDown);
+            siteDown[x.Site.Id] = down;
+            var names = x.Links.Select(l => RefOf(l, x.Site)?.Name).OfType<string>()
+                .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+            return new SlaSiteRow(x.Site.Id, x.Site.Name, names.Count > 0 ? string.Join(" + ", names) : null,
+                Availability(period, down, availUnmonitored), settings.AvailabilityTargetPercent, Minutes(down),
                 Minutes(SlaRules.AllowedDowntime(fullPeriod - fullUnmonitored, settings.AvailabilityTargetPercent)));
         }).ToList();
 
         var totalDown = siteDown.Values.Aggregate(TimeSpan.Zero, (a, b) => a + b);
-        var availability = Availability(period * gatewaySites.Count, totalDown, availUnmonitored * gatewaySites.Count); // sem filiais com link: null
+        var availability = Availability(period * siteLinks.Count, totalDown, availUnmonitored * siteLinks.Count); // sem filiais com link: null
 
-        var providers = gatewaySites.Where(s => !string.IsNullOrWhiteSpace(ProviderOf(s)))
-            .GroupBy(s => ProviderOf(s)!.Trim(), StringComparer.CurrentCultureIgnoreCase)
-            .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Select(g =>
-            {
-                var ids = g.Select(s => s.Id).ToHashSet();
-                var gws = g.Select(s => gatewayOf[s.Id]).ToHashSet();
-                var down = g.Aggregate(TimeSpan.Zero, (a, s) => a + siteDown[s.Id]);
-                var provOutages = outages.Where(o => gws.Contains(o.DeviceId)).ToList();
-                var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
-                return new SlaProviderRow(g.Key, ids.Count,
-                    Availability(period * ids.Count, down, availUnmonitored * ids.Count),
-                    provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null,
-                    counted.Count(e => e.Incident.Cause == SlaCause.Operadora && ids.Contains(e.Incident.SiteId) && IsLate(e)));
-            }).ToList();
+        // Operadoras: cada link conta separado (por link, não por filial). Aparecem as que têm link monitorado ou
+        // incidente contado no período.
+        var linkRows = siteLinks.SelectMany(x => x.Links.Select(l => (SiteId: x.Site.Id, Link: l, Ref: RefOf(l, x.Site))))
+            .Where(r => r.Ref is not null).ToList();
+        var operadora = counted.Where(e => e.Incident.Cause == SlaCause.Operadora)
+            .Select(e => (Eval: e, Ref: IncidentRef(e.Incident))).Where(x => x.Ref is not null).ToList();
+        var providerRefs = linkRows.Select(r => r.Ref!).Concat(operadora.Select(x => x.Ref!))
+            .GroupBy(r => r.Key).Select(g => g.First());
+        var providers = providerRefs.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).Select(p =>
+        {
+            var mine = linkRows.Where(r => r.Ref!.Key == p.Key).ToList();
+            var ids = mine.Select(r => r.Link.Id).ToHashSet();
+            var down = mine.Aggregate(TimeSpan.Zero, (a, r) => a + MeasuredDown(DownOf(r.Link.Id)));
+            var provOutages = outages.Where(o => ids.Contains(o.DeviceId)).ToList();
+            var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
+            var contract = p.Registered?.ContractRepairHours;
+            // Fora do prazo: o do SLA ou, com prazo de contrato, o reparo que passou dele (sem contar duas vezes).
+            var late = operadora.Count(x => x.Ref!.Key == p.Key
+                && (IsLate(x.Eval) || (contract is { } h
+                    && (x.Eval.Incident.EndedAt ?? now) - x.Eval.Incident.StartedAt > TimeSpan.FromHours(h))));
+            return new SlaProviderRow(p.Name, mine.Select(r => r.SiteId).Distinct().Count(),
+                Availability(period * ids.Count, down, availUnmonitored * ids.Count),
+                provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null, late,
+                p.Registered?.Id, ids.Count, p.Registered?.SupportPhone, p.Registered?.SupportEmail,
+                p.Registered?.ContractNumber, contract);
+        }).ToList();
 
         // ---- Totais ----
         int OnTime(IEnumerable<Evaluated> l) => l.Count(e => e.Eval.Outcome == SlaOutcome.OnTime);
@@ -221,7 +274,8 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
             e.Incident.Level, e.Incident.Cause, e.Incident.StartedAt, e.Incident.EndedAt, e.Eval.Outcome,
             Minutes(e.Eval.Counted), e.Eval.Remaining is { } r ? Minutes(r) : null, e.Due.ToUniversalTime(),
             LateMinutes(e.Eval.Outcome, e.Incident.State == SlaIncidentState.Open ? null : e.Incident.EndedAt, e.Due, now),
-            e.Incident.State == SlaIncidentState.Open ? OpenTargetMinutes(e.Incident, e.Eval, e.Due, pauses) : null);
+            e.Incident.State == SlaIncidentState.Open ? OpenTargetMinutes(e.Incident, e.Eval, e.Due, pauses) : null,
+            ProviderNameOf(e.Incident, providerById), e.Incident.CircuitId, e.Incident.LinkRole);
 
         var targets = new SlaTargetsDto(settings.CriticalMinutes, settings.HighMinutes, settings.WarningMinutes,
             settings.BusinessHoursOnly, settings.BusinessStart.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
@@ -254,6 +308,10 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
         var siteIds = open.Select(i => i.SiteId).Distinct().ToList();
         var siteNames = await db.Sites.AsNoTracking().Where(s => s.TenantId == tenantId && siteIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+        var providerIds = open.Where(i => i.LinkProviderId != null).Select(i => i.LinkProviderId!.Value).Distinct().ToList();
+        var providers = providerIds.Count == 0 ? new Dictionary<Guid, LinkProvider>()
+            : await db.LinkProviders.AsNoTracking().Where(p => p.TenantId == tenantId && providerIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, ct);
 
         var rows = new List<SlaIncidentRow>(open.Count);
         foreach (var i in open)
@@ -266,7 +324,8 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
                 var e = SlaRules.Evaluate(facts, now, p, due);
                 rows.Add(new SlaIncidentRow(i.Id, siteNames.GetValueOrDefault(i.SiteId, "(removida)"), i.DeviceName, i.Level,
                     i.Cause, i.StartedAt, null, e.Outcome, Minutes(e.Counted), e.Remaining is { } r ? Minutes(r) : null,
-                    due.ToUniversalTime(), LateMinutes(e.Outcome, null, due, now), OpenTargetMinutes(i, e, due, p)));
+                    due.ToUniversalTime(), LateMinutes(e.Outcome, null, due, now), OpenTargetMinutes(i, e, due, p),
+                    ProviderNameOf(i, providers), i.CircuitId, i.LinkRole));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {

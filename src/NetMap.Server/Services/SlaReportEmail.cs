@@ -99,12 +99,27 @@ public static class SlaReportEmail
             h.Append("</table>");
         }
 
+        if (r.Providers.Count > 0)
+        {
+            h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Operadoras</h3>");
+            h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse'>");
+            foreach (var p in r.Providers)
+            {
+                h.Append($"<tr><td style='{td}'><b>{E(p.Provider)}</b>");
+                foreach (var line in ProviderDetails(p))
+                    h.Append($"<br><span style='font-size:12px;color:#6b7280'>{E(line)}</span>");
+                h.Append($"</td><td style='{td};text-align:right;white-space:nowrap'>{E(Avail(p.AvailabilityPercent))}" +
+                         $"<br><span style='font-size:12px;color:#6b7280'>{E(LateRepairsText(p))}</span></td></tr>");
+            }
+            h.Append("</table>");
+        }
+
         if (worst.Count > 0)
         {
             h.Append("<h3 style='margin:20px 0 6px;font-size:15px'>Maiores atrasos (tempo além do prazo)</h3>");
             h.Append("<table width='100%' cellspacing='0' cellpadding='0' style='border-collapse:collapse'>");
             foreach (var i in worst)
-                h.Append($"<tr><td style='{td}'>{E(i.SiteName)} · {E(i.DeviceName)}<br><span style='font-size:12px;color:#6b7280'>{E(CauseName(i.Cause))}</span></td>" +
+                h.Append($"<tr><td style='{td}'>{E(i.SiteName)} · {E(i.DeviceName)}<br><span style='font-size:12px;color:#6b7280'>{E(CauseText(i))}</span></td>" +
                          $"<td style='{td};text-align:right'>{E(LateText(i))}</td></tr>");
             h.Append("</table>");
         }
@@ -139,10 +154,19 @@ public static class SlaReportEmail
             x.AppendLine().AppendLine("Últimos meses (% no prazo):");
             foreach (var m in r.Months) x.AppendLine($"  {MonthName(m.Month)}: {Pct(m.OnTimePercent)}");
         }
+        if (r.Providers.Count > 0)
+        {
+            x.AppendLine().AppendLine("Operadoras:");
+            foreach (var p in r.Providers)
+            {
+                x.AppendLine($"  {p.Provider}: disponibilidade {Avail(p.AvailabilityPercent)}, {LateRepairsText(p)}");
+                foreach (var line in ProviderDetails(p)) x.AppendLine($"    {line}");
+            }
+        }
         if (worst.Count > 0)
         {
             x.AppendLine().AppendLine("Maiores atrasos (tempo além do prazo):");
-            foreach (var i in worst) x.AppendLine($"  {i.SiteName} - {i.DeviceName} ({CauseName(i.Cause)}): {LateText(i)}");
+            foreach (var i in worst) x.AppendLine($"  {i.SiteName} - {i.DeviceName} ({CauseText(i)}): {LateText(i)}");
         }
         if (r.UnmonitoredHours > 0)
             x.AppendLine().AppendLine($"Atenção: monitoramento parado por {r.UnmonitoredHours.ToString("0.#", Pt)} h no período (não conta no SLA).");
@@ -161,6 +185,30 @@ public static class SlaReportEmail
     };
 
     private static string CauseName(SlaCause c) => c == SlaCause.Operadora ? "Operadora" : "TI";
+
+    /// <summary>"Operadora · Vivo · circuito 123 · Backup" (o que houver); TI = "TI".</summary>
+    private static string CauseText(SlaIncidentRow i)
+    {
+        var parts = new List<string> { CauseName(i.Cause) };
+        if (!string.IsNullOrWhiteSpace(i.Provider)) parts.Add(i.Provider);
+        if (!string.IsNullOrWhiteSpace(i.CircuitId)) parts.Add("circuito " + i.CircuitId);
+        if (i.LinkRole is { } role) parts.Add(role == LinkRole.Backup ? "Backup" : "Principal");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Linhas de contato e contrato da operadora (só as preenchidas).</summary>
+    private static IEnumerable<string> ProviderDetails(SlaProviderRow p)
+    {
+        var contact = new[] { p.SupportPhone, p.SupportEmail }.OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
+        if (contact.Count > 0) yield return "Suporte: " + string.Join(" · ", contact);
+        var contract = new List<string>();
+        if (!string.IsNullOrWhiteSpace(p.ContractNumber)) contract.Add("Contrato " + p.ContractNumber);
+        if (p.ContractRepairHours is { } h) contract.Add("prazo do contrato " + h.ToString("0.#", Pt) + " h");
+        if (contract.Count > 0) yield return string.Join(" · ", contract);
+        yield return $"{p.Links} link(s) em {p.Sites} filial(is) · {p.Outages} queda(s)";
+    }
+
+    private static string LateRepairsText(SlaProviderRow p) => $"{p.Late} reparo(s) fora do prazo";
 
     private static string LateText(SlaIncidentRow i) => "+" + Duration(i.LateMinutes ?? 0) + " além do prazo";
 

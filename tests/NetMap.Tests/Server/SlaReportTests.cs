@@ -565,6 +565,168 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(85.5, (await BuildAsync(w.Tenant, Dec1, Dec31)).Targets.OnTimeTargetPercent);
     }
 
+    // ---------- Operadoras e vários links por filial ----------
+    private sealed record MultiWorld(World W, Guid Vivo, Guid Claro, Guid L2);
+
+    /// <summary>Filial com dois links: FW (Principal, Vivo) e L2 (Backup, Claro).</summary>
+    private async Task<MultiWorld> SeedMultiAsync(double? vivoContractHours = null)
+    {
+        var w = await SeedAsync();
+        var vivo = new LinkProvider { TenantId = w.Tenant, Name = "Vivo", SupportPhone = "0800 <15>", ContractNumber = "CT-1&2",
+            ContractRepairHours = vivoContractHours };
+        var claro = new LinkProvider { TenantId = w.Tenant, Name = "Claro" };
+        var l2 = new Device { TenantId = w.Tenant, SiteId = w.Site, Name = "Link 2", Ip = "10.1.0.2", Category = DeviceCategory.Link,
+            IsLink = true, LinkRole = LinkRole.Backup, LinkProviderId = claro.Id, CircuitId = "C-2" };
+        await AddAsync(vivo, claro, l2);
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            await db.Devices.Where(d => d.Id == w.Gateway).ExecuteUpdateAsync(x => x
+                .SetProperty(d => d.LinkProviderId, vivo.Id).SetProperty(d => d.CircuitId, "C-1"));
+        }
+        return new MultiWorld(w, vivo.Id, claro.Id, l2.Id);
+    }
+
+    private static Outage Down(World w, Guid device, DateTimeOffset start, DateTimeOffset end) => new()
+    { TenantId = w.Tenant, DeviceId = device, SiteId = w.Site, Status = DeviceStatus.Down, StartedAt = start, EndedAt = end };
+
+    [Fact]
+    public async Task Site_availability_counts_only_when_all_links_down()
+    {
+        if (fx.ConnectionString is null) return;
+        var m = await SeedMultiAsync();
+        var w = m.W;
+        await AddAsync(Down(w, w.Gateway, Local(2026, 12, 2, 10), Local(2026, 12, 2, 11)),
+            Down(w, m.L2, Local(2026, 12, 2, 10, 30), Local(2026, 12, 2, 12)));
+
+        var day = new DateOnly(2026, 12, 2);
+        var r = await BuildAsync(w.Tenant, day, day);
+        var site = Assert.Single(r.Sites);
+        Assert.Equal(30, site.DownMinutes);
+        Assert.Equal("Vivo + Claro", site.Provider);
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromHours(24), TimeSpan.FromMinutes(30), TimeSpan.Zero), site.AvailabilityPercent);
+        Assert.Equal(site.AvailabilityPercent, r.Totals.AvailabilityPercent);
+
+        Assert.Equal(["Claro", "Vivo"], r.Providers.Select(p => p.Provider));
+        var vivo = r.Providers.Single(p => p.Provider == "Vivo");
+        var claro = r.Providers.Single(p => p.Provider == "Claro");
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromHours(24), TimeSpan.FromMinutes(60), TimeSpan.Zero), vivo.AvailabilityPercent);
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromHours(24), TimeSpan.FromMinutes(90), TimeSpan.Zero), claro.AvailabilityPercent);
+        Assert.Equal((m.Vivo, 1, 1, 1, 60.0), (vivo.ProviderId!.Value, vivo.Sites, vivo.Links, vivo.Outages, vivo.AvgRepairMinutes!.Value));
+        Assert.Equal((m.Claro, 1, 1, 1, 90.0), (claro.ProviderId!.Value, claro.Sites, claro.Links, claro.Outages, claro.AvgRepairMinutes!.Value));
+        Assert.Equal("0800 <15>", vivo.SupportPhone);
+        Assert.Equal("CT-1&2", vivo.ContractNumber);
+    }
+
+    [Fact]
+    public async Task Provider_sums_each_link_across_sites()
+    {
+        if (fx.ConnectionString is null) return;
+        var m = await SeedMultiAsync();
+        var w = m.W;
+        // Segunda filial com um link Vivo: a Vivo soma os dois links (por link, não por filial).
+        var site2 = new Site { TenantId = w.Tenant, Name = "Filial Norte" };
+        var l3 = new Device { TenantId = w.Tenant, SiteId = site2.Id, Name = "Link 3", Ip = "10.2.0.1", Category = DeviceCategory.Link,
+            IsLink = true, LinkProviderId = m.Vivo };
+        await AddAsync(site2, l3, Down(w, w.Gateway, Local(2026, 12, 2, 10), Local(2026, 12, 2, 11)));
+
+        var day = new DateOnly(2026, 12, 2);
+        var r = await BuildAsync(w.Tenant, day, day);
+        Assert.Equal(2, r.Sites.Count);
+        Assert.All(r.Sites, s => Assert.Equal(0, s.DownMinutes)); // Claro segurou a Filial Centro
+        var vivo = r.Providers.Single(p => p.Provider == "Vivo");
+        Assert.Equal((2, 2), (vivo.Sites, vivo.Links));
+        Assert.Equal(SlaRules.AvailabilityPercent(TimeSpan.FromHours(48), TimeSpan.FromMinutes(60), TimeSpan.Zero), vivo.AvailabilityPercent);
+    }
+
+    [Fact]
+    public async Task Single_link_report_unchanged()
+    {
+        if (fx.ConnectionString is null) return;
+        // Mesmos números de Availability_excludes_unmonitored_time_and_caps_at_now (um link, operadora pelo texto da filial).
+        var w = await SeedAsync();
+        var d = Local(2026, 12, 2, 0);
+        await AddAsync(Down(w, w.Gateway, d.AddHours(1), d.AddHours(2)), Down(w, w.Gateway, d.AddHours(10), d.AddHours(10.5)),
+            new MonitoringGap { TenantId = w.Tenant, StartedAt = d.AddHours(9), EndedAt = d.AddHours(11) });
+        var day = new DateOnly(2026, 12, 2);
+        var r = await BuildAsync(w.Tenant, day, day);
+        var site = Assert.Single(r.Sites);
+        Assert.Equal((60.0, 95.45, "Operadora X"), (site.DownMinutes, site.AvailabilityPercent!.Value, site.Provider));
+        Assert.Equal(95.45, r.Totals.AvailabilityPercent);
+        var prov = Assert.Single(r.Providers);
+        Assert.Equal(("Operadora X", 1, 1, 2, 95.45, 45.0), (prov.Provider, prov.Sites, prov.Links, prov.Outages, prov.AvailabilityPercent!.Value, prov.AvgRepairMinutes!.Value));
+        Assert.Null(prov.ProviderId);
+    }
+
+    [Theory]
+    [InlineData(2.0, 1)]
+    [InlineData(null, 0)]
+    public async Task Contract_repair_hours_counts_late(double? contractHours, int expectedLate)
+    {
+        if (fx.ConnectionString is null) return;
+        var m = await SeedMultiAsync(contractHours);
+        var w = m.W;
+        var s = Local(2026, 12, 1, 8);
+        var inc = Inc(w, w.Gateway, s, s.AddHours(3), 240, SlaCause.Operadora, SlaLevel.Critical); // 3 h, prazo SLA 4 h: no prazo
+        inc.LinkProviderId = m.Vivo; inc.CircuitId = "C-1"; inc.LinkRole = LinkRole.Primary;
+        // Atrasado também no SLA: conta uma vez só.
+        var late = Inc(w, w.Gateway, s.AddHours(5), s.AddHours(10), 240, SlaCause.Operadora, SlaLevel.Critical);
+        late.LinkProviderId = m.Vivo;
+        await AddAsync(inc, late);
+
+        var r = await BuildAsync(w.Tenant, Dec1, Dec31);
+        Assert.Equal(1, r.Totals.Late); // o % do SLA não muda: o contrato só vale para a operadora
+        var vivo = r.Providers.Single(p => p.Provider == "Vivo");
+        Assert.Equal(expectedLate + 1, vivo.Late);
+        Assert.Equal(contractHours, vivo.ContractRepairHours);
+        Assert.Equal(0, r.Providers.Single(p => p.Provider == "Claro").Late);
+        var row = r.Incidents.Single(i => i.Id == inc.Id);
+        Assert.Equal(("Vivo", "C-1", LinkRole.Primary), (row.Provider, row.CircuitId, row.LinkRole));
+    }
+
+    [Fact]
+    public async Task Deleted_provider_keeps_incident_rows()
+    {
+        if (fx.ConnectionString is null) return;
+        var m = await SeedMultiAsync();
+        var w = m.W;
+        var s = Local(2026, 12, 1, 8);
+        var inc = Inc(w, w.Gateway, s, s.AddHours(6), 240, SlaCause.Operadora, SlaLevel.Critical);
+        inc.LinkProviderId = m.Vivo; inc.CircuitId = "C-1"; inc.LinkRole = LinkRole.Primary;
+        await AddAsync(inc);
+        using (var scope = fx.Services!.CreateScope())
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AppDb>().LinkProviders.Where(p => p.Id == m.Vivo).ExecuteDeleteAsync());
+
+        var r = await BuildAsync(w.Tenant, Dec1, Dec31);
+        var row = Assert.Single(r.Incidents);
+        Assert.Null(row.Provider);
+        Assert.Equal(("C-1", LinkRole.Primary), (row.CircuitId, row.LinkRole));
+        Assert.Equal(1, r.Totals.Late);
+        Assert.DoesNotContain(r.Providers, p => p.Provider == "Vivo");
+        // O link sem operadora cai no texto antigo da filial.
+        Assert.Equal("Operadora X + Claro", Assert.Single(r.Sites).Provider);
+    }
+
+    [Fact]
+    public async Task Provider_with_incident_but_no_link_still_listed()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        var oi = new LinkProvider { TenantId = w.Tenant, Name = "Oi", SupportEmail = "noc@oi.example" };
+        var unused = new LinkProvider { TenantId = w.Tenant, Name = "Sem uso" };
+        var s = Local(2026, 12, 1, 8);
+        var inc = Inc(w, w.Pc, s, s.AddHours(6), 240, SlaCause.Operadora, SlaLevel.Critical);
+        inc.LinkProviderId = oi.Id;
+        await AddAsync(oi, unused, inc);
+
+        var r = await BuildAsync(w.Tenant, Dec1, Dec31);
+        var row = r.Providers.Single(p => p.Provider == "Oi");
+        Assert.Equal((0, 0, 1, "noc@oi.example"), (row.Sites, row.Links, row.Late, row.SupportEmail));
+        Assert.Null(row.AvailabilityPercent);
+        Assert.DoesNotContain(r.Providers, p => p.Provider == "Sem uso");
+        Assert.Equal(0, r.Providers.Single(p => p.Provider == "Operadora X").Late); // incidente da Oi não conta para outra
+    }
+
     // ---------- E-mail mensal ----------
     private static SlaReport EmailReport(IReadOnlyList<SlaIncidentRow>? incidents = null, string site = "Filial Centro") => new(
         "Empresa X", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), Local(2026, 10, 1, 8),
@@ -606,6 +768,24 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Contains("color:#d70015'>79,9%", lowHtml);   // mais de 10 pontos abaixo → vermelho
         Assert.Contains("color:#b45309'>92%", lowHtml);     // 92 com meta 95 → laranja
         Assert.Contains("color:#111827'>—", lowHtml);       // sem dados: neutro, nunca verde
+    }
+
+    [Fact]
+    public void Email_lists_providers_with_contact_and_contract()
+    {
+        var r = EmailReport() with
+        {
+            Providers = [new SlaProviderRow("Vivo <SP>", 2, 99.9, 3, 45, 1, Guid.NewGuid(), 3, "0800 <15>", "noc@vivo.example",
+                "CT-1&2", 4)],
+        };
+        var (_, html, text) = SlaReportEmail.Render(r);
+        Assert.Contains("Vivo &lt;SP&gt;", html);
+        Assert.Contains("0800 &lt;15&gt;", html);
+        Assert.Contains("CT-1&amp;2", html);
+        Assert.Contains("noc@vivo.example", html);
+        Assert.DoesNotContain("<SP>", html);
+        Assert.Contains("0800 <15>", text);
+        Assert.Contains("CT-1&2", text);
     }
 
     [Fact]
