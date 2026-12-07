@@ -9,7 +9,7 @@ import { fmtAgo, fmtTime } from '../../lib/format';
 import { SITE_STATUS_LABELS, TONE_COLORS, deviceTone, siteTone } from '../../lib/labels';
 import { SiteLabels, markerRadius, useMapScale } from './SiteLabels';
 import { Icon } from '../Icon';
-import { LIGHT_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from '../map/tiles';
+import { LIGHT_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION, TILE_REFERRER_POLICY } from '../map/tiles';
 
 interface Props {
   sites: SiteView[];
@@ -31,7 +31,7 @@ export function NetworkMap({ sites, now, onSiteClick }: Props) {
         center={DEFAULT_CENTER} zoom={DEFAULT_ZOOM} zoomControl={false} attributionControl
         className="netmap-map" preferCanvas={false} zoomSnap={0.25}
       >
-        <TileLayer url={LIGHT_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" maxZoom={19} />
+        <TileLayer url={LIGHT_TILES} attribution={TILE_ATTRIBUTION} referrerPolicy={TILE_REFERRER_POLICY} maxZoom={19} className="base-tiles" />
         <StateOutlines />
         <FitToSites sites={located} topPad={linkDown.length > 0} />
 

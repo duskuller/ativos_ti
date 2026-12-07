@@ -281,8 +281,8 @@ public static class SecurityHeaders
                // Leaflet usa style="" inline; fontes do Google Fonts.
                "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
                "font-src 'self' data: https://fonts.gstatic.com; " +
-               // Mapa: CARTO (a.basemaps.cartocdn.com ... d.basemaps.cartocdn.com).
-               "img-src 'self' data: blob: https://*.basemaps.cartocdn.com; " +
+               // Mapa de fundo: OpenStreetMap.
+               "img-src 'self' data: blob: https://tile.openstreetmap.org; " +
                $"connect-src 'self' {ws}; " +
                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
     }

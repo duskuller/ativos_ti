@@ -256,6 +256,8 @@ html.dash-scale-admin { font-size: clamp(12px, calc((100vw - 236px) / 100), 22px
 }
 .netmap-map { position: absolute; inset: 0; background: #e9eef3; }
 .leaflet-container { font-family: var(--font); }
+/* Fundo do OpenStreetMap em tons suaves de cinza, para os pontos coloridos se destacarem. */
+.base-tiles { filter: grayscale(0.9) brightness(1.06) contrast(0.85); }
 .leaflet-control-attribution { background: rgba(255, 255, 255, 0.8) !important; color: var(--muted) !important; font-size: 10px; }
 .leaflet-control-attribution a { color: var(--text-2) !important; }
 .map-legend {

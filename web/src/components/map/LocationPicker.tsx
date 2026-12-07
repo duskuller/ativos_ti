@@ -1,7 +1,7 @@
 // Mini-mapa para escolher a localização de uma unidade (clique define lat/lon).
 import { useEffect } from 'react';
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import { LIGHT_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION } from './tiles';
+import { LIGHT_TILES, DEFAULT_CENTER, DEFAULT_ZOOM, TILE_ATTRIBUTION, TILE_REFERRER_POLICY } from './tiles';
 import { StateOutlines } from '../dashboard/NetworkMap';
 
 interface Props {
@@ -15,7 +15,7 @@ export function LocationPicker({ lat, lon, onPick }: Props) {
   return (
     <div className="location-picker">
       <MapContainer center={has ? [lat!, lon!] : DEFAULT_CENTER} zoom={has ? 13 : DEFAULT_ZOOM} className="picker-map">
-        <TileLayer url={LIGHT_TILES} attribution={TILE_ATTRIBUTION} subdomains="abcd" />
+        <TileLayer url={LIGHT_TILES} attribution={TILE_ATTRIBUTION} referrerPolicy={TILE_REFERRER_POLICY} maxZoom={19} className="base-tiles" />
         {/* Contorno dos estados (local): referência mesmo se o mapa de fundo não carregar. */}
         <StateOutlines />
         <ClickHandler onPick={onPick} />

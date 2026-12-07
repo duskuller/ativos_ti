@@ -157,7 +157,7 @@ Teams: Workflow "Ao receber uma solicitação de webhook, postar em um canal/cha
 ## Decisões do Claude (podem ser revistas)
 
 - C# / ASP.NET Core .NET 10 (LTS), PostgreSQL, React + Vite, Leaflet com mapa
-  escuro CARTO, SignalR, MailKit.
+  OpenStreetMap (a CARTO passou a exigir chave), SignalR, MailKit.
 - Intervalos: checagem 5 s, config 30 s, heartbeat 30 s, agente "parado" após 90 s,
   SNMP de impressora 60 s. Link amarelo com perda ≥ 20 % ou latência ≥ 300 ms
   (janela das últimas 20 checagens).

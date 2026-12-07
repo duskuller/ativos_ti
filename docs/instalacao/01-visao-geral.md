@@ -76,7 +76,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 
 ### TV
 
-- [ ] Navegador moderno (Edge ou Chrome) e **acesso à internet** — as imagens do mapa vêm da internet (CARTO).
+- [ ] Navegador moderno (Edge ou Chrome) e **acesso à internet** — as imagens do mapa vêm da internet (OpenStreetMap, `tile.openstreetmap.org`).
 
 ## Portas e liberações
 
@@ -91,7 +91,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 | Servidor Ativos TI → internet | TCP 443 | Teams, Telegram (`api.telegram.org`), ViaCEP e OpenStreetMap (geolocalização) |
 | Servidor Ativos TI → controlador de domínio | TCP 389 / 636 | Só com login pelo Active Directory |
 | Servidor Ativos TI → Zabbix | TCP 80/443 | Só durante a importação |
-| TV/navegador → internet | TCP 443 | Imagens do mapa (CARTO) |
+| TV/navegador → internet | TCP 443 | Imagens do mapa (OpenStreetMap: `tile.openstreetmap.org`) |
 | Servidor Ativos TI → PostgreSQL | TCP 5432 | Local (`localhost`), nada a liberar |
 
 > **Firewall do Windows**: as **saídas** (ping, SNMP) normalmente já são permitidas. O script do IIS

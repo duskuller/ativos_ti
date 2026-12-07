@@ -239,8 +239,14 @@ Detalhes: [Usuários e login pelo AD](09-usuarios-e-ad.md).
 
 ## Mapa sem imagem de fundo (cinza/preto)
 
-A TV ou o navegador está **sem internet**. As imagens do mapa vêm da CARTO pela internet.
+A TV ou o navegador está **sem internet**. As imagens do mapa vêm do OpenStreetMap (`tile.openstreetmap.org`) pela internet; se a empresa usa proxy ou filtro de sites, libere esse endereço.
 O resto do painel funciona normalmente.
+
+## Mapa com "API KEY REQUIRED" escrito por cima
+
+Versões até a 1.1.0 usavam as imagens de mapa da CARTO, que passou a exigir chave. Atualize para a versão
+1.1.1 ou mais nova (o mapa passa a vir do OpenStreetMap, sem chave). Depois de atualizar, recarregue a página
+da TV (Ctrl+F5).
 
 ## Busca de endereço/CEP não encontra nada
 
