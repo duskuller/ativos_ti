@@ -205,7 +205,7 @@ public static class SlaReportEmail
         if (!string.IsNullOrWhiteSpace(p.ContractNumber)) contract.Add("Contrato " + p.ContractNumber);
         if (p.ContractRepairHours is { } h) contract.Add("prazo do contrato " + h.ToString("0.#", Pt) + " h");
         if (contract.Count > 0) yield return string.Join(" · ", contract);
-        yield return $"{p.Links} link(s) em {p.Sites} filial(is) · {p.Outages} queda(s)";
+        if (p.Links > 0) yield return $"{p.Links} link(s) em {p.Sites} filial(is) · {p.Outages} queda(s)";
     }
 
     private static string LateRepairsText(SlaProviderRow p) => $"{p.Late} reparo(s) fora do prazo";

@@ -235,10 +235,12 @@ public sealed class SlaReportBuilder(AppDb db, ILogger<SlaReportBuilder>? log = 
             var provOutages = outages.Where(o => ids.Contains(o.DeviceId)).ToList();
             var repaired = provOutages.Where(o => o.EndedAt != null).Select(o => (o.EndedAt!.Value - o.StartedAt).TotalMinutes).ToList();
             var contract = p.Registered?.ContractRepairHours;
-            // Fora do prazo: o do SLA ou, com prazo de contrato, o reparo que passou dele (sem contar duas vezes).
+            // Fora do prazo: com prazo de contrato preenchido, ele substitui o prazo do SLA (tempo corrido);
+            // sem contrato, vale o prazo do SLA do nível.
             var late = operadora.Count(x => x.Ref!.Key == p.Key
-                && (IsLate(x.Eval) || (contract is { } h
-                    && (x.Eval.Incident.EndedAt ?? now) - x.Eval.Incident.StartedAt > TimeSpan.FromHours(h))));
+                && (contract is { } h
+                    ? (x.Eval.Incident.EndedAt ?? now) - x.Eval.Incident.StartedAt > TimeSpan.FromHours(h)
+                    : IsLate(x.Eval)));
             return new SlaProviderRow(p.Name, mine.Select(r => r.SiteId).Distinct().Count(),
                 Availability(period * ids.Count, down, availUnmonitored * ids.Count),
                 provOutages.Count, repaired.Count > 0 ? Math.Round(repaired.Average(), 1) : null, late,

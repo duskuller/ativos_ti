@@ -659,8 +659,9 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
     }
 
     [Theory]
-    [InlineData(2.0, 1)]
-    [InlineData(null, 0)]
+    [InlineData(2.0, 2)]   // contrato 2 h: 3 h e 5 h passam do contrato
+    [InlineData(null, 1)]  // sem contrato: vale o SLA (4 h) — só a de 5 h
+    [InlineData(8.0, 0)]   // contrato 8 h substitui o SLA: nenhuma passou
     public async Task Contract_repair_hours_counts_late(double? contractHours, int expectedLate)
     {
         if (fx.ConnectionString is null) return;
@@ -677,7 +678,7 @@ public class SlaReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var r = await BuildAsync(w.Tenant, Dec1, Dec31);
         Assert.Equal(1, r.Totals.Late); // o % do SLA não muda: o contrato só vale para a operadora
         var vivo = r.Providers.Single(p => p.Provider == "Vivo");
-        Assert.Equal(expectedLate + 1, vivo.Late);
+        Assert.Equal(expectedLate, vivo.Late);
         Assert.Equal(contractHours, vivo.ContractRepairHours);
         Assert.Equal(0, r.Providers.Single(p => p.Provider == "Claro").Late);
         var row = r.Incidents.Single(i => i.Id == inc.Id);
