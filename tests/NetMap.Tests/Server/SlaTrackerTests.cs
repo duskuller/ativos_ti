@@ -456,6 +456,180 @@ public class SlaTrackerTests(PostgresFixture fx) : IClassFixture<PostgresFixture
         Assert.Equal(SlaIncidentState.Open, Assert.Single(await IncidentsAsync(b.Tenant)).State);
     }
 
+    // ---- Vários links por filial (principal + backup) ----
+
+    private sealed record LinksWorld(Guid Tenant, Guid Site, Guid Primary, Guid Backup, Guid Vivo, Guid Claro, List<Guid> Printers);
+
+    /// <summary>Filial com link principal (Vivo, L1) e backup (Claro, L2), mais impressoras; tudo já observado (Up).</summary>
+    private async Task<LinksWorld> SeedTwoLinksAsync(int printers = 1)
+    {
+        using var scope = fx.Services!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var t = new Tenant { Name = "SLA2 " + Guid.NewGuid().ToString("N")[..6] };
+        var site = new Site { TenantId = t.Id, Name = "Filial" };
+        var vivo = new LinkProvider { TenantId = t.Id, Name = "Vivo" };
+        var claro = new LinkProvider { TenantId = t.Id, Name = "Claro" };
+        var l1 = new Device
+        {
+            TenantId = t.Id, SiteId = site.Id, Name = "L1", Ip = "10.2.0.1", Category = DeviceCategory.Firewall,
+            IsLink = true, LinkRole = LinkRole.Primary, LinkProviderId = vivo.Id, CircuitId = "VIVO-1",
+        };
+        var l2 = new Device
+        {
+            TenantId = t.Id, SiteId = site.Id, Name = "L2", Ip = "10.2.0.2", Category = DeviceCategory.Firewall,
+            IsLink = true, LinkRole = LinkRole.Backup, LinkProviderId = claro.Id, CircuitId = "CLARO-9",
+        };
+        var list = Enumerable.Range(0, printers).Select(i => new Device
+        {
+            TenantId = t.Id, SiteId = site.Id, Name = $"Impressora {i}", Ip = $"10.2.0.{10 + i}", Category = DeviceCategory.Printer,
+        }).ToList();
+        db.AddRange(t, site, vivo, claro, l1, l2);
+        db.AddRange(list);
+        foreach (var d in list.Append(l1).Append(l2))
+            db.Add(new DeviceState { DeviceId = d.Id, TenantId = t.Id, Status = DeviceStatus.Up, Since = DateTimeOffset.UtcNow.AddDays(-1), LastUpdate = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        return new LinksWorld(t.Id, site.Id, l1.Id, l2.Id, vivo.Id, claro.Id, list.Select(d => d.Id).ToList());
+    }
+
+    [Fact]
+    public async Task Backup_down_with_primary_up_opens_high_operadora()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync();
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Down));
+
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(w.Backup, inc.DeviceId);
+        Assert.Equal(SlaLevel.High, inc.Level);
+        Assert.Equal(480, inc.TargetMinutes);
+        Assert.Equal(SlaCause.Operadora, inc.Cause);
+        Assert.Equal(w.Claro, inc.LinkProviderId);
+        Assert.Equal("CLARO-9", inc.CircuitId);
+        Assert.Equal(LinkRole.Backup, inc.LinkRole);
+    }
+
+    [Fact]
+    public async Task Primary_down_with_backup_up_opens_critical_and_does_not_absorb()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync();
+        await IngestAsync(w.Tenant, (w.Printers[0], DeviceStatus.Down));
+        await ShiftStartAsync(w.Tenant, w.Printers[0], TimeSpan.FromMinutes(-1));
+        await IngestAsync(w.Tenant, (w.Primary, DeviceStatus.Down));
+
+        var all = await IncidentsAsync(w.Tenant);
+        var link = all.Single(i => i.DeviceId == w.Primary);
+        Assert.Equal(SlaLevel.Critical, link.Level);
+        Assert.Equal(SlaCause.Operadora, link.Cause);
+        Assert.Equal(w.Vivo, link.LinkProviderId);
+        Assert.Equal("VIVO-1", link.CircuitId);
+        Assert.Equal(LinkRole.Primary, link.LinkRole);
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Printers[0]).State); // só absorve com todos fora
+    }
+
+    [Fact]
+    public async Task Second_link_down_absorbs_and_blocks_escalation()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync(3);
+        // Impressora 0: Degraded há 30 min (fora da janela). Impressora 1: Down há 1 min (dentro da janela).
+        await IngestAsync(w.Tenant, (w.Printers[0], DeviceStatus.Degraded), (w.Printers[1], DeviceStatus.Down));
+        await ShiftStartAsync(w.Tenant, w.Printers[0], TimeSpan.FromMinutes(-30));
+        await ShiftStartAsync(w.Tenant, w.Printers[1], TimeSpan.FromMinutes(-1));
+
+        await IngestAsync(w.Tenant, (w.Primary, DeviceStatus.Down));
+        Assert.Equal(SlaIncidentState.Open, (await IncidentsAsync(w.Tenant)).Single(i => i.DeviceId == w.Printers[1]).State);
+
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Down));
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(SlaIncidentState.Absorbed, all.Single(i => i.DeviceId == w.Printers[1]).State);
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Printers[0]).State);
+        // Incidentes de link nunca são absorvidos; o backup caiu por último, sem outro link no ar: Crítico.
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Primary).State);
+        var backup = all.Single(i => i.DeviceId == w.Backup);
+        Assert.Equal(SlaIncidentState.Open, backup.State);
+        Assert.Equal(SlaLevel.Critical, backup.Level);
+
+        // Com a filial sem nenhum link: piora não escala e queda nova não abre incidente.
+        await IngestAsync(w.Tenant, (w.Printers[0], DeviceStatus.Down), (w.Printers[2], DeviceStatus.Down));
+        all = await IncidentsAsync(w.Tenant);
+        var p0 = all.Single(i => i.DeviceId == w.Printers[0]);
+        Assert.Equal(SlaLevel.Warning, p0.Level);
+        Assert.Null(p0.EscalatedAt);
+        Assert.DoesNotContain(all, i => i.DeviceId == w.Printers[2]);
+    }
+
+    [Fact]
+    public async Task Last_link_return_opens_link_return_incidents()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync();
+        await IngestAsync(w.Tenant, (w.Primary, DeviceStatus.Down), (w.Backup, DeviceStatus.Down), (w.Printers[0], DeviceStatus.Down));
+        Assert.DoesNotContain(await IncidentsAsync(w.Tenant), i => i.DeviceId == w.Printers[0]);
+
+        await IngestAsync(w.Tenant, (w.Primary, DeviceStatus.Up));
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(SlaIncidentState.Resolved, all.Single(i => i.DeviceId == w.Primary).State);
+        Assert.Equal(SlaIncidentState.Open, all.Single(i => i.DeviceId == w.Backup).State);
+        var printer = all.Single(i => i.DeviceId == w.Printers[0]);
+        Assert.Equal(SlaIncidentState.Open, printer.State);
+        Assert.True(printer.OpenedByLinkReturn);
+        Assert.Equal(SlaCause.Ti, printer.Cause);
+        Assert.Null(printer.LinkRole);
+        Assert.Null(printer.LinkProviderId);
+
+        // A volta do segundo link não abre nada novo (a filial já tinha link).
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Up));
+        all = await IncidentsAsync(w.Tenant);
+        Assert.Single(all, i => i.DeviceId == w.Printers[0]);
+        Assert.Equal(SlaIncidentState.Resolved, all.Single(i => i.DeviceId == w.Backup).State);
+    }
+
+    [Fact]
+    public async Task Both_links_down_same_batch_second_is_critical()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync();
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Down), (w.Primary, DeviceStatus.Down));
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(2, all.Count);
+        Assert.All(all, i => Assert.Equal(SlaLevel.Critical, i.Level));
+        Assert.All(all, i => Assert.Equal(SlaCause.Operadora, i.Cause));
+    }
+
+    [Fact]
+    public async Task Backup_degraded_then_down_escalates_to_high_with_primary_up()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync();
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Degraded));
+        Assert.Equal(SlaLevel.Warning, Assert.Single(await IncidentsAsync(w.Tenant)).Level);
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Down));
+        var inc = Assert.Single(await IncidentsAsync(w.Tenant));
+        Assert.Equal(SlaLevel.High, inc.Level);
+        Assert.Equal(480, inc.EscalatedTargetMinutes);
+    }
+
+    [Fact]
+    public async Task Disabled_link_stored_down_neither_silences_nor_counts_as_up()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedTwoLinksAsync(2);
+        // Principal ficou gravado Down e foi desativado: não silencia a filial (backup no ar).
+        await IngestAsync(w.Tenant, (w.Primary, DeviceStatus.Down));
+        await UpdateAsync(async db => (await db.Devices.SingleAsync(d => d.Id == w.Primary)).Enabled = false);
+        await IngestAsync(w.Tenant, (w.Printers[0], DeviceStatus.Down));
+        Assert.Contains(await IncidentsAsync(w.Tenant), i => i.DeviceId == w.Printers[0] && i.State == SlaIncidentState.Open);
+
+        // Backup cai: é o único link monitorado → filial sem link: backup Crítico e absorve a impressora recém-caída.
+        await IngestAsync(w.Tenant, (w.Backup, DeviceStatus.Down));
+        var all = await IncidentsAsync(w.Tenant);
+        Assert.Equal(SlaLevel.Critical, all.Single(i => i.DeviceId == w.Backup).Level);
+        Assert.Equal(SlaIncidentState.Absorbed, all.Single(i => i.DeviceId == w.Printers[0]).State);
+        await IngestAsync(w.Tenant, (w.Printers[1], DeviceStatus.Down));
+        Assert.DoesNotContain(await IncidentsAsync(w.Tenant), i => i.DeviceId == w.Printers[1]);
+    }
+
     // ---- Intervalos sem monitoramento ----
 
     private async Task<(Guid Tenant, Guid A1, Guid A2)> SeedAgentsAsync(int agents = 2)

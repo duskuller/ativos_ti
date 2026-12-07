@@ -63,9 +63,11 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         }
 
         foreach (var c in changes) await RecordOutageAsync(tenantId, c.Device, c.New, c.Reason, now, ct);
+        // IsGateway = link MONITORADO da filial (um link desativado/fora do escopo não abre incidente de operadora).
         await sla.ApplyAsync(tenantId,
-            changes.Select(c => new SlaChange(c.Device, c.Old, c.New, links.IsLink(c.Device.Id))).ToList(),
-            now, ct);
+            changes.Select(c => new SlaChange(c.Device, c.Old, c.New,
+                links.LinksOf(c.Device.SiteId).Any(l => l.Id == c.Device.Id))).ToList(),
+            now, ct, scope, links);
         await db.SaveChangesAsync(ct);
 
         // Status combinado dos links de cada filial antes e depois do lote inteiro (vários links podem mudar juntos).
