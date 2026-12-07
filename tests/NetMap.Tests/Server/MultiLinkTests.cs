@@ -124,7 +124,45 @@ public class MultiLinkTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
 
         var s = await SiteAsync(w.Tenant);
         Assert.Equal(SiteStatus.Warning, s.Status);
-        Assert.Equal("Funcionando no backup (Vivo)", s.BackupNote); // operadora do link que segue no ar
+        Assert.Null(s.BackupNote); // o principal segue no ar: nada de "no backup"
+        Assert.Equal(DeviceStatus.Down, Item(s, w.L2)!.Status); // o backup fora aparece na lista
+    }
+
+    [Fact]
+    public async Task Two_primaries_one_down_is_not_on_backup()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            (await db.Devices.SingleAsync(d => d.Id == w.L2)).LinkRole = LinkRole.Primary;
+            await db.SaveChangesAsync();
+        }
+        await IngestAsync(w.Tenant, (w.L1, DeviceStatus.Down));
+
+        var ev = Assert.Single(Events(w.Tenant));
+        Assert.Equal($"Link principal fora – {w.SiteName}", ev.Title);
+        Assert.Equal(AlertLevel.High, ev.Level);
+        var s = await SiteAsync(w.Tenant);
+        Assert.Equal(SiteStatus.Warning, s.Status);
+        Assert.Null(s.BackupNote);
+    }
+
+    [Fact]
+    public async Task Device_down_with_backup_up_still_notifies()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        await IngestAsync(w.Tenant, (w.L1, DeviceStatus.Down), (w.Printer, DeviceStatus.Down));
+
+        var events = Events(w.Tenant);
+        Assert.Equal(2, events.Count);
+        Assert.Contains(events, e => e.Title == $"Link principal fora – {w.SiteName} no backup (Claro)" && e.Level == AlertLevel.High);
+        var printer = Assert.Single(events, e => e.Subject == w.Printer.ToString());
+        Assert.Equal("Equipamento fora", printer.Title);
+        Assert.Equal(NotifyKind.DeviceDown, printer.Kind);
+        Assert.Equal(DeviceStatus.Down, Item(await SiteAsync(w.Tenant), w.Printer)!.Status); // não "sem acesso"
     }
 
     [Fact]

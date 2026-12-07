@@ -69,18 +69,20 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         await db.SaveChangesAsync(ct);
 
         // Status combinado dos links de cada filial antes e depois do lote inteiro (vários links podem mudar juntos).
+        // Status de um link depois do lote: o gravado agora (se veio leitura dele), senão o de antes do lote.
+        DeviceStatus? StatusAfter(Guid id) => devices.TryGetValue(id, out var ld) && ld.State is { } st
+            ? st.Status
+            : gatewayStates.TryGetValue(id, out var b) ? b.Status : null;
         var linksBefore = new Dictionary<Guid, DeviceStatus?>();
         var linksAfter = new Dictionary<Guid, DeviceStatus?>();
         foreach (var siteId in siteIds)
         {
             linksBefore[siteId] = links.Combined(siteId, id => gatewayStates.TryGetValue(id, out var b) ? b.Status : null);
-            linksAfter[siteId] = links.Combined(siteId, id => devices.TryGetValue(id, out var ld) && ld.State is { } st
-                ? st.Status
-                : gatewayStates.TryGetValue(id, out var b) ? b.Status : null);
+            linksAfter[siteId] = links.Combined(siteId, StatusAfter);
         }
 
         foreach (var g in changes.Where(c => links.IsLink(c.Device.Id)).GroupBy(c => c.Device.SiteId))
-            QueueLinkNotifications(tenantId, g.Key, g.ToList(), sites, links, gatewayStates, devices,
+            QueueLinkNotifications(tenantId, g.Key, g.ToList(), sites, links, gatewayStates, StatusAfter,
                 linksBefore.GetValueOrDefault(g.Key), linksAfter.GetValueOrDefault(g.Key), now);
         foreach (var c in changes.Where(c => !links.IsLink(c.Device.Id)))
         {
@@ -101,7 +103,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
     private void QueueLinkNotifications(Guid tenantId, Guid siteId,
         List<(Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince)> siteChanges,
         Dictionary<Guid, Site> sites, SiteLinks links, Dictionary<Guid, (DeviceStatus Status, DateTimeOffset Since)> before,
-        Dictionary<Guid, Device> devices, DeviceStatus? combinedBefore, DeviceStatus? combinedAfter, DateTimeOffset now)
+        Func<Guid, DeviceStatus?> statusAfter, DeviceStatus? combinedBefore, DeviceStatus? combinedAfter, DateTimeOffset now)
     {
         var siteName = sites.GetValueOrDefault(siteId)?.Name ?? "?";
         var monitored = links.LinksOf(siteId);
@@ -129,11 +131,10 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         }
         if (combinedAfter == DeviceStatus.Down) return; // filial continua sem link: o aviso já foi dado
 
-        // Links no ar depois do lote (principal primeiro): a operadora do primeiro aparece no aviso.
-        var onAir = monitored.Where(l => devices.TryGetValue(l.Id, out var ld) && ld.State is { } st
-                ? st.Status is DeviceStatus.Up or DeviceStatus.Degraded
-                : before.TryGetValue(l.Id, out var b) && b.Status is DeviceStatus.Up or DeviceStatus.Degraded)
-            .ToList();
+        // "No backup" só quando nenhum link principal segue no ar e algum backup segue (mesma regra do painel).
+        var onAir = monitored.Where(l => statusAfter(l.Id) is DeviceStatus.Up or DeviceStatus.Degraded).ToList();
+        var backupOnAir = onAir.Any(l => l.LinkRole == LinkRole.Primary) ? null
+            : onAir.FirstOrDefault(l => l.LinkRole == LinkRole.Backup);
 
         foreach (var c in changes)
         {
@@ -147,9 +148,9 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
                 if (d.LinkRole == LinkRole.Backup) title = $"Link backup fora – {siteName}";
                 else
                 {
-                    var provider = onAir.Select(l => links.ProviderName(l.Id)).FirstOrDefault();
-                    // Sem outro link no ar (ex.: ainda desconhecido) não dá para dizer "no backup".
-                    title = onAir.Count == 0 ? $"Link principal fora – {siteName}"
+                    var provider = backupOnAir is null ? null : links.ProviderName(backupOnAir.Id);
+                    // Outro principal no ar, ou nenhum link no ar (ex.: ainda desconhecido): não diz "no backup".
+                    title = backupOnAir is null ? $"Link principal fora – {siteName}"
                         : string.IsNullOrWhiteSpace(provider) ? $"Link principal fora – {siteName} no backup"
                         : $"Link principal fora – {siteName} no backup ({provider})";
                 }

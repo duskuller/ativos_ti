@@ -115,9 +115,12 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             // Latência/perda exibidas = do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link.
             var gwDev = onAir.FirstOrDefault() ?? siteLinks.FirstOrDefault();
             var linkViews = siteLinks.Select(l => new SiteLinkView(l.Id, l.Name, l.LinkProvider?.Name, l.LinkRole, LinkStatusOf(l))).ToList();
-            // "Funcionando no backup": algum link fora e outro no ar (operadora do primeiro link no ar).
-            var backupNote = siteLinks.Any(l => LinkStatusOf(l) == DeviceStatus.Down) && onAir.Count > 0
-                ? BackupNote(onAir[0].LinkProvider?.Name) : null;
+            // "Funcionando no backup": nenhum link principal no ar e algum backup no ar (operadora desse backup).
+            // Backup fora com o principal no ar não tem nota (a filial fica Atenção e o backup aparece na lista).
+            var backupOnAir = onAir.Any(l => l.LinkRole == LinkRole.Primary) ? null
+                : onAir.FirstOrDefault(l => l.LinkRole == LinkRole.Backup);
+            var backupNote = backupOnAir is not null && siteLinks.Any(l => LinkStatusOf(l) == DeviceStatus.Down)
+                ? BackupNote(backupOnAir.LinkProvider?.Name) : null;
             var status = agent.Online ? SiteRules.Site(gwStatus, eff) : SiteStatus.Unknown;
             var groups = ds.GroupBy(d => scope.KeyOf(d))
                 .OrderBy(g => defs.ToList().FindIndex(x => x.Key == g.Key))
