@@ -1,7 +1,7 @@
 // Detalhe de uma filial: equipamentos agrupados por categoria, com detalhes SNMP.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, type DeviceDto } from '../api';
+import { api, type DeviceDto, type ProviderDto } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
 import { ResourceBars, ServiceChips } from '../components/ServerBits';
@@ -10,7 +10,7 @@ import { SensorConfigDrawer } from '../components/SensorConfigDrawer';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
 import { fmtAgo } from '../lib/format';
-import { CATEGORY_LABELS, CATEGORY_ORDER, deviceTone } from '../lib/labels';
+import { CATEGORY_LABELS, CATEGORY_ORDER, deviceTone, linkSummary, linkTag, sortLinks } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
 
@@ -18,6 +18,7 @@ export function SiteDetailPage() {
   const { id = '' } = useParams();
   const sites = useAsync(() => api.sites.list());
   const devices = useAsync(() => api.devices.list(id), [id]);
+  const providers = useAsync(() => api.providers.list().catch(() => [] as ProviderDto[]));
   const [editing, setEditing] = useState<DeviceDto | null>(null);
   const now = useNow(15000);
 
@@ -32,7 +33,11 @@ export function SiteDetailPage() {
   const list = devices.data ?? [];
   const up = list.filter((d) => d.status === 'Up').length;
   const problems = list.filter((d) => d.status === 'Down' || d.status === 'Degraded').length;
-  const gateway = list.find((d) => d.isGateway || d.id === site?.gatewayDeviceId);
+  const links = sortLinks(list.filter((d) => d.isGateway));
+  const onAir = (d: DeviceDto) => d.status === 'Up' || d.status === 'Degraded';
+  // Latência exibida: do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link.
+  const gateway = links.find(onAir) ?? links[0];
+  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
 
   return (
     <div className="page">
@@ -53,9 +58,27 @@ export function SiteDetailPage() {
           <div className="stat tone-unknown"><b>{list.filter((d) => d.status === 'Unreachable').length}</b><span>sem acesso</span></div>
           <div className={`stat tone-${deviceTone(gateway?.status)}`}>
             <b>{gateway?.latencyMs != null ? `${Math.round(gateway.latencyMs)} ms` : '—'}</b>
-            <span>link {gateway ? `(${gateway.name})` : '— sem porta de entrada'}</span>
+            <span>link {gateway ? `(${gateway.name})` : '— nenhum link marcado'}</span>
           </div>
         </div>
+      )}
+
+      {links.length > 0 && (
+        <section className="panel">
+          <h2 className="panel-title">Links da filial <span className="muted">· {links.filter(onAir).length}/{links.length} no ar</span></h2>
+          <ul className="link-list">
+            {links.map((d) => (
+              <li key={d.id}>
+                <StatusBadge status={d.status} />
+                <span className="link-name">{d.name}</span>
+                <span className="link-meta">{linkSummary(d, providerName(d.linkProviderId))}</span>
+                {d.latencyMs != null && onAir(d) && <span className="muted small">{Math.round(d.latencyMs)} ms</span>}
+                {d.since && d.status !== 'Up' && <span className="muted small">{fmtAgo(d.since, now)}</span>}
+                <button className="icon-btn" title="Editar" aria-label={`Editar ${d.name}`} onClick={() => setEditing(d)} style={{ marginLeft: 'auto' }}><Icon name="edit" size={15} /></button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {devices.data && list.length === 0 && (
@@ -85,7 +108,7 @@ export function SiteDetailPage() {
           sites={sites.data}
           allDevices={list}
           onClose={() => setEditing(null)}
-          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); }}
+          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); void providers.reload(); }}
         />
       )}
     </div>
@@ -106,7 +129,7 @@ function DeviceCard({ d, now, onEdit }: { d: DeviceDto; now: number; onEdit: () 
       <div className="device-card-status">
         <StatusBadge status={d.status} />
         {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
-        {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
+        {d.isGateway && <span className="tag tag-info">{linkTag(d.linkRole)}</span>}
         {d.since && d.status !== 'Up' && <span className="muted small">{fmtAgo(d.since, now)}</span>}
       </div>
       {d.reason && <div className="device-reason">{d.reason}</div>}

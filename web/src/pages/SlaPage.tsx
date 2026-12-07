@@ -2,7 +2,7 @@
 // Abas Resumo · Incidentes · Filiais · Operadoras; na impressão aparecem todas em sequência (ver styles/sla.css).
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type SlaIncidentRow, type SlaMonthRow, type SlaReport } from '../api';
+import { api, type SlaIncidentRow, type SlaMonthRow, type SlaProviderRow, type SlaReport } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
 import { DeadlineClock } from '../components/sla/DeadlineClock';
@@ -10,6 +10,7 @@ import { Gauge } from '../components/sla/Gauge';
 import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui';
 import { BrandMark, useBranding } from '../lib/branding';
 import { fmtDateTime } from '../lib/format';
+import { fmtHours, LINK_ROLE_LABELS } from '../lib/labels';
 import {
   AVAIL_SCALE_MIN, CAUSE_LABELS, DEFAULT_ON_TIME_TARGET, LEVEL_CLASS, LEVEL_LABELS, ON_TIME_SCALE_MIN, OUTCOME_LABELS, PERIODS,
   availTone, clockZone, deadlineUsed, dueText, fmtDay, fmtMinutes, fmtMonth, fmtPct, fmtTarget, fmtUsed, isoDate, onTimePercent,
@@ -369,8 +370,8 @@ function OpenRow({ i, now, fetchedAt }: { i: SlaIncidentRow; now: number; fetche
 function Sites({ r }: { r: SlaReport }) {
   if (r.sites.length === 0) {
     return (
-      <EmptyState icon="building" title="Nenhuma filial com porta de entrada">
-        A disponibilidade é medida pelo link (porta de entrada) de cada filial. Escolha a porta de entrada no cadastro da filial.
+      <EmptyState icon="building" title="Nenhuma filial com link marcado">
+        A disponibilidade é medida pelos links de cada filial. Marque "Link da filial" no cadastro do equipamento.
       </EmptyState>
     );
   }
@@ -420,14 +421,12 @@ function Sites({ r }: { r: SlaReport }) {
 // ---------------- Operadoras ----------------
 function Providers({ r, isAdmin }: { r: SlaReport; isAdmin: boolean }) {
   const target = r.targets.availabilityTargetPercent;
-  const providerBySite = useMemo(() => new Map(r.sites.map((s) => [s.siteName, s.provider])), [r.sites]);
   const linkIncidents = r.incidents.filter((i) => i.cause === 'Operadora');
   if (r.providers.length === 0) {
     return (
       <EmptyState icon="network" title="Nenhuma operadora informada"
-        action={isAdmin ? <Link to="/cadastro/unidades" className="btn btn-secondary"><Icon name="building" size={15} /> Ir para Filiais</Link> : undefined}>
-        Preencha o campo <b>Operadora do link</b> no cadastro de cada filial para ver a disponibilidade, as quedas e o tempo
-        de reparo de cada operadora.
+        action={isAdmin ? <Link to="/configuracoes/operadoras" className="btn btn-secondary"><Icon name="network" size={15} /> Ir para Operadoras</Link> : undefined}>
+        Cadastre as operadoras em Configurações → Operadoras e marque os links no cadastro dos equipamentos.
       </EmptyState>
     );
   }
@@ -437,13 +436,15 @@ function Providers({ r, isAdmin }: { r: SlaReport; isAdmin: boolean }) {
         {r.providers.map((p) => {
           const tone = availTone(p.availabilityPercent, target);
           return (
-            <div key={p.provider} className="panel sla-card sla-provider">
+            <div key={p.providerId ?? p.provider} className="panel sla-card sla-provider">
               <h3 className="sla-provider-name">{p.provider}</h3>
+              <ProviderContact p={p} />
               <div className={`sla-provider-big tone-text-${tone}`}>{fmtPct(p.availabilityPercent, 2)}</div>
               <div className="sla-hint">
                 meta {fmtPct(target, 2)} · {p.availabilityPercent == null ? 'sem dados' : tone === 'ok' ? 'dentro da meta' : <b className="tone-text-down">abaixo da meta</b>}
               </div>
               <div className="sla-kv"><span>Filiais</span><b>{p.sites}</b></div>
+              {p.links != null && p.links > 0 && <div className="sla-kv"><span>Links</span><b>{p.links}</b></div>}
               <div className="sla-kv"><span>Quedas no período</span><b>{p.outages}</b></div>
               <div className="sla-kv"><span>Tempo médio de reparo</span><b>{fmtMinutes(p.avgRepairMinutes)}</b></div>
               <div className="sla-kv"><span>Reparos fora do prazo</span><b className={p.late > 0 ? 'tone-text-down' : undefined}>{p.late}</b></div>
@@ -460,12 +461,14 @@ function Providers({ r, isAdmin }: { r: SlaReport; isAdmin: boolean }) {
         ) : (
           <div className="table-scroll">
             <table className="table sla-table cards-sm">
-              <thead><tr><th>Filial</th><th>Operadora</th><th>Caiu</th><th>Voltou</th><th className="num">Duração</th><th>Prazo</th></tr></thead>
+              <thead><tr><th>Filial</th><th>Operadora</th><th>Circuito</th><th>Papel</th><th>Caiu</th><th>Voltou</th><th className="num">Duração</th><th>Prazo</th></tr></thead>
               <tbody>
                 {linkIncidents.map((i) => (
                   <tr key={i.id}>
                     <td data-label="Filial" className="strong">{i.siteName}</td>
-                    <td data-label="Operadora">{providerBySite.get(i.siteName) ?? <span className="muted">—</span>}</td>
+                    <td data-label="Operadora">{i.provider ?? <span className="muted">—</span>}</td>
+                    <td data-label="Circuito" className={i.circuitId ? 'mono' : undefined}>{i.circuitId ?? <span className="muted">—</span>}</td>
+                    <td data-label="Papel">{i.linkRole ? LINK_ROLE_LABELS[i.linkRole] : <span className="muted">—</span>}</td>
                     <td data-label="Caiu">{fmtDateTime(i.startedAt)}</td>
                     <td data-label="Voltou">{i.endedAt ? fmtDateTime(i.endedAt) : <span className="tone-text-down strong">ainda fora</span>}</td>
                     <td data-label="Duração" className="num">{fmtMinutes(((i.endedAt ? new Date(i.endedAt).getTime() : Date.now()) - new Date(i.startedAt).getTime()) / 60000)}</td>
@@ -478,5 +481,20 @@ function Providers({ r, isAdmin }: { r: SlaReport; isAdmin: boolean }) {
         )}
       </div>
     </>
+  );
+}
+
+/** Contato e contrato da operadora (só as cadastradas têm esses dados). */
+function ProviderContact({ p }: { p: SlaProviderRow }) {
+  const rows: { label: string; value: ReactNode }[] = [];
+  if (p.supportPhone) rows.push({ label: 'Telefone', value: <a href={`tel:${p.supportPhone.replace(/[^\d+]/g, '')}`}>{p.supportPhone}</a> });
+  if (p.supportEmail) rows.push({ label: 'E-mail', value: <a href={`mailto:${p.supportEmail}`}>{p.supportEmail}</a> });
+  if (p.contractNumber) rows.push({ label: 'Contrato', value: `Contrato ${p.contractNumber}` });
+  if (p.contractRepairHours != null) rows.push({ label: 'Prazo do contrato', value: `prazo do contrato: ${fmtHours(p.contractRepairHours)}` });
+  if (rows.length === 0) return null;
+  return (
+    <div className="sla-provider-contact">
+      {rows.map((r) => <div key={r.label} className="sla-contact-row"><span className="sr-only">{r.label}: </span>{r.value}</div>)}
+    </div>
   );
 }

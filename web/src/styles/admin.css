@@ -82,6 +82,14 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
   background: none; border: 0; border-top: 1px solid var(--border); cursor: pointer; font-weight: 700; text-align: left;
 }
 .advanced { padding-left: 4px; }
+/* Dados do link (aparece com "Link da filial" marcado). */
+.link-fields { margin: -2px 0 10px; padding: 10px 12px 4px; border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius-sm); }
+.link-new-provider { margin: -4px 0 12px; align-items: center; }
+/* Links da filial (formulário da filial e detalhe). */
+.link-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.link-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); font-size: 13.5px; }
+.link-list .link-name { font-weight: 600; }
+.link-list .link-meta { color: var(--muted); }
 
 .alert { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); margin: 10px 0; flex-wrap: wrap; }
 .alert-down { background: var(--down-tint); border: 1px solid var(--down-line); color: var(--down-ink); }

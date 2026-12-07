@@ -1,7 +1,8 @@
 // Formulário de equipamento (drawer). Campos avançados ficam recolhidos.
 import { useRef, useState } from 'react';
-import { api, errorMessage, type CustomGroup, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type SiteDto } from '../api';
-import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, METHOD_LABELS } from '../lib/labels';
+import { api, errorMessage, type CustomGroup, type CheckMethod, type DeviceCategory, type DeviceDto, type DeviceInput, type LinkRole, type SiteDto } from '../api';
+import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_TCP_PORT, LINK_ROLE_LABELS, METHOD_LABELS } from '../lib/labels';
+import { useAsync } from '../lib/useAsync';
 import { Icon } from './Icon';
 import { Link } from 'react-router-dom';
 import { SensorConfigDrawer } from './SensorConfigDrawer';
@@ -19,14 +20,18 @@ interface Props {
   onSaved: (keepOpen: boolean) => void;
 }
 
+/** Valor do select de operadora que abre a criação rápida. */
+const NEW_PROVIDER = '__nova__';
+const MAX_CIRCUIT = 60, MIN_BANDWIDTH = 1, MAX_BANDWIDTH = 100000;
+
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 // Nome de host precisa ter ao menos uma letra (senão "10.0.0.999" passaria como "nome").
 const HOSTNAME = /^(?=.*[a-z])[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 
 /** Dica exibida conforme a categoria escolhida. */
 const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
-  Link: 'É o link principal da filial? Marque "Porta de entrada" e "Crítico" logo abaixo.',
-  Firewall: 'Se for o roteador/firewall por onde a filial sai, marque "Porta de entrada".',
+  Link: 'É um link da filial (principal ou backup)? Marque "Link da filial" e "Crítico" logo abaixo.',
+  Firewall: 'Se for o roteador/firewall por onde a filial sai, marque "Link da filial".',
   Printer: 'Ative SNMP em "Avançado" para ver papel, toner e tampa aberta.',
   IpPhone: 'Ramais costumam não responder ping; o Ativos TI testa a porta 5060 quando o ping falha.',
 };
@@ -38,12 +43,18 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     snmpEnabled: device.snmpEnabled, snmpCommunity: device.snmpCommunity ?? 'public', snmpVersion: device.snmpVersion || 2,
     uplinkSwitchId: device.uplinkSwitchId, uplinkPort: device.uplinkPort ?? '', isGateway: device.isGateway,
     groupId: device.groupId ?? null,
+    linkProviderId: device.linkProviderId ?? null, linkRole: device.linkRole ?? 'Primary',
+    circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null,
   } : {
     siteId: defaultSiteId ?? sites[0]?.id ?? '', name: '', sector: '', ip: '', category: 'Printer',
     method: 'Auto', tcpPort: DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
-    groupId: null,
+    groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null,
   });
+  const providers = useAsync(() => api.providers.list());
+  // Criação rápida de operadora (só com o nome), sem sair do formulário.
+  const [newProvider, setNewProvider] = useState<string | null>(null);
+  const [creatingProvider, setCreatingProvider] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [sensorOpen, setSensorOpen] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -62,6 +73,22 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     });
   }
 
+  async function createProvider() {
+    const name = newProvider?.trim();
+    if (!name) return;
+    setCreatingProvider(true);
+    try {
+      const p = await api.providers.create({ name });
+      providers.setData((list) => [...(list ?? []), p].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      set('linkProviderId', p.id);
+      setNewProvider(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setCreatingProvider(false);
+    }
+  }
+
   const switches = allDevices.filter((d) => d.category === 'Switch' && d.siteId === form.siteId && d.id !== device?.id);
 
   async function save(another = false) {
@@ -75,6 +102,10 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
         : `"${ip}" não é um IP nem um nome de host válido.`);
     }
     if (form.method === 'Tcp' && !form.tcpPort) return setError('Informe a porta TCP (em Avançado).');
+    if (form.isGateway && form.bandwidthMbps != null
+      && (!Number.isInteger(form.bandwidthMbps) || form.bandwidthMbps < MIN_BANDWIDTH || form.bandwidthMbps > MAX_BANDWIDTH)) {
+      return setError('Velocidade entre 1 e 100000 Mb');
+    }
     const dup = allDevices.find((d) => d.ip === ip && d.id !== device?.id);
     if (dup && !confirm(`Já existe um equipamento com o IP ${ip}: "${dup.name}" (${dup.siteName}). Cadastrar mesmo assim?`)) return;
     setSaving(true);
@@ -89,13 +120,18 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
       uplinkSwitchId: form.uplinkSwitchId || null,
       uplinkPort: form.uplinkSwitchId ? form.uplinkPort?.trim() || null : null,
       groupId: form.groupId || null,
+      // Os dados do link só valem com "Link da filial" marcado (o servidor também os apaga).
+      linkProviderId: form.isGateway ? form.linkProviderId || null : null,
+      linkRole: form.isGateway ? form.linkRole ?? 'Primary' : 'Primary',
+      circuitId: form.isGateway ? form.circuitId?.trim() || null : null,
+      bandwidthMbps: form.isGateway ? form.bandwidthMbps ?? null : null,
     };
     try {
       if (device) await api.devices.update(device.id, body);
       else await api.devices.create(body);
       if (another) {
         // Mantém filial, categoria, setor e opções; limpa nome e IP para o próximo.
-        setForm((f) => ({ ...f, name: '', ip: '', isGateway: false }));
+        setForm((f) => ({ ...f, name: '', ip: '', isGateway: false, circuitId: '', bandwidthMbps: null }));
         setSavedCount((n) => n + 1);
         setSaving(false);
         onSaved(true);
@@ -189,9 +225,61 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
 
       <div className="checks">
         <Check label="Crítico (gera aviso)" help="Avisa por e-mail/Teams quando cair e quando voltar." checked={form.isCritical} onChange={(v) => set('isCritical', v)} />
-        <Check label="Porta de entrada da filial" help="Link/roteador: se cair, a filial fica LINK FORA." checked={form.isGateway} onChange={(v) => set('isGateway', v)} />
+        <Check label="Link da filial (porta de entrada)" help="Se todos os links da filial caírem, ela fica LINK FORA." checked={form.isGateway} onChange={(v) => set('isGateway', v)} />
         <Check label="Ativo" help="Desmarque para pausar o monitoramento." checked={form.enabled} onChange={(v) => set('enabled', v)} />
       </div>
+      {form.isGateway && (
+        <div className="link-fields">
+          <div className="grid-2">
+            <Field label="Operadora" help={providers.error ? 'Não foi possível carregar as operadoras.' : undefined}>
+              <select
+                value={newProvider != null ? NEW_PROVIDER : form.linkProviderId ?? ''}
+                onChange={(e) => {
+                  if (e.target.value === NEW_PROVIDER) { setNewProvider(''); return; }
+                  setNewProvider(null);
+                  set('linkProviderId', e.target.value || null);
+                }}
+              >
+                <option value="">— Sem operadora —</option>
+                {(providers.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                <option value={NEW_PROVIDER}>+ Nova operadora</option>
+              </select>
+            </Field>
+            <Field label="Papel">
+              <select value={form.linkRole ?? 'Primary'} onChange={(e) => set('linkRole', e.target.value as LinkRole)}>
+                {(Object.keys(LINK_ROLE_LABELS) as LinkRole[]).map((r) => <option key={r} value={r}>{LINK_ROLE_LABELS[r]}</option>)}
+              </select>
+            </Field>
+          </div>
+          {newProvider != null && (
+            <div className="input-row link-new-provider">
+              <input
+                value={newProvider} onChange={(e) => setNewProvider(e.target.value)} placeholder="Nome da nova operadora (ex.: Vivo)"
+                maxLength={60} aria-label="Nome da nova operadora" autoFocus
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void createProvider(); } }}
+              />
+              <button type="button" className="btn btn-primary btn-sm" onClick={createProvider} disabled={creatingProvider || !newProvider.trim()}>
+                {creatingProvider ? 'Criando…' : 'Criar'}
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNewProvider(null)}>Cancelar</button>
+            </div>
+          )}
+          <div className="grid-2">
+            <Field label="Circuito" help="Designação do circuito na operadora.">
+              <input value={form.circuitId ?? ''} onChange={(e) => set('circuitId', e.target.value)} placeholder="Ex.: ABC123" maxLength={MAX_CIRCUIT} />
+            </Field>
+            <Field label="Velocidade (Mb)">
+              <input
+                type="number" min={MIN_BANDWIDTH} max={MAX_BANDWIDTH} step={1} value={form.bandwidthMbps ?? ''} placeholder="Ex.: 200"
+                onChange={(e) => set('bandwidthMbps', e.target.value ? Number(e.target.value) : null)}
+              />
+            </Field>
+          </div>
+          <small className="help block-help">
+            <Icon name="info" size={13} /> Dados de suporte e contrato ficam em <Link to="/configuracoes/operadoras">Configurações → Operadoras</Link>.
+          </small>
+        </div>
+      )}
 
       <h3 className="section-title">Ligação no switch</h3>
       <div className="grid-2">

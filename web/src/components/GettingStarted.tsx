@@ -27,13 +27,14 @@ export function GettingStarted() {
   if (hidden || !data.data) return null;
   const { sites, devices, agents, channels } = data.data;
   const sitesWithDevices = sites.filter((s) => s.deviceCount > 0);
-  const gatewaysOk = sitesWithDevices.length > 0 && sitesWithDevices.every((s) =>
-    s.gatewayDeviceId || devices.some((d) => d.siteId === s.id && d.isGateway));
+  // Cada filial com equipamentos tem ao menos um link marcado ("Link da filial" no equipamento).
+  const linksOk = sitesWithDevices.length > 0 && sitesWithDevices.every((s) =>
+    devices.some((d) => d.siteId === s.id && d.isGateway));
 
   const steps = [
     { done: sites.length > 0, label: 'Cadastrar a matriz e as filiais', to: '/cadastro/unidades' },
     { done: devices.length > 0, label: 'Cadastrar os equipamentos (nome + IP)', to: '/cadastro/equipamentos?novo=1' },
-    { done: gatewaysOk, label: 'Marcar a porta de entrada (link) de cada filial', to: '/cadastro/unidades' },
+    { done: linksOk, label: 'Marcar o link (principal e backup) de cada filial', to: '/cadastro/equipamentos' },
     { done: agents.some((a) => a.online), label: agents.length > 0 ? 'Instalar o agente (aguardando o primeiro sinal)' : 'Gerar a chave e instalar o agente', to: '/cadastro/agentes' },
     { done: channels.length > 0, label: 'Configurar avisos (e-mail, Teams ou Telegram)', to: '/cadastro/avisos' },
     { done: readFlag(TV_DONE_KEY), label: 'Abrir o painel na TV', to: '/configuracoes' },

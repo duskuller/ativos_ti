@@ -70,6 +70,7 @@ export function SettingsPage() {
             <Link to="/configuracoes/email" className="list-link"><Icon name="mail" size={18} /><span><b>E-mail</b><small>Servidor que envia os avisos por e-mail</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/active-directory" className="list-link"><Icon name="network" size={18} /><span><b>Active Directory</b><small>Entrar com o usuário e a senha da rede</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/sla" className="list-link"><Icon name="clock" size={18} /><span><b>SLA</b><small>Prazos dos incidentes, meta de disponibilidade e relatório mensal</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/operadoras" className="list-link"><Icon name="network" size={18} /><span><b>Operadoras</b><small>Operadoras dos links: suporte, contrato e prazo de reparo</small></span><Icon name="chevronRight" size={16} /></Link>
           </section>
 
           <MonitoringSection />

@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, Switch } from '../components/ui';
 import { QuickAddDevice } from '../components/QuickAddDevice';
-import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS } from '../lib/labels';
+import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, linkTag } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
 export function DevicesPage() {
@@ -17,6 +17,8 @@ export function DevicesPage() {
   const groupsRes = useAsync(() => api.groups.get().catch(() => null));
   const groups = groupsRes.data?.custom ?? [];
   const groupName = (id: string | null) => (id ? groups.find((g) => g.id === id)?.name ?? null : null);
+  const providers = useAsync(() => api.providers.list().catch(() => null));
+  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
   const [editing, setEditing] = useState<DeviceDto | 'new' | null>(null);
 
   const siteId = params.get('unidade') ?? '';
@@ -144,7 +146,7 @@ export function DevicesPage() {
                   <td>
                     <span className="strong">{d.name}</span>
                     {d.isCritical && <span className="tag tag-critical">CRÍTICO</span>}
-                    {d.isGateway && <span className="tag tag-info">PORTA DE ENTRADA</span>}
+                    {d.isGateway && <span className="tag tag-info" title={providerName(d.linkProviderId) ?? undefined}>{linkTag(d.linkRole)}</span>}
                     {rowError?.id === d.id && <div className="inline-error" role="alert">{rowError.msg}</div>}
                     {d.enabled && d.monitored === false && <span className="tag tag-muted" title="Tipo ou grupo desligado em Configurações → O que monitorar">não monitorado</span>}
                   </td>
@@ -194,7 +196,7 @@ export function DevicesPage() {
           groups={groups}
           defaultSiteId={siteId || undefined}
           onClose={() => setEditing(null)}
-          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); }}
+          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); void providers.reload(); }}
         />
       )}
     </div>

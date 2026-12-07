@@ -18,6 +18,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SiteDetailPage } from './pages/SiteDetailPage';
 import { SitesPage } from './pages/SitesPage';
 import { SlaPage } from './pages/SlaPage';
+import { ProvidersPage } from './pages/ProvidersPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
 import { ZabbixImportPage } from './pages/ZabbixImportPage';
@@ -44,6 +45,7 @@ export function App() {
         <Route path="/configuracoes/email" element={<RequireAdmin><EmailSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/active-directory" element={<RequireAdmin><DirectoryPage /></RequireAdmin>} />
         <Route path="/configuracoes/sla" element={<RequireAdmin><SlaSettingsPage /></RequireAdmin>} />
+        <Route path="/configuracoes/operadoras" element={<RequireAdmin><ProvidersPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

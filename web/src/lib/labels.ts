@@ -1,5 +1,5 @@
 // Rótulos amigáveis e cores por status/categoria.
-import type { CheckMethod, DeviceCategory, DeviceStatus, SiteStatus } from '../api/types';
+import type { CheckMethod, DeviceCategory, DeviceStatus, LinkRole, SiteStatus } from '../api/types';
 
 /** Rótulos dos tipos — iguais aos do servidor (NetMap.Shared CategoryInfo.Label). */
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
@@ -81,6 +81,29 @@ export const DEVICE_STATUS_LABELS: Record<DeviceStatus, string> = {
   Unknown: 'Desconhecido',
 };
 
+export const LINK_ROLE_LABELS: Record<LinkRole, string> = {
+  Primary: 'Principal',
+  Backup: 'Backup',
+};
+
+/** Etiqueta do link nas listas: "LINK · PRINCIPAL" / "LINK · BACKUP". */
+export const linkTag = (role: LinkRole | null | undefined) => `LINK · ${LINK_ROLE_LABELS[role ?? 'Primary'].toUpperCase()}`;
+
+/** Resumo do link: "Vivo · Principal · 200 Mb · circ. ABC123" (sem operadora: "Sem operadora · …"). */
+export function linkSummary(l: { linkRole?: LinkRole | null; circuitId?: string | null; bandwidthMbps?: number | null }, provider: string | null | undefined): string {
+  return [
+    provider || 'Sem operadora',
+    LINK_ROLE_LABELS[l.linkRole ?? 'Primary'],
+    l.bandwidthMbps != null ? `${l.bandwidthMbps.toLocaleString('pt-BR')} Mb` : null,
+    l.circuitId ? `circ. ${l.circuitId}` : null,
+  ].filter(Boolean).join(' · ');
+}
+
+/** Links na ordem de exibição: principal primeiro, depois nome. */
+export function sortLinks<T extends { linkRole?: LinkRole | null; name: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => Number(a.linkRole === 'Backup') - Number(b.linkRole === 'Backup') || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 export const SITE_STATUS_LABELS: Record<SiteStatus, string> = {
   Ok: 'Tudo ok',
   Warning: 'Com problema',
@@ -116,3 +139,6 @@ export const TONE_COLORS: Record<Tone, string> = {
   down: '#ff3b30',
   unknown: '#8e8e93',
 };
+
+/** Horas do contrato: 4 → "4 h"; 0,5 → "0,5 h". */
+export const fmtHours = (h: number) => `${h.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} h`;

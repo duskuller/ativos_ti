@@ -7,7 +7,7 @@ import type {
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
-  DeviceInput, GeocodeResult, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, Settings, SiteDto, SiteInput, ZabbixImportRequest,
+  DeviceInput, GeocodeResult, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   ZabbixImportResult, ZabbixPreview,
 } from './types';
 
@@ -33,6 +33,13 @@ export const api = {
     remove: (id: string) => request<void>(`/api/sites/${id}`, { method: 'DELETE' }),
     rename: (id: string, name: string) =>
       request<{ id: string; name: string }>(`/api/sites/${id}/name`, { method: 'PATCH', body: { name } }),
+  },
+
+  providers: {
+    list: () => request<ProviderDto[]>('/api/providers'),
+    create: (input: ProviderInput) => request<ProviderDto>('/api/providers', { method: 'POST', body: input }),
+    update: (id: string, input: ProviderInput) => request<ProviderDto>(`/api/providers/${id}`, { method: 'PUT', body: input }),
+    remove: (id: string) => request<void>(`/api/providers/${id}`, { method: 'DELETE' }),
   },
 
   groups: {

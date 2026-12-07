@@ -1,4 +1,5 @@
 // Visão "Completa": todas as filiais — com problema em cartões com subcategorias, as ok em blocos verdes.
+import { BackupNote } from './BackupNote';
 import type { DashboardSnapshot, GroupDef, SiteGroupView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -71,6 +72,7 @@ function FullCard({ site, groups, now }: { site: SiteView; groups: Map<string, G
         <div className="minw0">
           <StoreName id={site.id} name={site.name} className="fname" />
           <div className={`fsub ${tone === 'down' ? 'down' : 'warn'}`}>{cardSubtitle(site, now)}</div>
+          <BackupNote site={site} className="sm" />
         </div>
       </div>
       {sgroups.length > 0 && (

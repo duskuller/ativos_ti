@@ -33,7 +33,7 @@ export function NetworkScanPage() {
   const stop = useRef<() => void>();
   useEffect(() => () => stop.current?.(), []);
 
-  // Filial padrão + faixa sugerida pela porta de entrada (até a pessoa digitar outra).
+  // Filial padrão + faixa sugerida pelo link principal (até a pessoa digitar outra).
   useEffect(() => {
     if (!siteId && sites.data?.length) setSiteId(sites.data[0].id);
   }, [sites.data, siteId]);

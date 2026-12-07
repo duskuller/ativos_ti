@@ -19,6 +19,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/configuracoes/email', label: 'E-mail', icon: 'mail', sub: true },
   { to: '/configuracoes/active-directory', label: 'Active Directory', icon: 'network', sub: true },
   { to: '/configuracoes/sla', label: 'SLA', icon: 'clock', sub: true },
+  { to: '/configuracoes/operadoras', label: 'Operadoras', icon: 'network', sub: true },
 ];
 
 export function AdminLayout() {

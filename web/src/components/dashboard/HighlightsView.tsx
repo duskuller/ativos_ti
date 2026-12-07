@@ -1,4 +1,5 @@
 // Visão "Destaques": manchete do problema mais grave → filiais que precisam de atenção → faixa das filiais ok.
+import { BackupNote } from './BackupNote';
 import type { DashboardSnapshot, GroupDef, SiteItemView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -100,6 +101,7 @@ function AttentionCard({ site, groups, now, max }: { site: SiteView; groups: Map
         <div className="minw0">
           <StoreName id={site.id} name={site.name} className="store-name" />
           <div className={`store-sub ${tone}`}>{cardSubtitle(site, now)}</div>
+          <BackupNote site={site} />
         </div>
       </div>
       {max === 0 && site.status === 'LinkDown' && (

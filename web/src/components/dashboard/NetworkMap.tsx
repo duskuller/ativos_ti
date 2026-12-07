@@ -1,4 +1,5 @@
 // Mapa das filiais com linhas Matriz → Filial coloridas pelo status do link.
+import { BackupNote } from './BackupNote';
 import { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, GeoJSON, MapContainer, Pane, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { FeatureCollection } from 'geojson';
@@ -145,6 +146,7 @@ function SiteTip({ site, now }: { site: Located; now: number }) {
       <div className="tip-title">{site.name}{site.isHq && <span className="tip-hq">MATRIZ</span>}</div>
       {(site.city || site.state) && <div className="tip-sub">{[site.city, site.state].filter(Boolean).join(' / ')}</div>}
       <div className={`tip-status tone-${tone}`}>{SITE_STATUS_LABELS[site.status]}</div>
+      <BackupNote site={site} className="sm" />
       {site.linkDownSince && (
         <div className="tip-down">Link fora desde {fmtTime(site.linkDownSince)} ({fmtAgo(site.linkDownSince, now)})</div>
       )}

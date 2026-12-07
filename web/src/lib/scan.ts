@@ -9,11 +9,11 @@ export const PORT_LABELS: Record<number, string> = {
 };
 export const portLabel = (p: number) => (PORT_LABELS[p] ? `${p} · ${PORT_LABELS[p]}` : String(p));
 
-/** Faixa sugerida para a filial: a /24 do IP da porta de entrada (ex.: 10.2.1.1 → 10.2.1.0/24). */
+/** Faixa sugerida para a filial: a /24 do IP do link principal (ex.: 10.2.1.1 → 10.2.1.0/24). */
 export function suggestRange(site: SiteDto | undefined, devices: DeviceDto[]): string {
   if (!site) return '';
-  const gw = devices.find((d) => d.id === site.gatewayDeviceId) ?? devices.find((d) => d.siteId === site.id && d.isGateway)
-    ?? devices.find((d) => d.siteId === site.id);
+  const links = devices.filter((d) => d.siteId === site.id && d.isGateway);
+  const gw = links.find((d) => d.linkRole !== 'Backup') ?? links[0] ?? devices.find((d) => d.siteId === site.id);
   const m = gw?.ip.match(/^(\d+)\.(\d+)\.(\d+)\.\d+$/);
   return m ? `${m[1]}.${m[2]}.${m[3]}.0/24` : '';
 }

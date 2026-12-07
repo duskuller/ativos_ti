@@ -113,16 +113,14 @@ export interface EventView {
 export interface SiteDto {
   id: string; name: string; city: string | null; state: string | null; address: string | null;
   latitude: number | null; longitude: number | null; isHeadquarters: boolean;
+  /** Compatibilidade: primeiro link Principal da filial (os links são marcados no equipamento). */
   gatewayDeviceId: string | null; deviceCount: number;
-  /** Operadora do link (relatório de SLA por operadora). */
+  /** Compatibilidade: operadora do link principal. */
   linkProvider: string | null;
 }
 export interface SiteInput {
   name: string; city?: string | null; state?: string | null; address?: string | null;
   latitude?: number | null; longitude?: number | null; isHeadquarters: boolean;
-  gatewayDeviceId?: string | null;
-  /** Sempre enviar: ausente/vazio apaga a operadora gravada. */
-  linkProvider: string | null;
 }
 
 // ---- Equipamentos ----
@@ -153,13 +151,28 @@ export interface DeviceDto {
   groupId: string | null;
   /** false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo. */
   monitored: boolean;
+  /** Só links (isGateway = "é link da filial"): operadora, papel, circuito e velocidade. */
+  linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
   method: CheckMethod; tcpPort?: number | null; isCritical: boolean; enabled: boolean;
   snmpEnabled: boolean; snmpCommunity?: string | null; snmpVersion: number;
+  /** isGateway = "Link da filial (porta de entrada)"; os campos de link são apagados quando false. */
   uplinkSwitchId?: string | null; uplinkPort?: string | null; isGateway: boolean;
   groupId?: string | null;
+  linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
+}
+
+// ---- Operadoras ----
+export interface ProviderDto {
+  id: string; name: string; supportPhone: string | null; supportEmail: string | null; contractNumber: string | null;
+  /** Prazo de reparo do contrato em horas (0,25–720); null = usa o prazo do SLA. */
+  contractRepairHours: number | null; notes: string | null; linkCount: number;
+}
+export interface ProviderInput {
+  name: string; supportPhone?: string | null; supportEmail?: string | null; contractNumber?: string | null;
+  contractRepairHours?: number | null; notes?: string | null;
 }
 
 // ---- O que monitorar ----
@@ -282,12 +295,19 @@ export interface SlaIncidentRow {
   lateMinutes?: number | null;
   /** Só abertos: prazo efetivo em minutos contados (início → vencimento) = uma volta do relógio do prazo. */
   targetMinutes?: number | null;
+  /** Quedas de link: operadora congelada no incidente, circuito e papel do link. */
+  provider?: string | null; circuitId?: string | null; linkRole?: LinkRole | null;
 }
 export interface SlaSiteRow {
   siteId: string; siteName: string; provider: string | null; availabilityPercent: number | null;
   targetPercent: number; downMinutes: number; allowedMinutes: number;
 }
-export interface SlaProviderRow { provider: string; sites: number; availabilityPercent: number | null; outages: number; avgRepairMinutes: number | null; late: number }
+export interface SlaProviderRow {
+  provider: string; sites: number; availabilityPercent: number | null; outages: number; avgRepairMinutes: number | null; late: number;
+  /** null = operadora antiga só com nome (sem cadastro). */
+  providerId?: string | null; links?: number;
+  supportPhone?: string | null; supportEmail?: string | null; contractNumber?: string | null; contractRepairHours?: number | null;
+}
 export interface SlaLevelRow { level: SlaLevel; targetMinutes: number; onTime: number; late: number }
 export interface SlaMonthRow { month: string; onTimePercent: number | null }
 export interface SlaTargets {

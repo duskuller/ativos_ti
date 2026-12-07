@@ -3,6 +3,7 @@
 // Extras: ?mock=1&agent=off (agente parado) | ?mock=1&agent=none (nenhum agente) | ?mock=1&cenario=ok (tudo ok)
 // | ?mock=1&cenario=muitos (13 filiais com problema, para conferir se cabe na TV)
 // | ?mock=1&cenario=servidores (35 servidores: 3 com problema + 32 operando).
+// Filial João Pessoa: link principal (Vivo) fora, funcionando no backup (Claro).
 import type {
   ServerView,
   CategoryView, DashboardSnapshot, DeviceCategory, DeviceStatus, EventView, GroupDef, ProblemView, SiteGroupView,
@@ -81,7 +82,8 @@ const HQ: [DeviceCategory, number][] = [
   ['Desktop', 20], ['Server', 3], ['Tv', 2], ['Scale', 0], ['BarcodeReader', 0],
 ];
 
-type ItemSeed = { cat: DeviceCategory; name: string; sector?: string; ip: string; status: 'Down' | 'Degraded'; reason: string; min: number; gw?: boolean; crit?: boolean };
+/** backup = operadora do link backup que segura a filial com este link (principal) fora → "Funcionando no backup (…)". */
+type ItemSeed = { cat: DeviceCategory; name: string; sector?: string; ip: string; status: 'Down' | 'Degraded'; reason: string; min: number; gw?: boolean; crit?: boolean; provider?: string; backup?: string };
 
 const PROBLEMS: Record<string, ItemSeed[]> = {
   'Filial Teresina': [{ cat: 'Link', name: 'Link Teresina', ip: '10.8.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 7, gw: true, crit: true }],
@@ -92,6 +94,7 @@ const PROBLEMS: Record<string, ItemSeed[]> = {
   ],
   'Filial Natal': [{ cat: 'Printer', name: 'Impressora Recepção', ip: '10.3.1.51', status: 'Down', reason: 'Desligada ou cabo solto', min: 23 }],
   'Filial Recife': [{ cat: 'Printer', name: 'Impressora Financeiro', ip: '10.2.1.50', status: 'Degraded', reason: 'Sem papel', min: 14 }],
+  'Filial João Pessoa': [{ cat: 'Link', name: 'Link Principal', ip: '10.7.1.1', status: 'Down', reason: 'Sem resposta do link da operadora', min: 11, gw: true, crit: true, provider: 'Vivo', backup: 'Claro' }],
 };
 
 const MORE: Record<string, ItemSeed[]> = {
@@ -128,7 +131,9 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
     const isHq = idx === 0;
     const nodata = !allOk && name === 'Filial Petrolina';
     const seeds = allOk ? [] : PROBLEMS[name] ?? (scenario === 'muitos' ? MORE[name] : undefined) ?? [];
-    const linkDown = seeds.some((s) => s.gw && s.status === 'Down');
+    // Com um backup no ar, o principal fora não derruba a filial (fica Atenção, "no backup").
+    const backupSeed = seeds.find((s) => s.gw && s.status === 'Down' && s.backup);
+    const linkDown = seeds.some((s) => s.gw && s.status === 'Down' && !s.backup);
     const items: SiteItemView[] = seeds.map((s, i) => ({
       deviceId: `${id}-d${i}`, name: s.name, sector: s.sector ?? null, ip: s.ip, groupKey: s.cat,
       status: s.status, reason: s.reason, since: minAgo(s.min), isCritical: !!s.crit, isGateway: !!s.gw,
@@ -137,6 +142,7 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
       const bad = seeds.filter((s) => s.cat === cat);
       const down = bad.some((b) => b.status === 'Down');
       let status: DeviceStatus;
+      if (backupSeed && cat === 'Link') n += 1; // o link backup (no ar)
       let up = n - bad.length, problems = bad.length, unreachable = 0;
       if (!online || nodata) { status = 'Unknown'; up = 0; problems = 0; }
       else if (linkDown && cat !== 'Link') { status = 'Unreachable'; up = 0; unreachable = n; problems = 0; }
@@ -157,12 +163,17 @@ export function buildDemoSnapshot(agentMode: string | null = null, scenario: str
     return {
       id, name, city, state, lat, lon, isHq,
       status: !online || nodata ? 'Unknown' : linkDown ? 'LinkDown' : seeds.length ? 'Warning' : 'Ok',
-      linkStatus: !online || nodata ? null : gw ? gw.status : 'Up',
+      linkStatus: !online || nodata ? null : backupSeed ? 'Degraded' : gw ? gw.status : 'Up',
       linkLatencyMs: linkDown || nodata ? null : gw?.status === 'Degraded' ? 340 : 12 + (idx * 7) % 30,
       linkLossPercent: linkDown ? 100 : gw?.status === 'Degraded' ? 25 : 0,
       linkDownSince: linkDown ? minAgo(gw!.min) : null,
       total, up: groups.reduce((a, g) => a + g.up, 0), problems: items.length, unreachable,
       groups, items: online && !nodata ? items : [],
+      links: backupSeed ? [
+        { deviceId: `${id}-l1`, name: backupSeed.name, provider: backupSeed.provider ?? null, role: 'Primary', status: online ? 'Down' : 'Unknown' },
+        { deviceId: `${id}-l2`, name: 'Link Backup', provider: backupSeed.backup ?? null, role: 'Backup', status: online ? 'Up' : 'Unknown' },
+      ] : undefined,
+      backupNote: backupSeed && online && !nodata ? `Funcionando no backup (${backupSeed.backup})` : null,
     };
   });
 

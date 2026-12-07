@@ -110,6 +110,9 @@ html.dash-scale-admin { font-size: clamp(12px, calc((100vw - 236px) / 100), 22px
 .store-sub { font-size: 1.05rem; font-weight: 600; margin-top: 0.15rem; }
 .store-sub.warn, .fsub.warn { color: var(--warn-ink); }
 .store-sub.down, .fsub.down { color: var(--down-ink); }
+/* "Funcionando no backup (Claro)": um link fora e outro segurando a filial. */
+.backup-note { color: var(--warn-ink); font-weight: 700; font-size: 1rem; margin-top: 0.15rem; }
+.backup-note.sm { font-size: 0.82rem; margin-top: 0.1rem; }
 .items { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.85rem; align-items: start; padding: 0.85rem 0; border-bottom: 1px solid var(--border); }
 .item:last-child { border-bottom: 0; padding-bottom: 0.1rem; }

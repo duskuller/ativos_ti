@@ -177,7 +177,7 @@ export function ZabbixImportPage() {
               <Icon name="pin" size={16} /> Algumas filiais estão sem localização. Defina o endereço ou clique no mapa em <Link to="/cadastro/unidades">Filiais</Link> para que apareçam no painel.
             </div>
           )}
-          <p className="muted small">Revise também qual equipamento é a <b>porta de entrada</b> (link/roteador) de cada filial.</p>
+          <p className="muted small">Revise também quais equipamentos são os <b>links</b> de cada filial (principal e backup) e escolha a operadora de cada um.</p>
           <div className="btn-row center">
             <Link className="btn btn-primary" to="/cadastro/unidades">Ir para Filiais</Link>
             <Link className="btn btn-secondary" to="/cadastro/equipamentos">Ver equipamentos</Link>

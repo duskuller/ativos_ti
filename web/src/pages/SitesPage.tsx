@@ -1,10 +1,12 @@
 // Cadastro de filiais (filiais/matriz) com geolocalização por endereço/CEP ou clique no mapa.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, errorMessage, type DeviceDto, type GeocodeResult, type SiteDto, type SiteInput } from '../api';
+import { api, errorMessage, type DeviceDto, type GeocodeResult, type ProviderDto, type SiteDto, type SiteInput } from '../api';
 import { Icon } from '../components/Icon';
 import { LocationPicker } from '../components/map/LocationPicker';
+import { StatusBadge } from '../components/StatusBadge';
 import { Check, Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
+import { linkSummary, sortLinks } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
 export function SitesPage() {
@@ -12,7 +14,12 @@ export function SitesPage() {
   const devices = useAsync(() => api.devices.list());
   const [editing, setEditing] = useState<SiteDto | 'new' | null>(null);
   const [created, setCreated] = useState<SiteDto | null>(null);
-  const gatewayName = (s: SiteDto) => devices.data?.find((d) => d.id === s.gatewayDeviceId || (d.siteId === s.id && d.isGateway))?.name;
+  const providers = useAsync(() => api.providers.list().catch(() => [] as ProviderDto[]));
+  const providerName = (id: string | null | undefined) => (id ? providers.data?.find((p) => p.id === id)?.name ?? null : null);
+  /** Links da filial (equipamentos marcados como "Link da filial"). */
+  const linksOf = (s: SiteDto) => (devices.data ?? []).filter((d) => d.siteId === s.id && d.isGateway);
+  /** "Vivo + Claro" (operadoras dos links, principal primeiro, sem repetir). */
+  const providerNames = (s: SiteDto) => [...new Set(sortLinks(linksOf(s)).map((d) => providerName(d.linkProviderId)).filter((n): n is string => !!n))].join(' + ');
 
   async function remove(s: SiteDto) {
     if (!confirm(`Excluir a filial "${s.name}"? Os equipamentos dela também serão removidos.`)) return;
@@ -59,7 +66,7 @@ export function SitesPage() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Filial</th><th>Cidade / UF</th><th>Localização</th><th>Porta de entrada</th><th className="num">Equipamentos</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th>Filial</th><th>Cidade / UF</th><th>Localização</th><th>Operadoras</th><th className="num">Equipamentos</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {[...sites].sort((a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.name.localeCompare(b.name)).map((s) => (
@@ -74,11 +81,11 @@ export function SitesPage() {
                       ? <span className="ok-text"><Icon name="pin" size={14} /> No mapa</span>
                       : <span className="warn-text"><Icon name="alert" size={14} /> Sem localização</span>}
                   </td>
-                  <td>
-                    {gatewayName(s)
-                      ? <span>{gatewayName(s)}</span>
+                  <td data-label="Operadoras">
+                    {linksOf(s).length > 0
+                      ? (providerNames(s) || <span className="muted">{linksOf(s).length === 1 ? 'Link sem operadora' : 'Links sem operadora'}</span>)
                       : s.deviceCount > 0
-                        ? <button className="btn-link warn-text" onClick={() => setEditing(s)} title="Sem porta de entrada, uma queda de link vira vários avisos soltos"><Icon name="alert" size={14} /> Definir</button>
+                        ? <Link className="warn-text" to={`/cadastro/equipamentos?unidade=${s.id}`} title="Sem link marcado, uma queda de link vira vários avisos soltos"><Icon name="alert" size={14} /> Marcar o link</Link>
                         : <span className="muted">—</span>}
                   </td>
                   <td className="num">
@@ -119,8 +126,6 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
     latitude: site?.latitude ?? null,
     longitude: site?.longitude ?? null,
     isHeadquarters: site?.isHeadquarters ?? isFirst, // a primeira filial costuma ser a matriz
-    gatewayDeviceId: site?.gatewayDeviceId ?? null,
-    linkProvider: site?.linkProvider ?? '',
   }));
   const [query, setQuery] = useState(site?.address ?? '');
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
@@ -129,6 +134,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const devices = useAsync<DeviceDto[]>(() => (site ? api.devices.list(site.id) : Promise.resolve([])), [site?.id]);
+  const providers = useAsync(() => (site ? api.providers.list().catch(() => [] as ProviderDto[]) : Promise.resolve([] as ProviderDto[])), [site?.id]);
+  const links = sortLinks((devices.data ?? []).filter((d) => d.isGateway));
 
   const set = <K extends keyof SiteInput>(k: K, v: SiteInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); };
 
@@ -166,7 +173,6 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       city: form.city?.trim() || null,
       state: form.state?.trim().toUpperCase() || null,
       address: form.address?.trim() || null,
-      linkProvider: form.linkProvider?.trim() || null,
     };
     try {
       const saved = site ? await api.sites.update(site.id, body) : await api.sites.create(body);
@@ -234,22 +240,26 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
           : <span className="warn-text">Sem localização: a filial não aparece no mapa até você marcar o ponto.</span>}
       </div>
 
-      <h3 className="section-title">Porta de entrada</h3>
-      <Field
-        label="Porta de entrada (link/roteador)"
-        help={site
-          ? 'Se este equipamento cair, a filial aparece como LINK FORA e os demais ficam cinza (sem acesso), gerando um aviso só.'
-          : 'Depois de salvar, cadastre os equipamentos da filial e volte aqui para escolher qual é o link/roteador (ou marque "Porta de entrada" no cadastro do equipamento).'}
-      >
-        <select value={form.gatewayDeviceId ?? ''} onChange={(e) => set('gatewayDeviceId', e.target.value || null)} disabled={!site}>
-          <option value="">{site ? (devices.data?.length ? '— Nenhum —' : '— Nenhum equipamento nesta filial ainda —') : 'Disponível depois de salvar'}</option>
-          {(devices.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.name} ({d.ip})</option>)}
-        </select>
-      </Field>
-      <Field label="Operadora do link" help="Opcional. Ex.: Claro, Vivo, Oi. Usado no relatório de SLA para mostrar a disponibilidade de cada operadora.">
-        <input value={form.linkProvider ?? ''} onChange={(e) => set('linkProvider', e.target.value)} placeholder="Ex.: Claro" maxLength={60} />
-      </Field>
+      <h3 className="section-title">Links da filial</h3>
+      {links.length > 0 ? (
+        <ul className="link-list">
+          {links.map((d) => (
+            <li key={d.id}>
+              <span className="link-name">{d.name}</span>
+              <span className="link-meta">{linkSummary(d, providers.data?.find((p) => p.id === d.linkProviderId)?.name)}</span>
+              {d.enabled && <StatusBadge status={d.status} />}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted section-help">{site && devices.loading ? 'Carregando…' : 'Nenhum link cadastrado.'}</p>
+      )}
+      <p className="help section-help">
+        <Icon name="info" size={13} /> Marque "Link da filial" no cadastro do equipamento.{' '}
+        {site && <Link to={`/cadastro/equipamentos?unidade=${site.id}`}>Ir para os equipamentos desta filial</Link>}
+      </p>
 
     </Drawer>
   );
 }
+
