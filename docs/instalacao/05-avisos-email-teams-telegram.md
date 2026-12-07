@@ -7,15 +7,37 @@ os avisos (e-mail, um canal do Teams, um grupo do Telegram) e **quais níveis** 
 
 | Nível | Quando acontece | Exemplos |
 |---|---|---|
-| 🔴 **Crítico** | Link de uma filial caiu (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
-| 🟠 **Alto** | Qualquer **outro equipamento** ficou fora | Impressora, telefone IP, câmera fora do ar |
+| 🔴 **Crítico** | Uma filial ficou **sem nenhum link** (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
+| 🟠 **Alto** | Um link caiu mas a filial **ainda tem outro link no ar**, ou qualquer **outro equipamento** ficou fora | "Link principal fora – Filial Recife no backup (Operadora Y)", impressora, telefone IP, câmera fora do ar |
 | 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, porta TCP fechada |
 | ✅ **Normalização** | O problema acabou ("voltou", com a duração) | "Voltou – Filial Recife (fora por 12 min)" |
+
+### Avisos dos links (filial com principal e backup)
+
+Cada filial pode ter mais de um link ([como marcar](04-primeiro-acesso.md#dica-toda-filial-precisa-de-pelo-menos-um-link-marcado)).
+Os avisos dizem exatamente o que aconteceu (`{filial}` = nome da filial, `{operadora}` = operadora do backup que está no ar):
+
+| Situação | Aviso | Nível |
+|---|---|---|
+| Todos os links da filial caíram | **LINK FORA – {filial}** | 🔴 Crítico |
+| A filial voltou a ter algum link no ar | **Link normalizado – {filial}** (com o tempo fora) | normalização do Crítico |
+| O principal caiu e a filial segue no backup | **Link principal fora – {filial} no backup ({operadora})** (sem operadora cadastrada: **Link principal fora – {filial} no backup**) | 🟠 Alto |
+| O principal caiu, outro principal segue no ar | **Link principal fora – {filial}** | 🟠 Alto |
+| O backup caiu, com outro link no ar | **Link backup fora – {filial}** | 🟠 Alto |
+| O principal voltou (a filial não estava sem link) | **Link principal normalizado – {filial}** | normalização do Alto |
+| O backup voltou (a filial não estava sem link) | **Link backup normalizado – {filial}** | normalização do Alto |
+| Um link ficou lento ou com perda / voltou ao normal | **Link instável – {filial}** / **Link estável de novo – {filial}** | 🟡 Atenção |
+
+Exemplo: o principal (Operadora X) cai → *"Link principal fora – Filial Recife no backup (Operadora Y)"*. Depois o backup
+também cai → *"LINK FORA – Filial Recife"*. Quando qualquer um voltar → *"Link normalizado – Filial Recife"*.
+Filial com um link só funciona como antes: **LINK FORA** e **Link normalizado**.
+
+Links desativados (ou cujo tipo está desmarcado em **O que monitorar**) não geram aviso e não contam para o "LINK FORA".
 
 Regras que evitam excesso de mensagens:
 
 - Quedas que acontecem juntas (dentro de **20 segundos**) chegam numa **mensagem só**.
-- Equipamentos "sem acesso" (atrás de um link fora) **não** geram aviso próprio — o aviso do link já basta.
+- Equipamentos "sem acesso" (filial sem nenhum link no ar) **não** geram aviso próprio — o aviso do link já basta.
 - Cada canal recebe **só os níveis marcados** nele. A normalização chega se **"Avisar quando normalizar"**
   estiver marcado e se o nível do problema estiver marcado.
 

@@ -15,7 +15,7 @@ computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
 **Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
-(dentro de Configurações: **Usuários**, **E-mail**, **Active Directory** e **SLA**) e, embaixo, **Minha senha** e **Sair**.
+(dentro de Configurações: **Usuários**, **E-mail**, **Active Directory**, **SLA** e **Operadoras**) e, embaixo, **Minha senha** e **Sair**.
 Quem tem perfil *Visualização* vê só o **Painel** e o **SLA**.
 
 ## Ordem recomendada
@@ -23,11 +23,13 @@ Quem tem perfil *Visualização* vê só o **Painel** e o **SLA**.
 - [ ] 1. **Agentes** → criar a chave e instalar o agente ([passo 3](03-instalar-agente.md)).
 - [ ] 2. **Configurações** → nome da empresa, logotipo e **O que monitorar** (abaixo).
 - [ ] 3. **Filiais** → cadastrar (ou importar do Zabbix) a matriz e as filiais.
-- [ ] 4. **Equipamentos** → cadastrar, **Adicionar por IP**, **Procurar na rede** ou importar; marcar a
-  **porta de entrada** de cada filial.
-- [ ] 5. **Configurações → E-mail** e **Avisos** → e-mail, Teams e/ou Telegram ([passo 5](05-avisos-email-teams-telegram.md)).
-- [ ] 6. **Configurações → Usuários / Active Directory** → acesso da equipe ([guia 9](09-usuarios-e-ad.md)).
-- [ ] 7. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
+- [ ] 4. **Configurações → Operadoras** → cadastrar as operadoras dos links (Vivo, Claro…), com telefone do suporte e
+  contrato ([abaixo](#operadoras-dos-links)).
+- [ ] 5. **Equipamentos** → cadastrar, **Adicionar por IP**, **Procurar na rede** ou importar; marcar o(s)
+  **link(s) da filial** (principal e, se tiver, backup) e escolher a operadora de cada um.
+- [ ] 6. **Configurações → E-mail** e **Avisos** → e-mail, Teams e/ou Telegram ([passo 5](05-avisos-email-teams-telegram.md)).
+- [ ] 7. **Configurações → Usuários / Active Directory** → acesso da equipe ([guia 9](09-usuarios-e-ad.md)).
+- [ ] 8. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
 
 Se tiver Zabbix, comece pela importação (abaixo) — ela cria filiais e equipamentos de uma vez.
 
@@ -54,11 +56,12 @@ O Ativos TI só **lê** o Zabbix; nada é alterado lá.
 4. Na **prévia e revisão**:
    - cada **grupo de hosts** vira uma **filial** (desmarque grupos que não são filiais, como "Templates" ou "Linux servers");
    - cada **host** vira um **equipamento**: confira a **categoria** sugerida e preencha o **setor** se quiser;
+   - hosts com categoria **Link** já entram marcados como **link da filial** (principal, sem operadora);
    - hosts já importados aparecem como **JÁ IMPORTADO**.
 5. Confirme. Aparece **Importação concluída** com o total criado.
 
-Depois da importação, confira cada filial (próximas seções): **localização no mapa** e
-**porta de entrada**.
+Depois da importação, confira cada filial (próximas seções): **localização no mapa** e os
+**links da filial** — marque o backup como **Backup** e escolha a **operadora** de cada link.
 
 > O servidor do Ativos TI precisa alcançar o endereço do Zabbix.
 
@@ -77,7 +80,9 @@ Menu **Filiais** → **Nova filial**:
 | Endereço | `Av. Boa Viagem, 1000` ou só o CEP | Use **Localizar** para achar no mapa. |
 | Localização no mapa | — | Se a busca não achar, **clique no mapa** no lugar certo. |
 | É a matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
-| Operadora do link | `Operadora X` | Opcional. Empresa que fornece a internet da filial; monta a aba **Operadoras** do [SLA](10-sla.md). Escreva sempre igual. |
+
+Na parte de baixo do formulário, **Links da filial** mostra os links já marcados (ex.: *"Operadora X · Principal · 200 Mb ·
+circ. ABC123"*). Os links são marcados no cadastro do **equipamento** (abaixo).
 
 > A busca de endereço usa ViaCEP e OpenStreetMap, por isso o **servidor** precisa de internet.
 
@@ -91,7 +96,7 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma filial, **Gere
 | IP | IP ou nome do equipamento |
 | Categoria | Link, Firewall / Roteador, Switch, Antena / Wi-Fi, Impressora, Telefone IP, Câmera IP, Desktop, Servidor, TV, Balança, Leitor de código de barras, Outro |
 | Grupo da empresa | Opcional: um grupo criado em **O que monitorar** (ex.: "Catracas"). |
-| **Porta de entrada da filial** | Marque no **roteador/firewall do link** da filial. Se ele cair, a filial fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. |
+| **Link da filial (porta de entrada)** | Marque no equipamento de **cada link** de internet da filial (roteador/modem/firewall da operadora). Aparecem mais campos: **Operadora** (da lista de [Operadoras](#operadoras-dos-links), ou **+ Nova operadora**), **Papel** (**Principal** ou **Backup**), **Circuito** (designação na operadora, opcional) e **Velocidade (Mb)** (opcional). Se **todos** os links caírem, a filial fica **LINK FORA** e os demais equipamentos dela ficam cinza ("sem acesso"), gerando **um aviso só**. Se só o principal cair e o backup estiver no ar, ela fica em **Atenção** com *"Funcionando no backup (operadora)"*. |
 | **Crítico (gera aviso)** | Marque nos equipamentos mais importantes (ex.: servidor, central telefônica): a queda deles vira aviso de nível **Crítico**. Os demais equipamentos fora geram nível **Alto** ([níveis](05-avisos-email-teams-telegram.md#níveis-de-aviso)). |
 | Ativo | Desmarque para pausar o monitoramento desse equipamento. |
 | Método de checagem | **Automático** (ping; se falhar, porta TCP) · **Ping** · **Porta TCP** (para equipamentos que bloqueiam ping). |
@@ -101,10 +106,29 @@ Menu **Equipamentos** → **Novo equipamento** (ou, dentro de uma filial, **Gere
 
 Em até 30 segundos o equipamento novo começa a ser testado.
 
-### Dica: toda filial precisa de uma porta de entrada
+### Dica: toda filial precisa de pelo menos um link marcado
 
-Sem ela, o Ativos TI não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
-e pode mandar vários avisos em vez de um.
+Sem ele, o Ativos TI não sabe diferenciar "o link caiu" de "vários equipamentos caíram"
+e pode mandar vários avisos em vez de um. A lista de **Filiais** mostra **Marcar o link** nas filiais sem nenhum.
+
+Filial com **dois links** (ex.: fibra da Operadora X + 4G da Operadora Y): cadastre os dois equipamentos, marque
+**Link da filial** nos dois e escolha **Principal** num e **Backup** no outro. O papel é só cadastro: o Ativos TI não
+sabe por qual link o tráfego está passando, ele só testa se cada um responde.
+
+### Operadoras dos links
+
+Menu **Configurações** → **Operadoras** → **Nova operadora**:
+
+| Campo | Exemplo | Observação |
+|---|---|---|
+| Nome da operadora | `Operadora X` | Obrigatório, sem repetir. |
+| Telefone do suporte | `(11) 0000-0000` | Aparece no relatório de SLA, para abrir chamado. |
+| E-mail do suporte | `suporte@operadora.example.com` | Opcional. |
+| Número do contrato | `CT-12345` | Opcional. |
+| Prazo de reparo do contrato (horas) | `4` (ou `0,5`) | Opcional. Se preenchido, é esse prazo que decide se a operadora atrasou no [SLA](10-sla.md#operadoras). Vazio = vale o prazo do SLA. |
+
+A coluna **Links** mostra quantos links usam a operadora. **Excluir** uma operadora não exclui os links: eles ficam
+"sem operadora" (escolha outra no cadastro do equipamento).
 
 ---
 
@@ -156,9 +180,9 @@ de outra filial. Também dá para renomear em **Filiais** → editar.
 | Cor | Equipamento / subcategoria | Filial na TV |
 |---|---|---|
 | Verde | Respondendo | Bloco verde "operando normalmente" |
-| Laranja | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Cartão em "Precisam de atenção" |
-| Vermelho | Fora (3 falhas seguidas) | **LINK FORA** em destaque (faixa vermelha) |
-| Tracejado / cinza | Sem acesso (o link da filial caiu) ou sem dados | Bloco branco tracejado |
+| Laranja | Com alerta (impressora sem papel, link lento ou com perda, porta TCP fechada) | Cartão em "Precisam de atenção"; com o link principal fora e o backup no ar, aparece *"Funcionando no backup (operadora)"* em laranja |
+| Vermelho | Fora (3 falhas seguidas) | **LINK FORA** em destaque (faixa vermelha) — só quando **todos** os links da filial caíram |
+| Tracejado / cinza | Sem acesso (todos os links da filial caíram) ou sem dados | Bloco branco tracejado |
 
 Faixa vermelha **"Monitoramento parado"** no topo = o agente parou de mandar sinal.
 Veja [Solução de problemas](07-solucao-de-problemas.md#agente-parado--monitoramento-parado).

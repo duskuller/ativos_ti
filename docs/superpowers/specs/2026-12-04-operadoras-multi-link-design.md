@@ -1,6 +1,6 @@
 # Operadoras e vários links por filial: design
 
-Status: aprovado pelo usuário em 04/12/2026.
+Status: implementado (aprovado pelo usuário em 04/12/2026; implementado em 07/12/2026).
 
 ## Por que
 

@@ -131,9 +131,9 @@ firewall da matriz ou das filiais bloqueando o IP do agente por "varredura de pi
 
 ## Todos os equipamentos de uma filial aparecem cinza
 
-Normal quando o **link** da filial está fora (a porta de entrada caiu): os demais ficam "sem acesso".
-Se o link está ok de verdade, confira se o equipamento marcado como **Porta de entrada** é o certo
-e se ele responde ao ping.
+Normal quando **todos os links** da filial estão fora (LINK FORA): os demais ficam "sem acesso".
+Se a internet da filial está ok de verdade, confira se os equipamentos marcados como **Link da filial** são os certos
+e se respondem ao ping. Com principal e backup, basta um deles responder para a filial não ficar cinza.
 
 ## Link ou porta de entrada amarelo ("Perda de X%" ou "Latência alta")
 

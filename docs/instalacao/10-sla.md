@@ -13,10 +13,12 @@ O Ativos TI mede isso sozinho, sem ninguém precisar clicar em nada.
 
 | Situação | Nível | Prazo padrão |
 |---|---|---|
-| Link da filial fora, ou equipamento marcado como **crítico** fora | **Crítico** | 4 horas |
+| Link **principal** da filial fora, ou equipamento marcado como **crítico** fora | **Crítico** | 4 horas |
+| Link **backup** fora enquanto outro link da filial está no ar | **Alto** | 8 horas |
 | Qualquer outro equipamento fora | **Alto** | 8 horas |
 | Problema leve (impressora sem papel, link lento...) | **Atenção** | 24 horas |
 
+- Cada link da filial tem o **seu** incidente. O nível do link é decidido **na hora em que ele cai** e não muda depois: se o backup cai com o principal no ar, é **Alto**; se o backup cai quando o principal já estava fora (a filial ficou sem link), é **Crítico**.
 - Se um problema leve piora e o equipamento cai, o incidente sobe de nível. O novo prazo conta a partir da queda, mas nunca passa do prazo original.
 - Só o equipamento voltar a **funcionar (Verde)** encerra o incidente. Equipamento excluído, desativado ou que deixou de ser monitorado tem o incidente **cancelado** na hora (não entra na conta). Exceção: se o prazo **já tinha estourado** quando o equipamento foi excluído/desativado, o atraso continua contando como **fora do prazo** (no mês em que venceu). Assim ninguém "limpa" um atraso apagando o equipamento, e um mês fechado não muda.
 - Reativar o equipamento depois não reabre o incidente cancelado.
@@ -34,11 +36,11 @@ O horário usa o **fuso horário** da empresa, escolhido na mesma tela.
 
 ## Como a culpa é dividida (TI × Operadora)
 
-- Queda do **link da filial** = culpa da **Operadora**.
+- Queda de um **link da filial** (principal ou backup) = culpa da **Operadora**.
 - Qualquer outro equipamento = culpa da **TI**.
-- **Equipamentos atrás de um link caído não contam.** Se o link da filial cai, os 15 equipamentos dela ficam sem resposta, mas isso vira **um único incidente** (o do link). Os outros não derrubam o % da TI.
-- Se algum equipamento continuar com problema **depois** que o link voltar, ele ganha um incidente próprio a partir da volta do link. Se ele voltar em até **2 minutos** (só estava reconectando), esse incidente é descartado.
-- Enquanto o link da filial está fora, um equipamento que piora (ex.: de "Atenção" para "fora") **não** sobe de nível: a piora é efeito do link.
+- **Equipamentos atrás de um link caído não contam.** Se a filial fica **sem nenhum link** (todos caíram), os 15 equipamentos dela ficam sem resposta, mas isso não vira incidente da TI: só contam os incidentes dos links. Se só o principal cai e o backup segue no ar, os equipamentos continuam respondendo normalmente.
+- Se algum equipamento continuar com problema **depois** que a filial voltar a ter link, ele ganha um incidente próprio a partir da volta do link. Se ele voltar em até **2 minutos** (só estava reconectando), esse incidente é descartado.
+- Enquanto a filial está sem link, um equipamento que piora (ex.: de "Atenção" para "fora") **não** sobe de nível: a piora é efeito do link.
 - Um link **desativado** ou fora de "O que monitorar" não conta como link fora (não esconde os problemas da filial).
 
 Assim o relatório nunca culpa a TI por um atraso da operadora.
@@ -62,8 +64,8 @@ As abas:
 
 - **Resumo**: velocímetros do % no prazo (geral, só TI, só Operadora) e da disponibilidade geral, total de incidentes, tempo médio de solução, gráfico dos últimos 6 meses e tabela por nível.
 - **Incidentes**: os **abertos agora**, cada um com o **relógio do prazo**, e a lista do período.
-- **Filiais**: disponibilidade do link de cada filial contra a meta (padrão 99,5%) e quanto de queda ainda é permitido.
-- **Operadoras**: disponibilidade, número de quedas, tempo médio de reparo e a lista de quedas para **cobrar a operadora**.
+- **Filiais**: disponibilidade de cada filial contra a meta (padrão 99,5%), as operadoras dos links (ex.: *"Operadora X + Operadora Y"*) e quanto de queda ainda é permitido. A filial só conta como fora quando **todos** os links dela estão fora ao mesmo tempo: se o principal cai e o backup segura, a filial continua 100% no ar.
+- **Operadoras**: para cada operadora, quantos links e filiais ela atende, disponibilidade, número de quedas, tempo médio de reparo, **fora do prazo**, telefone/e-mail do suporte e número do contrato, e a lista de quedas (com circuito e papel do link) para **cobrar a operadora**.
 
 ### Velocímetros (Resumo)
 
@@ -106,14 +108,35 @@ Ao ligar o envio pela primeira vez, o primeiro e-mail automático é o do **mês
 
 Em **Configurações → SLA** ligue **Mostrar o quadro "SLA · prazos" na TV** (vem desligado). O painel da TV passa a mostrar o quadro com até 5 incidentes abertos (só aparece quando há incidente aberto), o que vence primeiro à frente, com o tempo que falta. O título mostra o **total** de abertos e de vencidos, mesmo quando há mais de 5. Cada incidente aparece com o mesmo relógio do prazo da tela de SLA (laranja quando está acabando, vermelho depois de vencer).
 
-## Operadora do link
+## Operadoras
 
-Ao cadastrar ou editar uma **filial**, preencha **Operadora do link** (ex.: o nome da empresa que fornece a internet). É opcional, mas é isso que monta a aba **Operadoras**. Escreva o nome sempre igual para as filiais da mesma operadora.
+As operadoras são cadastradas em **Configurações → Operadoras** (nome, telefone e e-mail do suporte, número do contrato e
+**prazo de reparo do contrato**). Em cada link (equipamento marcado como **Link da filial**), escolha a operadora e o papel
+(**Principal** ou **Backup**). Passo a passo: [Operadoras dos links](04-primeiro-acesso.md#operadoras-dos-links).
+
+- **Disponibilidade da operadora** é medida **por link**: uma operadora com 10 links, em que um ficou fora 1 hora, perde só
+  a parte desse link (não a de todos).
+- **Prazo do contrato**: se a operadora tem **prazo de reparo do contrato** preenchido (ex.: 4 horas), é ele que decide o
+  **fora do prazo** na aba **Operadoras**, contado em **tempo corrido** (o relógio não para à noite nem no fim de semana,
+  mesmo com "só horário comercial" ligado). Sem prazo no contrato, vale o prazo do SLA do nível (Crítico/Alto).
+  O % no prazo do **Resumo** (geral, TI, Operadora) continua usando os prazos do SLA.
+- O incidente guarda a operadora, o circuito e o papel do link **do momento da queda**: trocar a operadora do link depois não
+  muda as quedas antigas. Excluir uma operadora tira a linha dela do relatório, mas não apaga os incidentes.
+- Filiais cadastradas antes do cadastro de operadoras: se o link ainda não tem operadora escolhida, o relatório usa o texto
+  antigo "Operadora do link" da filial (se havia). Escolha a operadora no link para aparecerem telefone e contrato.
+
+**Limitações conhecidas:**
+
+- Um link **desativado** (ou com o tipo desmarcado em **O que monitorar**) não entra na disponibilidade. Se era o único link da
+  filial, ela sai da aba **Filiais**.
+- O sistema não guarda a data em que o link foi cadastrado. Se você cadastrar um **backup no meio do mês**, o relatório desse
+  mês trata a filial como se já tivesse o backup desde o começo do mês (quedas do principal antes do cadastro do backup podem
+  não aparecer como filial fora). A partir do mês seguinte fica tudo certo.
 
 ## Perguntas comuns
 
 **Por que aparece "—" no lugar do número?**
-Porque não há nada para medir, e o sistema prefere mostrar "—" a inventar 100%. Acontece quando: nenhum agente enviou sinal ainda, o período inteiro ficou sem monitoramento (ou é anterior ao início do monitoramento), nenhuma filial tem o link definido, ou o período está no futuro. Nos percentuais de prazo, "—" significa que nenhum incidente foi contado no período.
+Porque não há nada para medir, e o sistema prefere mostrar "—" a inventar 100%. Acontece quando: nenhum agente enviou sinal ainda, o período inteiro ficou sem monitoramento (ou é anterior ao início do monitoramento), nenhuma filial tem link marcado (e monitorado), ou o período está no futuro. Nos percentuais de prazo, "—" significa que nenhum incidente foi contado no período.
 
 **Mudei os prazos. Por que os meses passados não mudaram?**
 Cada incidente guarda o prazo que valia quando abriu. Mudar a meta só vale para incidentes **novos**. Assim ninguém "melhora" o resultado do passado mudando a regra.

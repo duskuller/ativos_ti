@@ -38,8 +38,9 @@ Hoje a tabela `Outages` registra cada mudança de estado; uma sequência `Degrad
 equipamento, sem voltar a `Up` entre elas, forma **um** incidente (o nível é o mais grave atingido).
 
 **Nível** (igual ao dos avisos, `AlertLevel`):
-- **Crítico**: porta de entrada (link) da filial, ou equipamento marcado como crítico, fora.
-- **Alto**: qualquer outro equipamento fora.
+- **Crítico**: link **principal** da filial fora (ou link backup fora sem nenhum outro link no ar), ou equipamento marcado
+  como crítico fora.
+- **Alto**: link **backup** fora com outro link da filial no ar; qualquer outro equipamento fora.
 - **Atenção**: problema leve (`Degraded`: impressora sem papel, link lento...).
 
 **Prazo padrão**: Crítico 4 h, Alto 8 h, Atenção 24 h (configurável). Contagem **24 h todos os dias** ou
@@ -54,7 +55,7 @@ enquanto o link da filial está fora (ou até 2 min antes, pela ordem de chegada
 incidente do link. Se o equipamento continuar fora depois que o link voltar, abre-se um incidente dele a partir
 da volta do link.
 
-**Culpa (causa)**: incidente da porta de entrada da filial = **Operadora**; todos os outros = **TI**.
+**Culpa (causa)**: incidente de um link da filial (principal ou backup) = **Operadora**; todos os outros = **TI**.
 
 **No prazo** = resolvido (voltou a `Up`) com tempo de contagem ≤ prazo. Incidente aberto que já passou do prazo
 conta como **fora do prazo**; aberto dentro do prazo não entra no % (aparece como "em andamento").
@@ -62,8 +63,9 @@ conta como **fora do prazo**; aberto dentro do prazo não entra no % (aparece co
 **% no prazo** do período = no prazo ÷ (no prazo + fora do prazo), contando cada incidente uma vez (ver
 "Decisões complementares"). Mostrado em três números: geral, só TI, só Operadora.
 
-**Disponibilidade por filial** = mesma regra de hoje (tempo sem queda do link no período), comparada à meta
-(padrão 99,5%), com "queda permitida restante" no período corrente.
+**Disponibilidade por filial** = tempo do período com **pelo menos um link monitorado no ar** (a filial só conta como fora
+quando todos os links estão fora ao mesmo tempo), comparada à meta (padrão 99,5%), com "queda permitida restante" no período
+corrente. Detalhes de operadora e vários links em "Operadoras e vários links por filial", abaixo.
 
 **Monitoramento parado**: se o agente ficou offline no período, o relatório mostra um aviso com o total de horas
 sem monitoramento (não inventa verde).
@@ -91,14 +93,16 @@ sem monitoramento (não inventa verde).
 - Menu **SLA** (Admin e Visualização veem; só Admin edita metas). Abas: **Resumo** (cartões: % no prazo
   geral/TI/Operadora, incidentes no período, tempo médio de solução, disponibilidade geral; gráfico dos últimos
   6 meses; tabela por nível), **Incidentes** (abertos com cronômetro do prazo e lista do período), **Filiais**
-  (disponibilidade × meta, queda permitida restante), **Operadoras** (se o nome da operadora estiver preenchido
-  nas filiais: disponibilidade, quedas, tempo médio de reparo e lista para cobrança).
+  (disponibilidade × meta, queda permitida restante), **Operadoras** (operadoras com link monitorado ou incidente no período:
+  disponibilidade por link, quedas, tempo médio de reparo, fora do prazo, contato/contrato e lista para cobrança).
 - Seletor de período no topo (presets + de/até). **Versão para imprimir**: CSS de impressão, uma página A4
   com o logotipo e o nome da empresa, sem menu.
 - **Configurações → SLA**: prazos por nível, modo de contagem e horário comercial, fuso horário, meta de
   disponibilidade, destinatários do relatório mensal, liga/desliga do envio, botão "Enviar agora" (período
   escolhido), liga/desliga do quadro na TV (padrão desligado).
-- **Filial**: campo opcional "Operadora do link" (texto).
+- **Operadora**: cadastro em Configurações → Operadoras (nome, telefone/e-mail do suporte, contrato, prazo de reparo do
+  contrato); cada link (equipamento marcado "Link da filial") escolhe a operadora. O antigo campo de texto "Operadora do link"
+  da filial ficou só como reserva para links sem operadora cadastrada.
 
 ## Abordagens consideradas
 
@@ -125,9 +129,9 @@ gráfico de 6 meses; feriados ficam fora desta versão.
 
 ## Implementação (decisões tomadas durante a construção)
 
-- **"Link fora"** = o equipamento porta de entrada da filial em `Down`. Link `Degraded` (instável) não absorve os demais
-  equipamentos. **Volta do link** = o gateway sai de `Down` para `Up` ou `Degraded`; equipamentos que continuam com problema
-  ganham incidente próprio a partir daí.
+- **"Link fora"** = **todos** os links monitorados da filial em `Down` (filial sem nenhum link no ar). Link `Degraded`
+  (instável), ou um link fora com outro no ar, não absorve os demais equipamentos. **Volta do link** = algum link sai de `Down`
+  para `Up` ou `Degraded` e a filial volta a ter link; equipamentos que continuam com problema ganham incidente próprio a partir daí.
 - **Vencimento (`DueAt`) é calculado na leitura**, não gravado: pausas por monitoramento parado podem empurrá-lo.
 - **Disponibilidade mostra "—"** quando não há nada medível: nenhum agente visto ainda, período inteiro sem monitoramento,
   nenhuma filial com link definido, ou período no futuro. Nunca 100% por falta de dado.
@@ -140,7 +144,8 @@ gráfico de 6 meses; feriados ficam fora desta versão.
   depois do fim do período).
 - **Relatório mensal**: enviado a partir do dia 1º às 08:00 no fuso da empresa (verificação a cada 15 min), com o mês
   anterior; se falhar, tenta de novo até dar certo (guarda o último mês enviado).
-- **Demonstração**: o modo demo cria operadoras fictícias, incidentes dos últimos 3 meses, quedas de link correspondentes e um
+- **Demonstração**: o modo demo cria 3 operadoras fictícias cadastradas (com telefone, contrato e prazo do contrato), duas filiais
+  com link principal e backup (numa delas o principal fica fora: "Funcionando no backup"), incidentes dos últimos 3 meses, quedas de link correspondentes e um
   agente "visto" que o simulador mantém atualizado — só junto com um conjunto de demonstração recém-criado (nunca em cima de
   dados existentes).
 
@@ -155,8 +160,8 @@ gráfico de 6 meses; feriados ficam fora desta versão.
 - **Primeira observação** de um equipamento (estado anterior `Unknown`, que o servidor só grava no estado recém-criado — o agente
   nunca envia `Unknown` e nada no servidor grava `Unknown` quando o agente para) **nunca abre incidente**: o problema pode ser
   anterior ao monitoramento.
-- **Link fora** exige o gateway **monitorado** (um gateway desativado/fora do escopo gravado como `Down` não silencia a filial nem
-  absorve incidentes). Com o link fora, a **escalada** de equipamento que não é o gateway é ignorada (a piora é efeito do link).
+- **Link fora** só conta links **monitorados** (um link desativado/fora do escopo gravado como `Down` não silencia a filial nem
+  absorve incidentes). Com a filial sem link, a **escalada** de equipamento que não é link é ignorada (a piora é efeito do link).
 - **Carência da volta do link**: incidente aberto pela regra "continua fora depois da volta do link" (coluna
   `SlaIncident.OpenedByLinkReturn`) que volta a `Up` em até 2 min (mesma janela da absorção) vira `Absorbed`, não incidente da TI.
 - **Disponibilidade começa na primeira evidência de monitoramento** da empresa (o mais antigo entre `DeviceState.Since` e
@@ -169,6 +174,33 @@ gráfico de 6 meses; feriados ficam fora desta versão.
   quando a medição começou dentro do período e mostra a disponibilidade mesmo sem incidentes. "Maiores atrasos" mostra o tempo além
   do prazo (`lateMinutes`).
 - **Quadro da TV**: lista limitada a 5, mas o título usa os totais de abertos e vencidos (`slaOpenTotal`, `slaOpenLate`).
+
+### Operadoras e vários links por filial (04/12/2026)
+
+Desenho: `docs/superpowers/specs/2026-12-04-operadoras-multi-link-design.md`.
+
+- **Cada link tem o próprio incidente** (causa Operadora), com operadora, circuito e papel (principal/backup) **gravados na
+  abertura** (`SlaIncident.LinkProviderId|CircuitId|LinkRole`); mudar o cadastro depois não muda incidentes antigos. Incidentes de
+  link nunca são absorvidos.
+- **Nível do link** (`SlaRules.LinkLevel`): principal fora = **Crítico**; backup fora = **Alto** se outro link monitorado da filial
+  segue no ar, senão **Crítico**. O nível é decidido **quando o link cai** e nunca é rebaixado depois, então a ordem das quedas
+  importa: se o backup cai primeiro (com o principal no ar) ele fica Alto; se o principal já estava fora quando o backup caiu, o
+  backup é Crítico. A escalada normal (Atenção → fora) continua valendo.
+- **Absorção** dos demais equipamentos só com **todos** os links fora (ver "Link fora" acima).
+- **Disponibilidade da operadora** = **por link**: soma do tempo fora de cada link dela ÷ (período × quantidade de links).
+  **Disponibilidade da filial** = tempo com pelo menos um link monitorado no ar (interseção das quedas de todos os links).
+- **Prazo do contrato**: se a operadora tem "prazo de reparo do contrato" (`LinkProvider.ContractRepairHours`), ele **substitui**
+  o prazo do SLA no "fora do prazo" da linha dessa operadora, contado em **tempo corrido** (relógio, sem horário comercial nem
+  pausas): fora do prazo = (fim, ou agora se aberto) − início > prazo do contrato. Sem prazo de contrato vale o prazo do SLA do
+  nível. Os totais gerais (% no prazo, TI × Operadora) continuam usando o prazo do SLA.
+- O relatório mostra, por operadora: links, filiais, disponibilidade, quedas, tempo médio de reparo, fora do prazo, telefone,
+  e-mail e número do contrato; por filial, as operadoras dos links ("Vivo + Claro"); por incidente, operadora, circuito e papel.
+  Filial sem operadora cadastrada no link usa o texto antigo "operadora do link" da filial, se houver.
+- **Limitações conhecidas**:
+  - links **desativados** (ou fora de "O que monitorar") ficam fora da disponibilidade da filial e da operadora (não têm quedas
+    gravadas e pareceriam sempre no ar); filial cujo **único** link está desativado sai do relatório de filiais;
+  - links não guardam **data de criação**: um backup cadastrado no meio do mês faz a filial parecer no ar na parte anterior desse
+    mês (no relatório desse mês, o backup "cobre" quedas do principal que aconteceram antes dele existir).
 
 ### Mostradores (03/12/2026, aprovado pelo dono)
 

@@ -28,9 +28,11 @@ priorizar simplicidade, uma linguagem só no backend e documentação para retom
 2. Quadros por categoria com lista de problemas (filial – setor – IP – motivo).
 3. Agente coletor checando cada equipamento a cada **5 s** (ping; porta TCP como
    alternativa). DOWN após **3 falhas seguidas**, UP após **2 sucessos**.
-4. **Link fora x equipamento fora**: cada unidade tem um equipamento "porta de
-   entrada" (roteador/firewall). Se ele cai, a unidade fica "LINK FORA" e os demais
-   equipamentos dela ficam cinza ("sem acesso"), gerando um alerta só.
+4. **Link fora x equipamento fora**: cada unidade tem um ou mais equipamentos marcados
+   como **link da filial** (antes "porta de entrada": roteador/firewall/link), cada um
+   principal ou backup, com operadora (cadastro de operadoras). Se **todos** caem, a unidade
+   fica "LINK FORA" e os demais equipamentos dela ficam cinza ("sem acesso"), gerando um
+   alerta só. Se só alguns caem, ela fica em Atenção ("Funcionando no backup (operadora)").
 5. **SNMP**: estado de impressoras (sem papel, atolada, tampa aberta, toner baixo
    com %, offline); latência/perda nos links (amarelo antes de cair); status de
    portas dos switches.
@@ -129,12 +131,18 @@ globais do EF garantem isolamento. Fase 1 cria um tenant único na primeira exec
 `Up` (verde) · `Degraded` (amarelo: impressora com erro, link lento/com perda) ·
 `Down` (vermelho) · `Unreachable` (cinza: atrás de um link fora) · `Unknown`.
 
-Status da unidade: gateway Down ⇒ **LinkDown**; senão algum equipamento Down/Degraded
-⇒ **Warning**; senão **Ok**.
+Status da unidade: **todos** os links monitorados Down ⇒ **LinkDown** ("LINK FORA");
+senão algum link ou equipamento Down/Degraded ⇒ **Warning** (Atenção); senão **Ok**.
+Com vários links, o status combinado dos links (`SiteRules.CombinedLink`) é: todos Down = Down;
+algum Down/Degraded = Degraded; senão Up. Os demais equipamentos só ficam `Unreachable` com a
+filial sem nenhum link no ar. Algum link fora, nenhum principal no ar e um backup no ar ⇒ o
+cartão mostra "Funcionando no backup (operadora)". Detalhes:
+`docs/superpowers/specs/2026-12-04-operadoras-multi-link-design.md`.
 
 ### Avisos
 
-Disparam em: unidade LinkDown/volta, equipamento crítico Down/volta, agente parado/volta.
+Disparam em: unidade LinkDown/volta, equipamento crítico Down/volta, agente parado/volta, e queda/volta de
+um link com outro link da filial no ar (aviso Alto "Link principal fora – … no backup (operadora)" / "Link backup fora – …").
 Janela de agrupamento de 20 s por empresa. Equipamentos `Unreachable` não geram aviso.
 Teams: Workflow "Ao receber uma solicitação de webhook, postar em um canal/chat".
 

@@ -60,19 +60,27 @@ ServerView { deviceId; name; ip; siteId; siteName; status: DeviceStatus; reason:
   limits: { cpuPercent; memoryPercent; diskPercent } | null }         // null = não monitora recursos
 GroupDef { key: string /* "Printer" ou "g:<guid>" */; label: string; icon: string; custom: boolean }
 SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: boolean;
-  status: SiteStatus; linkStatus: DeviceStatus|null; linkLatencyMs: number|null; linkLossPercent: number|null;
-  linkDownSince: string|null; total; up; problems; unreachable;
+  status: SiteStatus;
+  linkStatus: DeviceStatus|null;   // combinado dos links MONITORADOS: todos Down = Down; algum Down/Degraded = Degraded; null = sem link
+  linkLatencyMs: number|null; linkLossPercent: number|null;   // do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link
+  linkDownSince: string|null;      // só com todos os links fora: quando caiu o último
+  total; up; problems; unreachable;
   groups: SiteGroupView[];     // subcategorias da filial (só as que ela tem), na ordem de GroupDef
-  items: SiteItemView[] }      // equipamentos da filial com problema (Down/Degraded), porta de entrada primeiro
+  items: SiteItemView[];       // equipamentos da filial com problema (Down/Degraded), links primeiro
+  links: SiteLinkView[];       // links monitorados da filial (principais primeiro, depois por nome)
+  backupNote: string|null }    // "Funcionando no backup (Operadora)" (ou "Funcionando no backup" sem operadora): nenhum link
+                               // principal no ar, algum backup no ar e algum link Down; senão null
+SiteLinkView { deviceId; name; provider: string|null /* nome da operadora cadastrada */; role: LinkRole; status: DeviceStatus }
 SiteGroupView { key; total; up; problems; unreachable; status: DeviceStatus /* pior estado do grupo */ }
 SiteItemView { deviceId; name; sector: string|null; ip; groupKey; status: DeviceStatus; reason: string|null; since: string;
-  isCritical: boolean; isGateway: boolean }
+  isCritical: boolean; isGateway: boolean /* o equipamento é um link da filial (nome antigo mantido) */ }
 CategoryView { category: DeviceCategory; key: string; label: string; icon: string; total; up; problems; unreachable; items: ProblemView[] }
 ProblemView { deviceId; siteId; siteName; sector: string|null; deviceName; ip; status: DeviceStatus;
   reason: string|null; since: string; isCritical: boolean }
 EventView { at /* início do problema */; siteName; deviceName; status: DeviceStatus; reason: string|null; ended: boolean; endedAt: string|null }
 ```
-Regras de exibição: `problems` = Down + Degraded. `Unreachable` = cinza ("sem acesso", atrás de link fora).
+Regras de exibição: `problems` = Down + Degraded. `Unreachable` = cinza ("sem acesso", atrás de link fora: só quando TODOS
+os links monitorados da filial estão fora). Filial com algum link fora e outro no ar = `Warning` (Atenção), nunca `LinkDown`.
 Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". Se `!agent.anyAgent` → aviso
 "Nenhum agente instalado" com link para o cadastro de agentes.
 
@@ -84,9 +92,15 @@ Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". 
   "Já existe uma filial com esse nome". TV e avisos passam a usar o novo nome.
 ```ts
 SiteDto { id; name; city; state; address; latitude; longitude; isHeadquarters: boolean;
-  gatewayDeviceId: string|null; deviceCount: number; linkProvider: string|null /* "Operadora do link", até 60 caracteres */ }
-SiteInput { name; city?; state?; address?; latitude?; longitude?; isHeadquarters: boolean; gatewayDeviceId?: string|null; linkProvider?: string|null }
+  gatewayDeviceId: string|null;   // LEGADO: link principal da filial (1º principal por nome, senão o 1º link)
+  deviceCount: number;
+  linkProvider: string|null }     // LEGADO: operadora desse link (cadastro); se ele não tiver, o texto antigo da filial
+SiteInput { name; city?; state?; address?; latitude?; longitude?; isHeadquarters: boolean;
+  gatewayDeviceId?: string|null;  // LEGADO (formulário antigo): se vier, esse equipamento passa a ser link da filial; nunca desmarca outros
+  linkProvider?: string|null }    // LEGADO: ignorado na gravação
 ```
+Os links da filial ficam no **equipamento** (`isGateway`, abaixo) e a operadora em `/api/providers`. Uma filial pode ter vários
+links (principal e backup).
 
 ## Equipamentos
 - `GET /api/devices?siteId=` → `DeviceDto[]` (siteId opcional)
@@ -97,11 +111,30 @@ DeviceDto { id; siteId; siteName; name; sector; ip; category; method; tcpPort: n
   isGateway: boolean; status: DeviceStatus; reason: string|null; since: string|null; latencyMs: number|null;
   lossPercent: number|null; details: { printerAlerts?: string[]; supplies?: {name: string; percent: number|null}[];
   portDiagnosis?: string } | null;
-  groupId: string|null; monitored: boolean /* false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo */ }
+  groupId: string|null; monitored: boolean /* false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo */;
+  linkProviderId: string|null; linkRole: LinkRole; circuitId: string|null; bandwidthMbps: number|null }
 DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical; enabled; snmpEnabled;
-  snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean; groupId?: string|null }
+  snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean; groupId?: string|null;
+  linkProviderId?: string|null; linkRole?: LinkRole /* padrão "Primary" */; circuitId?: string|null /* até 60 */;
+  bandwidthMbps?: number|null /* 1–100000 */ }
+LinkRole = "Primary" | "Backup"   // Principal | Backup (só cadastro: não diz por onde passa o tráfego)
 ```
-`isGateway: true` marca o equipamento como "porta de entrada" (link/roteador) da unidade.
+`isGateway: true` = o equipamento é um **link da filial** ("Link da filial" na tela; nome antigo "porta de entrada"). Uma filial
+pode ter vários. Os campos de link só valem com `isGateway: true`; com `false` são limpos (sem operadora, `Primary`, sem circuito e
+velocidade). Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
+
+## Operadoras (Configurações → Operadoras) — Admin
+- `GET /api/providers` → `ProviderDto[]` (por nome)
+- `POST /api/providers` `ProviderInput` → `ProviderDto`; `PUT /api/providers/{id}` `ProviderInput` → `ProviderDto` | `400 {error}` | `404`
+- `DELETE /api/providers/{id}` → `204` | `404` — os links dela ficam "sem operadora"; incidentes antigos não mudam.
+```ts
+ProviderDto { id; name; supportPhone: string|null; supportEmail: string|null; contractNumber: string|null;
+  contractRepairHours: number|null; notes: string|null; linkCount: number /* links que usam a operadora */ }
+ProviderInput { name /* 1–60, sem repetir (ignora maiúsculas/acentos) */; supportPhone? /* até 40 */; supportEmail? /* até 120 */;
+  contractNumber? /* até 60 */; contractRepairHours?: number|null /* 0,25–720 h: prazo de reparo do contrato */; notes? /* até 500 */ }
+```
+Erros: "Informe um nome", "Use no máximo 60 caracteres", "Já existe uma operadora com esse nome", "E-mail do suporte inválido",
+"Prazo do contrato entre 0,25 e 720 horas" etc.
 
 ## Usuários (Configurações → Usuários) — Admin
 - `GET /api/users` → `{ id; name; email; role; source: "Local"|"Directory"; username: string|null; active; lastLoginAt; mustChangePassword; isMe }[]`
@@ -219,6 +252,8 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
   devices: { hostId; groupId; name; ip; category; sector?; snmpEnabled; snmpCommunity? }[] }
 → { sitesCreated: number; devicesCreated: number }
 ```
+Equipamento importado com `category: "Link"` (sugerida pelo nome/template ou escolhida na tela) entra como link da filial
+(`isGateway`), principal e sem operadora — a operadora é escolhida depois no cadastro do equipamento.
 
 ## SLA de incidentes (menu SLA)
 Desenho: `docs/superpowers/specs/2026-12-03-sla-design.md`. Datas no fuso da empresa; `from`/`to` = `yyyy-MM-dd`, "até" inclusivo,
@@ -236,8 +271,8 @@ O envio automático (dia 1º, mês anterior) não tem rota: roda no servidor.
 SlaReport { tenantName; from; to; measuredSince: string; totals: SlaTotals; byLevel: SlaLevelRow[];
   open: SlaIncidentRow[];        // abertos agora (início antes do fim do período), vencimento mais próximo primeiro
   incidents: SlaIncidentRow[];   // incidentes contados no período, na ordem em que foram decididos
-  sites: SlaSiteRow[];           // só filiais com link (porta de entrada) definido
-  providers: SlaProviderRow[];   // só operadoras preenchidas nas filiais
+  sites: SlaSiteRow[];           // só filiais com pelo menos um link MONITORADO
+  providers: SlaProviderRow[];   // operadoras com link monitorado ou com incidente "Operadora" contado no período
   months: { month: "yyyy-MM"; onTimePercent: number|null }[];   // até 6 meses, só desde o início da medição
   unmonitoredHours: number;      // horas sem monitoramento (agente parado) no período
   targets: { criticalMinutes; highMinutes; warningMinutes; businessHoursOnly: boolean; businessStart: "HH:mm"; businessEnd: "HH:mm";
@@ -253,11 +288,22 @@ SlaIncidentRow { id: number; siteName; deviceName; level: SlaLevel; cause: SlaCa
   outcome: SlaOutcome; countedMinutes: number;      // tempo contado (sem pausas por monitoramento parado / fora do horário comercial)
   remainingMinutes: number|null; dueAt: string|null /* calculado na leitura */;
   lateMinutes?: number|null;    // fora do prazo: minutos de relógio além do vencimento (fim − vencimento; aberto: agora − vencimento)
-  targetMinutes?: number|null } // só abertos: prazo efetivo em minutos contados (início → vencimento, já com escalada/horário/pausas) =
+  targetMinutes?: number|null;  // só abertos: prazo efetivo em minutos contados (início → vencimento, já com escalada/horário/pausas) =
                                 // uma volta do relógio do prazo; null nos encerrados
-SlaSiteRow { siteId; siteName; provider: string|null; availabilityPercent: number|null; targetPercent: number;
+  provider?: string|null; circuitId?: string|null; linkRole?: LinkRole|null } // só incidentes de link: operadora/circuito/papel
+                                // gravados na abertura (operadora excluída depois = null)
+SlaSiteRow { siteId; siteName;
+  provider: string|null;          // operadoras dos links da filial, juntas com " + " (ex.: "Vivo + Claro"); null = nenhuma
+  availabilityPercent: number|null; // tempo com pelo menos um link monitorado no ar (filial fora = todos fora ao mesmo tempo)
+  targetPercent: number;
   downMinutes: number; allowedMinutes: number }   // allowedMinutes = queda permitida no período inteiro; restante = allowed − down
-SlaProviderRow { provider; sites: number; availabilityPercent: number|null; outages: number; avgRepairMinutes: number|null; late: number }
+SlaProviderRow { provider /* nome */; providerId: string|null /* null = texto antigo da filial, sem cadastro */;
+  sites: number; links: number;   // filiais e links monitorados dessa operadora
+  availabilityPercent: number|null; // por link: soma do tempo fora de cada link ÷ (período × links)
+  outages: number; avgRepairMinutes: number|null;
+  late: number;                   // incidentes "Operadora" fora do prazo: com contractRepairHours, o prazo do CONTRATO
+                                  // (tempo corrido) substitui o prazo do SLA; sem ele, vale o prazo do SLA do nível
+  supportPhone: string|null; supportEmail: string|null; contractNumber: string|null; contractRepairHours: number|null }
 SlaSettingsDto { criticalMinutes; highMinutes; warningMinutes: number /* 1–43200 */; businessHoursOnly: boolean;
   businessStart: "HH:mm"; businessEnd: "HH:mm"; businessDays: number[] /* 0 = domingo; ≥ 1 dia */; timeZoneId: string;
   availabilityTargetPercent: number /* 90–100 */; reportEnabled: boolean; reportRecipients: string|null /* até 20 e-mails */;
@@ -278,7 +324,7 @@ leitura de um equipamento (estado ainda desconhecido) nunca abre incidente; inci
 - `GET /api/outages?days=30` →
 ```ts
 { items: { id; siteName; deviceName; ip; category; status; reason; startedAt; endedAt: string|null; durationSeconds: number }[];
-  availability: { siteId; siteName; percent: number }[] }   // disponibilidade do link da unidade no período
+  availability: { siteId; siteName; percent: number }[] }   // disponibilidade do link principal da unidade no período
 ```
 
 ## Configurações
