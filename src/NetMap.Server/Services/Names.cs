@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using NetMap.Server.Data;
 using NetMap.Shared;
 
 namespace NetMap.Server.Services;
@@ -53,4 +55,53 @@ public static class CategoryLabels
 public static class GroupNames
 {
     public static string? Validate(string? name, IEnumerable<string> otherNames) => SiteNames.Validate(name, otherNames, "grupo");
+}
+
+public sealed record ProviderInput(string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
+    double? ContractRepairHours, string? Notes);
+
+/// <summary>Regras do cadastro de operadoras e dos campos de link do equipamento.</summary>
+public static class ProviderRules
+{
+    public const int MaxName = 60, MaxPhone = 40, MaxEmail = 120, MaxContract = 60, MaxNotes = 500, MaxCircuit = 60;
+    public const double MinRepairHours = 0.25, MaxRepairHours = 720;
+    public const int MinBandwidth = 1, MaxBandwidth = 100000;
+
+    public static string? Validate(ProviderInput input, IEnumerable<string> otherNames)
+    {
+        var n = SiteNames.Clean(input.Name);
+        if (n.Length == 0) return "Informe um nome";
+        if (n.Length > MaxName) return $"Use no máximo {MaxName} caracteres";
+        var key = SiteNames.Normalize(n);
+        if (otherNames.Any(o => SiteNames.Normalize(o) == key)) return "Já existe uma operadora com esse nome";
+        if (Trim(input.SupportPhone)?.Length > MaxPhone) return $"Telefone: use no máximo {MaxPhone} caracteres";
+        if (Trim(input.SupportEmail) is { } e && (e.Length > MaxEmail || !ValidEmail(e))) return "E-mail do suporte inválido";
+        if (Trim(input.ContractNumber)?.Length > MaxContract) return $"Contrato: use no máximo {MaxContract} caracteres";
+        if (input.ContractRepairHours is { } h && !(h >= MinRepairHours && h <= MaxRepairHours))
+            return "Prazo do contrato entre 0,25 e 720 horas";
+        if (Trim(input.Notes)?.Length > MaxNotes) return $"Observações: use no máximo {MaxNotes} caracteres";
+        return null;
+    }
+
+    public static string? ValidateLinkFields(string? circuitId, int? bandwidthMbps)
+    {
+        if (Trim(circuitId)?.Length > MaxCircuit) return $"Circuito: use no máximo {MaxCircuit} caracteres";
+        if (bandwidthMbps is { } b && (b < MinBandwidth || b > MaxBandwidth)) return "Velocidade entre 1 e 100000 Mb";
+        return null;
+    }
+
+    public static string? Trim(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static bool ValidEmail(string e) =>
+        e.Contains('@') && !e.Contains(' ') && MimeKit.MailboxAddress.TryParse(e, out var m) && m.Address.Contains('.', StringComparison.Ordinal);
+
+    /// <summary>A operadora existe na empresa do contexto (o filtro global esconde as de outras empresas).</summary>
+    public static Task<bool> BelongsAsync(AppDb db, Guid id) => db.LinkProviders.AnyAsync(p => p.Id == id);
+
+    /// <summary>Exclui a operadora da empresa; os links ficam sem operadora (FK SetNull). Incidentes (id congelado, sem FK) não mudam.</summary>
+    public static async Task<int> DeleteAsync(AppDb db, Guid id)
+    {
+        await db.Devices.Where(d => d.LinkProviderId == id).ExecuteUpdateAsync(x => x.SetProperty(d => d.LinkProviderId, (Guid?)null));
+        return await db.LinkProviders.Where(p => p.Id == id).ExecuteDeleteAsync();
+    }
 }

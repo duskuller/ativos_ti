@@ -22,10 +22,14 @@ public static class ManagementEndpoints
         DeviceCategory Category, CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled,
         string? SnmpCommunity, int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway,
         DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
-        Guid? GroupId, bool Monitored);
+        Guid? GroupId, bool Monitored, Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary,
+        string? CircuitId = null, int? BandwidthMbps = null);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
-        int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null);
+        int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null,
+        Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary, string? CircuitId = null, int? BandwidthMbps = null);
+    public sealed record ProviderDto(Guid Id, string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
+        double? ContractRepairHours, string? Notes, int LinkCount);
     public sealed record RenameInput(string Name);
     public sealed record CategoryToggleInput(bool Monitored);
     public sealed record CategoryLabelInput(string? Label);
@@ -254,6 +258,40 @@ public static class ManagementEndpoints
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
 
+        // ---------- Operadoras de link ----------
+        admin.MapGet("/providers", async (AppDb db) =>
+        {
+            var counts = await db.Devices.Where(d => d.IsLink && d.LinkProviderId != null)
+                .GroupBy(d => d.LinkProviderId!.Value).Select(g => new { Id = g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.N);
+            var list = await db.LinkProviders.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
+            return list.Select(p => ToDto(p, counts.GetValueOrDefault(p.Id))).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
+        });
+
+        admin.MapPost("/providers", async (ProviderInput input, AppDb db, ClaimsPrincipal u) =>
+        {
+            var existing = await db.LinkProviders.Select(p => p.Name).ToListAsync();
+            if (ProviderRules.Validate(input, existing) is { } err) return Problem(err);
+            var p = new LinkProvider { TenantId = Tenant(u) };
+            ApplyProvider(p, input);
+            db.LinkProviders.Add(p);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(p, 0));
+        });
+
+        admin.MapPut("/providers/{id:guid}", async (Guid id, ProviderInput input, AppDb db) =>
+        {
+            var p = await db.LinkProviders.FirstOrDefaultAsync(x => x.Id == id);
+            if (p is null) return Results.NotFound();
+            var existing = await db.LinkProviders.Where(x => x.Id != id).Select(x => x.Name).ToListAsync();
+            if (ProviderRules.Validate(input, existing) is { } err) return Problem(err);
+            ApplyProvider(p, input);
+            await db.SaveChangesAsync();
+            return Results.Ok(ToDto(p, await db.Devices.CountAsync(d => d.IsLink && d.LinkProviderId == id)));
+        });
+
+        admin.MapDelete("/providers/{id:guid}", async (Guid id, AppDb db) =>
+            await ProviderRules.DeleteAsync(db, id) == 0 ? Results.NotFound() : Results.NoContent());
+
         // ---------- Canais de aviso ----------
         admin.MapGet("/channels", async (AppDb db) =>
             (await db.Channels.AsNoTracking().OrderBy(c => c.Name).ToListAsync()).Select(ToDto));
@@ -458,14 +496,10 @@ public static class ManagementEndpoints
 
     private static IResult Problem(string message) => Results.BadRequest(new { error = message });
 
-    public const int MaxLinkProvider = 60;
-
     private static IResult? Validate(SiteInput i)
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome da unidade.");
         if (i.Latitude is < -90 or > 90 || i.Longitude is < -180 or > 180) return Problem("Coordenadas inválidas.");
-        if (i.LinkProvider?.Trim().Length > MaxLinkProvider)
-            return Problem($"Operadora do link: no máximo {MaxLinkProvider} caracteres.");
         return null;
     }
 
@@ -515,7 +549,6 @@ public static class ManagementEndpoints
         site.Latitude = i.Latitude;
         site.Longitude = i.Longitude;
         site.IsHeadquarters = i.IsHeadquarters;
-        site.LinkProvider = string.IsNullOrWhiteSpace(i.LinkProvider) ? null : i.LinkProvider.Trim();
         // Compatibilidade (formulário antigo): o equipamento indicado vira link da filial; os outros links continuam.
         if (i.GatewayDeviceId is { } g && await db.Devices.FirstOrDefaultAsync(d => d.Id == g && d.SiteId == site.Id) is { } gw)
             gw.IsLink = true;
@@ -553,6 +586,19 @@ public static class ManagementEndpoints
         if (i.GroupId is { } gid && !await db.DeviceGroups.AnyAsync(g => g.Id == gid)) return Problem("Grupo não encontrado.");
         d.GroupId = i.GroupId;
         d.IsLink = i.IsGateway; // "porta de entrada" = link da filial (pode haver vários)
+        if (i.IsGateway)
+        {
+            if (ProviderRules.ValidateLinkFields(i.CircuitId, i.BandwidthMbps) is { } linkErr) return Problem(linkErr);
+            if (i.LinkProviderId is { } pid && !await ProviderRules.BelongsAsync(db, pid)) return Problem("Operadora não encontrada");
+            d.LinkProviderId = i.LinkProviderId;
+            d.LinkRole = Enum.IsDefined(i.LinkRole) ? i.LinkRole : LinkRole.Primary;
+            d.CircuitId = ProviderRules.Trim(i.CircuitId);
+            d.BandwidthMbps = i.BandwidthMbps;
+        }
+        else
+        {
+            d.LinkProviderId = null; d.LinkRole = LinkRole.Primary; d.CircuitId = null; d.BandwidthMbps = null;
+        }
         return null;
     }
 
@@ -568,6 +614,19 @@ public static class ManagementEndpoints
             s.IsHeadquarters, primary, count, provider);
     }
 
+    private static void ApplyProvider(LinkProvider p, ProviderInput i)
+    {
+        p.Name = SiteNames.Clean(i.Name);
+        p.SupportPhone = ProviderRules.Trim(i.SupportPhone);
+        p.SupportEmail = ProviderRules.Trim(i.SupportEmail);
+        p.ContractNumber = ProviderRules.Trim(i.ContractNumber);
+        p.ContractRepairHours = i.ContractRepairHours;
+        p.Notes = ProviderRules.Trim(i.Notes);
+    }
+
+    private static ProviderDto ToDto(LinkProvider p, int linkCount) => new(p.Id, p.Name, p.SupportPhone, p.SupportEmail,
+        p.ContractNumber, p.ContractRepairHours, p.Notes, linkCount);
+
     private static DeviceDto ToDto(Device d) => ToDto(d, null);
 
     private static DeviceDto ToDto(Device d, MonitoringScope? scope)
@@ -581,7 +640,8 @@ public static class ManagementEndpoints
         return new DeviceDto(d.Id, d.SiteId, d.Site?.Name ?? "", d.Name, d.Sector, d.Ip, d.Category, d.Method, d.TcpPort,
             d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
             d.IsLink, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
-            d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled);
+            d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled,
+            d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps);
     }
 
     private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled,

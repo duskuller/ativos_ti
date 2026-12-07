@@ -230,3 +230,44 @@ public class ServerConfigTests
         Assert.Null(NetMap.Server.Endpoints.ServersEndpoints.Validate(Cfg(0))); // 0 = não avisar
     }
 }
+
+public class ProviderRulesTests
+{
+    private static ProviderInput P(string name = "VIVO", string? email = null, double? hours = null, string? phone = null,
+        string? contract = null, string? notes = null) => new(name, phone, email, contract, hours, notes);
+
+    [Fact]
+    public void Name_rules()
+    {
+        Assert.Equal("Informe um nome", ProviderRules.Validate(P(" "), []));
+        Assert.Equal("Use no máximo 60 caracteres", ProviderRules.Validate(P(new string('a', 61)), []));
+        Assert.Equal("Já existe uma operadora com esse nome", ProviderRules.Validate(P("VIVO"), ["vivo"]));
+        Assert.Equal("Já existe uma operadora com esse nome", ProviderRules.Validate(P("Cláro"), ["claro"]));
+        Assert.Null(ProviderRules.Validate(P("VIVO"), ["Claro"]));
+    }
+
+    [Fact]
+    public void Contact_and_contract_rules()
+    {
+        Assert.Equal("E-mail do suporte inválido", ProviderRules.Validate(P(email: "x"), []));
+        Assert.Equal("E-mail do suporte inválido", ProviderRules.Validate(P(email: new string('a', 120) + "@x.com"), []));
+        Assert.Equal("Prazo do contrato entre 0,25 e 720 horas", ProviderRules.Validate(P(hours: 0.1), []));
+        Assert.Equal("Prazo do contrato entre 0,25 e 720 horas", ProviderRules.Validate(P(hours: 721), []));
+        Assert.Null(ProviderRules.Validate(P(hours: 0.25), []));
+        Assert.Null(ProviderRules.Validate(P(hours: 720), []));
+        Assert.NotNull(ProviderRules.Validate(P(phone: new string('1', 41)), []));
+        Assert.NotNull(ProviderRules.Validate(P(contract: new string('1', 61)), []));
+        Assert.NotNull(ProviderRules.Validate(P(notes: new string('n', 501)), []));
+        Assert.Null(ProviderRules.Validate(P(email: "suporte@vivo.com.br", hours: 4, phone: "0800", contract: "C-1", notes: "ok"), []));
+    }
+
+    [Fact]
+    public void Link_field_rules()
+    {
+        Assert.Null(ProviderRules.ValidateLinkFields("ABC-1", 100));
+        Assert.Null(ProviderRules.ValidateLinkFields(null, null));
+        Assert.Equal("Circuito: use no máximo 60 caracteres", ProviderRules.ValidateLinkFields(new string('c', 61), null));
+        Assert.Equal("Velocidade entre 1 e 100000 Mb", ProviderRules.ValidateLinkFields(null, 0));
+        Assert.Equal("Velocidade entre 1 e 100000 Mb", ProviderRules.ValidateLinkFields(null, 100001));
+    }
+}

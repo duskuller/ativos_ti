@@ -130,6 +130,39 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task Provider_of_another_tenant_is_not_found_and_delete_nulls_links()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        Guid provA, provB;
+        using (var s = Scope(null))
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            provB = (await db.LinkProviders.FirstAsync(p => p.TenantId == w.B)).Id;
+            var pa = new LinkProvider { TenantId = w.A, Name = "Operadora A" };
+            provA = pa.Id;
+            db.Add(pa);
+            var dev = await db.Devices.FirstAsync(d => d.Id == w.DevA);
+            dev.IsLink = true; dev.LinkProviderId = pa.Id;
+            await db.SaveChangesAsync();
+        }
+        using (var s = Scope(w.A))
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            Assert.True(await ProviderRules.BelongsAsync(db, provA));
+            Assert.False(await ProviderRules.BelongsAsync(db, provB));
+            Assert.Equal(1, await ProviderRules.DeleteAsync(db, provA));
+            Assert.Equal(0, await ProviderRules.DeleteAsync(db, provB)); // de outra empresa: nada
+        }
+        using (var s = Scope(null))
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            Assert.Null((await db.Devices.AsNoTracking().FirstAsync(d => d.Id == w.DevA)).LinkProviderId);
+            Assert.True(await db.LinkProviders.AnyAsync(p => p.Id == provB));
+        }
+    }
+
+    [Fact]
     public async Task Unauthenticated_request_sees_nothing()
     {
         if (fx.ConnectionString is null) return;
