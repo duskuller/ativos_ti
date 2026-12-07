@@ -336,6 +336,16 @@ if ($KeyCertificateThumbprint) {
 
 # ---------------------------------------------------------------- 7. Site
 Step "Site '$SiteName'"
+# Atualizacao sem -Port/-HostName: mantem a ligacao que o site ja tem (ex.: o nome ativosti.empresa.local
+# usado na 1a instalacao). Sem isso o teste do /healthz ia para localhost:80 e caia no 'Default Web Site' (404).
+if ((Test-Path "IIS:\Sites\$SiteName") -and -not $PSBoundParameters.ContainsKey('Port') -and -not $PSBoundParameters.ContainsKey('HostName')) {
+    $existing = @(Get-WebBinding -Name $SiteName -Protocol http) | Select-Object -First 1
+    if ($existing) {
+        $parts = $existing.bindingInformation -split ':'
+        $Port = [int]$parts[1]; $HostName = $parts[2]
+        Ok "Mantendo a ligacao atual do site: $($existing.bindingInformation)"
+    }
+}
 $bindingInfo = "*:${Port}:$HostName"
 
 # Outro site usando a mesma ligacao?
@@ -365,7 +375,8 @@ if (-not (Test-Path $sitePath)) {
 } else {
     Set-ItemProperty $sitePath -Name physicalPath -Value $InstallPath
     Set-ItemProperty $sitePath -Name applicationPool -Value $AppPoolName
-    if (-not (Get-WebBinding -Name $SiteName -Protocol http -Port $Port -HostHeader $HostName)) {
+    # Comparacao exata: o filtro -HostHeader '' do Get-WebBinding aceita qualquer nome.
+    if (-not (@(Get-WebBinding -Name $SiteName -Protocol http) | Where-Object { $_.bindingInformation -eq $bindingInfo })) {
         New-WebBinding -Name $SiteName -Protocol http -Port $Port -HostHeader $HostName
         Ok "Ligacao $bindingInfo adicionada"
     }

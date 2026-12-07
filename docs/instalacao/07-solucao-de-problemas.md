@@ -68,6 +68,14 @@ O endereço não está chegando no site Ativos TI.
 - [ ] O nome (ex.: `ativosti.empresa.local`) aponta para o IP do servidor? Teste `ping ativosti.empresa.local`.
 - [ ] O **Default Web Site** está usando a mesma porta sem nome? Pare-o ou rode o script com `-StopDefaultWebSite`.
 
+## Atualização: o instalador diz "resposta 404" no teste do /healthz
+
+Aconteceu na versão 1.1.1 ao rodar `install-iis.ps1` de novo **sem** `-HostName` num site instalado com nome
+(ex.: `ativosti.empresa.local`): o teste ia para `localhost`, que cai no "Default Web Site" (404). O Ativos TI em si
+foi atualizado normalmente. Confira abrindo `http://ativosti.empresa.local/healthz` (deve mostrar `{"status":"ok"}`).
+A partir da 1.1.2 o instalador reaproveita o nome que o site já tem. Na 1.1.1, rode de novo com o nome:
+`.\install-iis.ps1 -HostName ativosti.empresa.local`.
+
 ## Painel não atualiza sozinho (só atualiza com F5) ou fica "Reconectando"
 
 O tempo real usa **WebSocket** (endereço `/hubs/status`).
