@@ -487,3 +487,8 @@ out/
 
 # Certificado que protege as chaves de criptografia (VPS/Docker): nunca no Git
 deploy/docker/keys/
+
+# Licenciamento: arquivo de licença do servidor e chave privada do dono nunca vão para o Git
+licenca.key
+**/licenca.key
+chave-privada.bin

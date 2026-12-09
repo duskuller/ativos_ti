@@ -133,6 +133,8 @@ services.Configure<ForwardedHeadersOptions>(o =>
     }
 });
 
+services.AddSingleton<LicenseState>();
+
 var app = builder.Build();
 
 if (keyCertificate is null)
@@ -145,6 +147,8 @@ else
 await Seeder.RunAsync(app.Services, config, app.Logger);
 
 app.UseForwardedHeaders();
+// Licenciamento: só age quando hospedado no IIS; sem licença válida, mostra "Sistema em atualização".
+app.UseMiddleware<LicenseGuardMiddleware>();
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler(e => e.Run(ctx =>
 {
     ctx.Response.StatusCode = 500;

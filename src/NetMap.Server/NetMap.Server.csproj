@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Página "Sistema em atualização" embutida no servidor (independente do build do web/). -->
+    <EmbeddedResource Include="Resources\atualizacao.html" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\NetMap.Shared\NetMap.Shared.csproj" />
   </ItemGroup>
 
