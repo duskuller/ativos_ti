@@ -169,6 +169,43 @@ Notebooks, Servidores, TVs, Balanças, Leitores de código de barras e Outros.
   escolha um ícone e depois, no cadastro do equipamento, selecione o grupo em **Grupo da empresa**.
   O grupo aparece como uma subcategoria na TV e também pode ser ligado/desligado.
 
+## Monitorar servidores (Windows e Linux)
+
+Para acompanhar um servidor você **não precisa instalar nada nele**: o agente verifica o servidor **pela rede**, igual
+aos outros equipamentos. O agente precisa estar **na mesma rede** (ou com VPN) para alcançar o servidor. São três níveis:
+
+**1. No ar / fora do ar (básico)** — só cadastrar:
+- **Equipamentos → Novo equipamento → Categoria: Servidores**, informe o **IP** e deixe o método em **Automático**.
+- Se o servidor tiver o ping bloqueado, escolha **Porta TCP** e informe uma porta que ele responde (ex.: **22** no Linux/SSH, **3389** no Windows/Área de Trabalho Remota).
+
+**2. Serviços (portas)** — avisa se um serviço cair mesmo com o servidor no ar:
+- Abra a tela **Servidores** e, no servidor, escolha os serviços a vigiar: SSH (22), HTTP (80), HTTPS (443),
+  SQL Server (1433), PostgreSQL (5432), MySQL (3306), arquivos/RDP etc.
+
+**3. CPU, memória e disco** — por **SNMP** (leitura):
+- No **cadastro do equipamento**, ligue **SNMP** e informe a **community** (a mesma configurada no servidor).
+- **No servidor Linux** (Ubuntu/Debian), instale e libere o SNMP só para o IP do agente:
+  ```bash
+  sudo apt install snmpd
+  ```
+  No `/etc/snmp/snmpd.conf`, deixe estas linhas (troque a community e o IP do agente) e reinicie:
+  ```
+  rocommunity SUA_COMUNIDADE  IP_DO_AGENTE
+  agentAddress udp:161
+  ```
+  ```bash
+  sudo systemctl restart snmpd
+  ```
+  (Em Red Hat/Rocky/Alma: `sudo dnf install net-snmp` e o mesmo `snmpd.conf`.) O Ativos TI já entende o padrão do
+  Linux, inclusive descontando buffer/cache da memória para não parecer sempre cheia.
+- **No servidor Windows**: adicione o recurso **Serviço SNMP** (Recursos do Windows), e nas propriedades do serviço,
+  aba **Segurança**, crie uma community **somente leitura** e libere o IP do agente.
+
+Depois de ligar o SNMP, abra a tela **Servidores**, clique no servidor e **ligue o acompanhamento de CPU, memória e
+disco**. Ali também dá para ajustar os **limites de alerta** de cada um (padrão 90%).
+
+> Lembre: a categoria **Servidores** precisa estar marcada em **Configurações → O que monitorar**.
+
 ## Renomear uma filial
 
 No **Painel**, passe o mouse no nome da filial e clique no **lápis**. Digite o novo nome (até 40 caracteres)
