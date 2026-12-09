@@ -63,6 +63,33 @@ public class DiscoveryTests
     [InlineData(new[] { 80 }, "APC Web/SNMP Management Card (Smart-UPS 1500)", null, DeviceCategory.Ups)]
     [InlineData(new[] { 5000, 445 }, "Linux DiskStation", null, DeviceCategory.Storage)]
     [InlineData(new[] { 80 }, null, "nvr-matriz", DeviceCategory.Recorder)]
+    // Porta 5060 sozinha não vence sinais de computador/servidor (área remota, compartilhamento, SSH).
+    [InlineData(new[] { 3389, 445, 5060 }, null, null, DeviceCategory.Desktop)]
+    [InlineData(new[] { 22, 80, 443, 5060, 8080 }, null, null, DeviceCategory.Other)]
+    [InlineData(new[] { 5060, 80 }, "Yealink SIP-T46U", null, DeviceCategory.IpPhone)]
     public void Suggests_category(int[] ports, string? descr, string? host, DeviceCategory expected) =>
         Assert.Equal(expected, Discovery.Suggest(ports, descr, host));
+
+    [Fact]
+    public void Port_open_on_almost_every_host_is_treated_as_firewall_answer()
+    {
+        // Firewall com SIP ALG responde a 5060 por todos os IPs (caso real: todos viravam "Telefone IP").
+        int[][] hosts = [[5060], [5060], [5060], [5060], [22, 80, 443, 5060, 8080], [5060], [3389, 445, 5060]];
+        Assert.Equal(new[] { 5060 }, Discovery.InterceptedPorts(hosts).Order());
+        Assert.Equal(DeviceCategory.Other, Discovery.Suggest([5060], null, null, Discovery.InterceptedPorts(hosts)));
+        Assert.Equal(DeviceCategory.Desktop, Discovery.Suggest([3389, 445, 5060], null, null, Discovery.InterceptedPorts(hosts)));
+    }
+
+    [Fact]
+    public void Few_hosts_or_mixed_network_keeps_the_port()
+    {
+        // Poucos equipamentos: não dá para concluir nada.
+        Assert.Empty(Discovery.InterceptedPorts([[5060], [5060], [5060]]));
+        // Rede mista: telefones de verdade + PCs + impressoras.
+        int[][] mixed = [[5060, 80], [5060, 80], [3389, 445], [3389, 445], [9100, 80], [3389], [5060, 443]];
+        Assert.Empty(Discovery.InterceptedPorts(mixed));
+        // Só portas de "assinatura" de telefone entram na regra: rede só de PCs com 445 continua Desktop.
+        int[][] pcs = [[445], [445], [445], [445], [445], [445]];
+        Assert.Empty(Discovery.InterceptedPorts(pcs));
+    }
 }

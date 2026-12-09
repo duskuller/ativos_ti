@@ -76,6 +76,7 @@ export function NetworkScanPage() {
   const selected = hosts.filter((h) => picks[h.ip]?.checked);
   const newHosts = hosts.filter((h) => !h.existingName);
   const running = scan != null && !scanFinished(scan);
+  const intercepted = scan?.interceptedPorts ?? [];
   const pct = scan && scan.total > 0 ? Math.round((scan.scanned / scan.total) * 100) : 0;
   const siteName = sites.data?.find((s) => s.id === siteId)?.name;
 
@@ -153,6 +154,16 @@ export function NetworkScanPage() {
 
           {hosts.length > 0 && (
             <>
+              {intercepted.length > 0 && (
+                <div className="alert alert-warn" role="note">
+                  <Icon name="info" size={16} />
+                  <span>
+                    A porta {intercepted.join(', ')} (telefone) respondeu em quase todos os IPs. Normalmente é o firewall/roteador
+                    da rede respondendo no lugar dos equipamentos (função "SIP ALG"), por isso ela foi ignorada para sugerir o tipo.
+                    Confira o tipo de cada equipamento antes de adicionar.
+                  </span>
+                </div>
+              )}
               <div className="scan-toolbar">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPicks((p) => Object.fromEntries(Object.entries(p).map(([ip, v]) => [ip, { ...v, checked: newHosts.some((h) => h.ip === ip) }])))} disabled={newHosts.length === 0}>
                   Selecionar todos os novos ({newHosts.length})
@@ -163,7 +174,7 @@ export function NetworkScanPage() {
                 <table className="table scan-table cards-sm">
                   <thead><tr><th><span className="sr-only">Adicionar</span></th><th>IP</th><th>Nome</th><th>Tipo</th><th>Portas abertas</th></tr></thead>
                   <tbody>
-                    {hosts.map((h) => <HostRow key={h.ip} h={h} pick={picks[h.ip]} onChange={(p) => setPick(h.ip, p)} custom={custom} />)}
+                    {hosts.map((h) => <HostRow key={h.ip} h={h} pick={picks[h.ip]} onChange={(p) => setPick(h.ip, p)} custom={custom} hidePorts={intercepted} />)}
                   </tbody>
                 </table>
               </div>
@@ -191,10 +202,11 @@ export function NetworkScanPage() {
   );
 }
 
-function HostRow({ h, pick, onChange, custom }: {
-  h: ScanHost; pick?: Pick; onChange: (p: Partial<Pick>) => void; custom: { id: string; name: string }[];
+function HostRow({ h, pick, onChange, custom, hidePorts }: {
+  h: ScanHost; pick?: Pick; onChange: (p: Partial<Pick>) => void; custom: { id: string; name: string }[]; hidePorts: number[];
 }) {
   if (!pick) return null;
+  const ports = h.openPorts.filter((p) => !hidePorts.includes(p));
   const existing = h.existingName != null;
   const secondary = [h.hostname, h.snmpSysName && h.snmpSysName !== h.hostname ? h.snmpSysName : null, h.snmpSysDescr].filter(Boolean).join(' · ');
   return (
@@ -223,7 +235,7 @@ function HostRow({ h, pick, onChange, custom }: {
       </td>
       <td data-label="Portas">
         <div className="port-chips">
-          {h.openPorts.length === 0 ? <span className="muted small">só ping</span> : h.openPorts.map((p) => <span key={p} className="chip-sm">{portLabel(p)}</span>)}
+          {ports.length === 0 ? <span className="muted small">{h.openPorts.length === 0 ? 'só ping' : 'sem outras portas'}</span> : ports.map((p) => <span key={p} className="chip-sm">{portLabel(p)}</span>)}
         </div>
       </td>
     </tr>

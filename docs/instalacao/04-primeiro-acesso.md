@@ -152,6 +152,9 @@ Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
   algumas portas (impressão 9100, telefone 5060, câmera 554, área remota 3389…) e lista o que encontrou com o tipo
   sugerido. Marque os que quer acompanhar e clique em **Adicionar**. Os que já estão cadastrados aparecem desmarcados.
   A varredura é feita pelo agente, então ele precisa estar online e alcançar essa rede.
+  Se a porta **5060 (telefone)** aparecer em quase todos os IPs, quem responde é o firewall/roteador (função
+  **SIP ALG**), não os equipamentos: o Ativos TI avisa, ignora essa porta na sugestão do tipo e a esconde da lista.
+  Confira o tipo antes de adicionar (dá para trocar depois no lápis da lista de Equipamentos).
 - Na lista de **Equipamentos**, a chave **Monitorar** liga/desliga a verificação de cada equipamento.
 
 ## O que monitorar

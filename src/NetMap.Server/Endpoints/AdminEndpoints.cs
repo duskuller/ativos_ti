@@ -363,7 +363,14 @@ public static class AdminEndpoints
     /// <summary>Varredura com os resultados e a marcação dos IPs que já estão cadastrados na filial.</summary>
     private static async Task<object> ScanViewAsync(AppDb db, ScanJob job)
     {
-        var hosts = job.ResultsJson is null ? [] : JsonSerializer.Deserialize<List<DiscoveredHost>>(job.ResultsJson, JsonDefaults.Options) ?? [];
+        var raw = job.ResultsJson is null ? [] : JsonSerializer.Deserialize<List<DiscoveredHost>>(job.ResultsJson, JsonDefaults.Options) ?? [];
+        // O tipo é recalculado aqui (e não só no agente): regras novas valem mesmo com agentes antigos, e portas que o
+        // firewall responde por todos os IPs (SIP ALG na 5060) só aparecem olhando a varredura inteira.
+        var intercepted = Discovery.InterceptedPorts(raw.Select(h => (IReadOnlyCollection<int>)(h.OpenPorts ?? [])));
+        var hosts = raw.Select(h => h with
+        {
+            SuggestedCategory = Discovery.Suggest(h.OpenPorts ?? [], h.SnmpSysDescr, h.Hostname ?? h.SnmpSysName, intercepted),
+        }).ToList();
         var known = (await db.Devices.Where(d => d.SiteId == job.SiteId).Select(d => new { d.Ip, d.Name }).ToListAsync())
             .GroupBy(d => d.Ip).ToDictionary(g => g.Key, g => g.First().Name);
         // Equipamentos sem resposta somem muito rápido; mostra em ordem de IP.
@@ -371,6 +378,7 @@ public static class AdminEndpoints
         return new
         {
             job.Id, job.SiteId, job.Target, job.Status, job.Scanned, job.Total, job.Error, job.CreatedAt, job.StartedAt, job.FinishedAt,
+            InterceptedPorts = intercepted.Order().ToList(),
             Hosts = ordered.Select(h => new
             {
                 h.Ip, h.Hostname, h.LatencyMs, h.OpenPorts, h.SnmpSysName, h.SnmpSysDescr, h.SuggestedCategory,

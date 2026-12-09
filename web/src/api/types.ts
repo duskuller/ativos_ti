@@ -276,6 +276,8 @@ export interface ScanHost {
 export interface ScanView {
   id: string; siteId: string; target: string; status: ScanStatus; scanned: number; total: number; error: string | null;
   createdAt: string; startedAt: string | null; finishedAt: string | null; hosts: ScanHost[];
+  /** Portas que responderam em quase todos os IPs (firewall/SIP ALG): ignoradas na sugestão do tipo. */
+  interceptedPorts?: number[];
 }
 export interface BulkDevice { ip: string; name: string; category: DeviceCategory; groupId?: string | null; sector?: string | null }
 export interface BulkResult { created: number; skipped: number }

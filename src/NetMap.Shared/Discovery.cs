@@ -53,12 +53,37 @@ public static class Discovery
 
     private static IPAddress ToIp(uint v) => new([(byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v]);
 
+    /// <summary>Portas que firewalls costumam responder no lugar dos equipamentos (SIP ALG / "session helper").</summary>
+    public static readonly int[] InterceptCandidates = [5060, 5061];
+
+    /// <summary>Com pelo menos este número de equipamentos encontrados dá para concluir algo.</summary>
+    public const int InterceptMinHosts = 5;
+
+    /// <summary>Fração dos equipamentos encontrados com a porta aberta a partir da qual ela é considerada do firewall.</summary>
+    public const double InterceptShare = 0.8;
+
+    /// <summary>
+    /// Portas de telefone (SIP) abertas em quase todos os IPs da varredura: quem responde é o firewall/roteador
+    /// no caminho (SIP ALG), não os equipamentos. Essas portas são ignoradas na sugestão do tipo.
+    /// </summary>
+    public static IReadOnlySet<int> InterceptedPorts(IEnumerable<IReadOnlyCollection<int>> openPortsPerHost)
+    {
+        var hosts = openPortsPerHost.ToList();
+        var result = new HashSet<int>();
+        if (hosts.Count < InterceptMinHosts) return result;
+        foreach (var port in InterceptCandidates)
+            if (hosts.Count(h => h.Contains(port)) >= hosts.Count * InterceptShare) result.Add(port);
+        return result;
+    }
+
     /// <summary>Sugere o tipo pelo que respondeu. É só uma sugestão: a pessoa confirma antes de adicionar.</summary>
-    public static DeviceCategory Suggest(IReadOnlyCollection<int> openPorts, string? sysDescr, string? hostname)
+    /// <param name="ignorePorts">Portas que não contam (ex.: respondidas pelo firewall, ver <see cref="InterceptedPorts"/>).</param>
+    public static DeviceCategory Suggest(IReadOnlyCollection<int> openPorts, string? sysDescr, string? hostname,
+        IReadOnlySet<int>? ignorePorts = null)
     {
         var text = ((sysDescr ?? "") + " " + (hostname ?? "")).ToLowerInvariant();
         bool Has(params string[] w) => w.Any(text.Contains);
-        bool Port(params int[] p) => p.Any(openPorts.Contains);
+        bool Port(params int[] p) => p.Any(x => openPorts.Contains(x) && ignorePorts?.Contains(x) != true);
 
         if (Has("ups", "smart-ups", "nobreak", "no-break", "apc web", "sms ", "eaton", "upsman"))
             return DeviceCategory.Ups;
@@ -78,7 +103,8 @@ public static class Discovery
             return DeviceCategory.Pos;
         if (Has("printer", "laserjet", "ricoh", "kyocera", "lexmark", "brother", "xerox", "epson", "impressora") || Port(9100, 515, 631))
             return DeviceCategory.Printer;
-        if (Has("yealink", "grandstream", "polycom", "voip", "sip phone", "ramal") || Port(5060))
+        // Só a porta 5060 não basta se há sinal de computador/servidor (área remota, compartilhamento, SSH).
+        if (Has("yealink", "grandstream", "polycom", "voip", "sip phone", "ramal") || (Port(5060) && !Port(22, 445, 3389)))
             return DeviceCategory.IpPhone;
         if (Has("hikvision", "dahua", "camera", "câmera", "dvr", "nvr", "ipcam") || Port(554, 37777, 8000))
             return DeviceCategory.Camera;

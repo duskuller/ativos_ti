@@ -177,8 +177,9 @@ fora dos grupos → `403 {error}`. AD fora do ar → `503 {error}`. Usuário des
 ```ts
 ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scanned: number; total: number; error: string|null;
   createdAt; startedAt; finishedAt;
+  interceptedPorts: number[] /* portas de telefone (5060/5061) abertas em ≥80% dos IPs encontrados (mín. 5): resposta do firewall (SIP ALG), ignoradas na sugestão */;
   hosts: { ip; hostname: string|null; latencyMs: number|null; openPorts: number[]; snmpSysName: string|null; snmpSysDescr: string|null;
-           suggestedCategory: DeviceCategory; suggestedName: string; existingName: string|null /* já cadastrado na filial */ }[] }
+           suggestedCategory: DeviceCategory /* recalculada no servidor (Discovery.Suggest) */; suggestedName: string; existingName: string|null /* já cadastrado na filial */ }[] }
 ```
   Um único IP serve para **Detectar** o tipo de um equipamento antes de cadastrar.
 - `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na filial é pulado)
