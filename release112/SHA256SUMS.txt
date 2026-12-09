@@ -1,2 +1,0 @@
-4c9792150aa7fa3cf48988a988f1aa3ca60008a3e7f1ff5a368c8da6001877e0  AtivosTI-Servidor.zip
-1dbffee8c6153516f5dc982a1edc9f42b7c77bcfe0788f0604e064e9cf8216a1  AtivosTI-Agente.zip
