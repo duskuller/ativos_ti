@@ -492,3 +492,6 @@ deploy/docker/keys/
 licenca.key
 **/licenca.key
 chave-privada.bin
+
+# Pastas de release (anexos): nunca no Git
+/release*/
