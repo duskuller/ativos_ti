@@ -222,8 +222,8 @@ if ($source) {
     $offline = Join-Path $InstallPath 'app_offline.htm'
     Write-Utf8NoBom $offline '<html><body style="font-family:sans-serif;background:#111;color:#eee"><h2>Ativos TI em atualizacao. Volta em instantes...</h2></body></html>'
     Start-Sleep -Seconds 3
-    Info 'Copiando arquivos (a configuracao appsettings.Production.json e a pasta logs sao mantidas)...'
-    & robocopy $source $InstallPath /MIR /R:3 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.Production.json app_offline.htm /XD logs | Out-Null
+    Info 'Copiando arquivos (appsettings.Production.json, licenca.key e a pasta logs sao mantidos)...'
+    & robocopy $source $InstallPath /MIR /R:3 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.Production.json app_offline.htm licenca.key /XD logs | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar arquivos (robocopy codigo $LASTEXITCODE)" }
     $global:LASTEXITCODE = 0
     Ok 'Arquivos copiados'
