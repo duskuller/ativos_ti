@@ -196,7 +196,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       </>}
     >
       <Field label="Nome da filial *">
-        <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Filial Recife" maxLength={40} autoFocus />
+        <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Filial Recife" maxLength={60} autoFocus />
       </Field>
       <div className="grid-2">
         <Field label="Cidade"><input value={form.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>

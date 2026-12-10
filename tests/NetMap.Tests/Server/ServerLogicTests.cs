@@ -135,10 +135,18 @@ public class MonitoringAndNamesTests
     [InlineData("", "Informe um nome")]
     [InlineData("   ", "Informe um nome")]
     [InlineData("filial sao luis", "Já existe uma filial com esse nome")]
-    [InlineData("Uma filial com um nome comprido demais para caber", "Use no máximo 40 caracteres")]
+    [InlineData("Uma filial com um nome realmente comprido demais para caber na tela", "Use no máximo 60 caracteres")]
+    [InlineData("CENTRO DE DISTRIBUIÇÃO 30 - SIMÕES FILHO", null)] // caso real: antes cortava em 40
     [InlineData("Recife – Boa Viagem", null)]
     public void Store_rename_rules(string name, string? error) =>
         Assert.Equal(error, SiteNames.Validate(name, ["Filial São Luís", "Filial Natal"]));
+
+    [Fact]
+    public void Group_names_keep_the_shorter_limit()
+    {
+        Assert.Equal("Use no máximo 40 caracteres", GroupNames.Validate("Grupo com um nome comprido demais para caber", []));
+        Assert.Null(GroupNames.Validate("Catracas", []));
+    }
 
     [Fact]
     public void Rename_cleans_spaces() => Assert.Equal("Filial Recife Centro", SiteNames.Clean("  Filial   Recife Centro "));

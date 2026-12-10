@@ -40,7 +40,8 @@ export function AdminLayout() {
           <BrandMark size={30} />
           <div>
             <div className="sidebar-product">Ativos TI</div>
-            {me && <div className="sidebar-tenant">{me.tenantName}</div>}
+            {me && <div className="sidebar-tenant" title={me.tenantName}>{me.tenantName}</div>}
+            {me?.version && <div className="sidebar-version">Versão {me.version}</div>}
           </div>
         </div>
         <nav className="sidebar-nav">

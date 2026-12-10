@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../../api';
 import { Icon } from '../Icon';
 
-const MAX = 40;
+const MAX = 60;
 
 interface Ctx {
   enabled: boolean;

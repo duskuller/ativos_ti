@@ -218,7 +218,7 @@ disco**. Ali também dá para ajustar os **limites de alerta** de cada um (padr�
 
 ## Renomear uma filial
 
-No **Painel**, passe o mouse no nome da filial e clique no **lápis**. Digite o novo nome (até 40 caracteres)
+No **Painel**, passe o mouse no nome da filial e clique no **lápis**. Digite o novo nome (até 60 caracteres)
 e aperte **Enter** (ou **Esc** para cancelar). Aparece **Desfazer** por alguns segundos, caso tenha sido engano.
 O novo nome vale na hora para a TV, os avisos e o histórico. Não é permitido repetir o nome
 de outra filial. Também dá para renomear em **Filiais** → editar.

@@ -15,7 +15,9 @@ export type UserRole = 'Admin' | 'Viewer';
 // ---- Autenticação ----
 export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean; source?: 'Local' | 'Directory';
   /** Tipos renomeados pela empresa (nome do enum → nome novo). */
-  categoryLabels?: Partial<Record<DeviceCategory, string>> }
+  categoryLabels?: Partial<Record<DeviceCategory, string>>;
+  /** Versão do servidor (ex.: "1.1.3"), mostrada no menu. */
+  version?: string | null }
 
 // ---- Painel ----
 export interface DashboardSnapshot {

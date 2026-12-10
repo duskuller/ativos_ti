@@ -25,7 +25,7 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Autenticação
 - `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
 - `POST /api/auth/logout` → `204`
-- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory", categoryLabels?: {[category]: string}}` | `401`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory", categoryLabels?: {[category]: string}, version: string /* versão do servidor, ex. "1.1.3" (menu) */}` | `401`
   (`categoryLabels` = só os tipos que a empresa renomeou; o login devolve o mesmo corpo)
 - `POST /api/auth/password` `{currentPassword, newPassword}` → `204` | `400 {error}` (senha atual errada, nova senha fraca
   ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
@@ -87,8 +87,8 @@ Se `agent.anyAgent && !agent.online` → faixa vermelha "Monitoramento parado". 
 ## Unidades
 - `GET /api/sites` → `SiteDto[]`
 - `POST /api/sites` `SiteInput` → `SiteDto`; `PUT /api/sites/{id}` `SiteInput` → `SiteDto`; `DELETE /api/sites/{id}` → `204`
-- `PATCH /api/sites/{id}/name` `{name}` → `200 {id, name}` | `400 {error}` — renomear filial (Admin). 1–40 caracteres, espaços
-  extras removidos, sem repetir outra filial (ignora maiúsculas/acentos): erros "Informe um nome", "Use no máximo 40 caracteres",
+- `PATCH /api/sites/{id}/name` `{name}` → `200 {id, name}` | `400 {error}` — renomear filial (Admin). 1–60 caracteres (também no cadastro `POST/PUT /api/sites`), espaços
+  extras removidos, sem repetir outra filial (ignora maiúsculas/acentos): erros "Informe um nome", "Use no máximo 60 caracteres",
   "Já existe uma filial com esse nome". TV e avisos passam a usar o novo nome.
 ```ts
 SiteDto { id; name; city; state; address; latitude; longitude; isHeadquarters: boolean;

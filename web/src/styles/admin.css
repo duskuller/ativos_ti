@@ -7,6 +7,7 @@
 .sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
 .sidebar-product { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
 .sidebar-tenant { font-size: 12px; color: var(--muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-version { font-size: 11px; color: var(--ink-3); margin-top: 1px; }
 .sidebar-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .nav-item {
   display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: var(--radius-sm);
@@ -243,7 +244,7 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
   .admin { flex-direction: column; height: auto; min-height: 100vh; }
   .sidebar { width: 100%; flex-direction: row; align-items: center; padding: 8px 10px; gap: 8px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
   .sidebar-brand { padding: 0 6px 0 0; }
-  .sidebar-tenant { display: none; }
+  .sidebar-tenant, .sidebar-version { display: none; }
   .sidebar-nav { flex-direction: row; flex: none; }
   .nav-item { white-space: nowrap; padding: 8px 10px; }
   .sidebar-foot { border: 0; padding: 0; display: flex; }

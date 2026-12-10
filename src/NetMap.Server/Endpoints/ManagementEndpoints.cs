@@ -507,6 +507,7 @@ public static class ManagementEndpoints
     private static IResult? Validate(SiteInput i)
     {
         if (string.IsNullOrWhiteSpace(i.Name)) return Problem("Informe o nome da unidade.");
+        if (SiteNames.Clean(i.Name).Length > SiteNames.MaxLength) return Problem($"Nome da filial: use no máximo {SiteNames.MaxLength} caracteres.");
         if (i.Latitude is < -90 or > 90 || i.Longitude is < -180 or > 180) return Problem("Coordenadas inválidas.");
         return null;
     }

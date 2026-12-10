@@ -13,7 +13,8 @@ public static class AuthEndpoints
 {
     public sealed record LoginInput(string Email, string Password);
     public sealed record MeDto(string Name, string Email, UserRole Role, string TenantName, bool MustChangePassword = false,
-        UserSource Source = UserSource.Local, IReadOnlyDictionary<string, string>? CategoryLabels = null);
+        UserSource Source = UserSource.Local, IReadOnlyDictionary<string, string>? CategoryLabels = null,
+        string? Version = null);
     public sealed record ChangePasswordInput(string CurrentPassword, string NewPassword);
 
     // Hash de uma senha qualquer: usado quando o e-mail não existe, para a resposta levar o mesmo tempo
@@ -159,7 +160,7 @@ public static class AuthEndpoints
             return Results.Ok(new MeDto(user.FindFirstValue(ClaimTypes.Name) ?? "",
                 user.FindFirstValue(ClaimTypes.Email) ?? "",
                 Enum.Parse<UserRole>(user.FindFirstValue(ClaimTypes.Role) ?? nameof(UserRole.Viewer)), tenant.Name, mustChange,
-                info?.Source ?? UserSource.Local, labels));
+                info?.Source ?? UserSource.Local, labels, ManagementEndpoints.ServerVersion));
         }).RequireAuthorization();
 
         // Modo TV: o link com a chave cria uma sessão somente leitura e abre o painel.
@@ -191,7 +192,7 @@ public static class AuthEndpoints
         await SignInAsync(http, user.Id.ToString(), user.Name, user.Email, user.Role, tenant.Id,
             stamp: SessionValidation.StampOf(user.SecurityStamp));
         var labels = (await MonitoringScope.LoadAsync(db, user.TenantId)).CustomLabels();
-        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword, user.Source, labels));
+        return Results.Ok(new MeDto(user.Name, user.Email, user.Role, tenant.Name, user.MustChangePassword, user.Source, labels, ManagementEndpoints.ServerVersion));
     }
 
     private static Task SignInAsync(HttpContext http, string id, string name, string email, UserRole role, Guid tenantId,

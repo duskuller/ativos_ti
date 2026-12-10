@@ -9,7 +9,11 @@ namespace NetMap.Server.Services;
 /// <summary>Regras para nomes de filial (renomear) e de grupos.</summary>
 public static class SiteNames
 {
-    public const int MaxLength = 40;
+    /// <summary>Nome da filial (ex.: "CENTRO DE DISTRIBUIÇÃO 30 - SIMÕES FILHO").</summary>
+    public const int MaxLength = 60;
+
+    /// <summary>Nomes de grupos da empresa e de tipos renomeados (aparecem em blocos pequenos na TV).</summary>
+    public const int GroupMaxLength = 40;
 
     public static string Clean(string? name) => string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
@@ -26,8 +30,9 @@ public static class SiteNames
     public static string? Validate(string? name, IEnumerable<string> otherNames, string what = "filial")
     {
         var n = Clean(name);
+        var max = what == "filial" ? MaxLength : GroupMaxLength;
         if (n.Length == 0) return "Informe um nome";
-        if (n.Length > MaxLength) return $"Use no máximo {MaxLength} caracteres";
+        if (n.Length > max) return $"Use no máximo {max} caracteres";
         var key = Normalize(n);
         if (otherNames.Any(o => Normalize(o) == key)) return $"Já existe {(what == "filial" ? "uma filial" : "um grupo")} com esse nome";
         return null;
@@ -45,7 +50,7 @@ public static class CategoryLabels
     {
         var n = SiteNames.Clean(input);
         if (n.Length == 0 || SiteNames.Normalize(n) == SiteNames.Normalize(CategoryInfo.Label(category))) return (null, null);
-        if (n.Length > SiteNames.MaxLength) return (null, $"Use no máximo {SiteNames.MaxLength} caracteres");
+        if (n.Length > SiteNames.GroupMaxLength) return (null, $"Use no máximo {SiteNames.GroupMaxLength} caracteres");
         var key = SiteNames.Normalize(n);
         if (otherNames.Any(o => SiteNames.Normalize(o) == key)) return (null, "Já existe um tipo ou grupo com esse nome");
         return (n, null);

@@ -181,7 +181,7 @@ Layout fino das telas, mensagens exatas, estrutura de pastas, testes.
   em 1920×1080) e **Mapa** (visão anterior). TV aceita `?visao=` (via `/api/tv/enter?k=…&visao=…`).
 - **Ordem estável**: gravidade (link fora → atenção → ok → sem dados), empate alfabético; uma loja que melhora só desce
   depois de 120 s.
-- **Renomear loja** inline (admin): 1–40 caracteres, sem repetir (ignora maiúsculas/acentos), Desfazer; avisos agrupam por
+- **Renomear loja** inline (admin): 1–60 caracteres (grupos/tipos renomeados: 40), sem repetir (ignora maiúsculas/acentos), Desfazer; avisos agrupam por
   `SiteId` para não duplicar quando a loja é renomeada durante uma queda.
 - **O que monitorar** (Configurações): tipos padrão (agora 13: + Desktops, Balanças, Leitores de código de barras, TVs;
   Access Points viraram "Antenas / Wi-Fi") podem ser desligados (`Tenant.DisabledCategories`); grupos da empresa
