@@ -144,14 +144,18 @@ public static class RemoteEndpoints
             }
         });
 
-        on.MapPost("/devices/{id:guid}/session", async (Guid id, AppDb db, ClaimsPrincipal u, RemoteService remote, CancellationToken ct) =>
+        on.MapPost("/devices/{id:guid}/session", async (Guid id, AppDb db, ClaimsPrincipal u, RemoteService remote, ILogger<RemoteService> log, CancellationToken ct) =>
         {
             if (!Guid.TryParse(u.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Results.Forbid();
             var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == userId, ct);
             if (user is null || user.Role != UserRole.Admin) return Results.Forbid();
             try { return Results.Ok(new { url = await remote.StartSessionAsync(db, Tenant(u), user, id, DateTimeOffset.UtcNow, ct) }); }
             catch (RemoteException e) { return Results.Conflict(new { error = e.Message }); }
-            catch (MeshUnavailableException) { return Results.Json(new { error = MeshDown }, statusCode: 503); }
+            catch (MeshUnavailableException e)
+            {
+                log.LogWarning(e, "Acesso remoto: falha ao abrir sessão: {Motivo}", e.Message);
+                return Results.Json(new { error = MeshDown }, statusCode: 503);
+            }
         });
 
         on.MapGet("/sessions", async (int? take, AppDb db) =>

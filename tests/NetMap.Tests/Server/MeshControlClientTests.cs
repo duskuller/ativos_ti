@@ -82,6 +82,29 @@ public class MeshControlClientTests
     }
 
     [Fact]
+    public async Task Grant_aceita_resposta_real_do_addmeshuser()
+    {
+        // Resposta real do MeshCentral 1.3.2: result é um texto, o sucesso vem em success/failed.
+        var (c, t) = Make(cmd => new JsonObject
+        {
+            ["action"] = "addmeshuser", ["result"] = "Added user ati-123", ["success"] = 1, ["failed"] = 0,
+        });
+        await c.GrantAsync("mesh//a", "user//ati-123", 8, default);
+        Assert.Equal("addmeshuser", (string?)Assert.Single(t.Sent)["action"]);
+    }
+
+    [Fact]
+    public async Task Grant_usuario_desconhecido_vira_excecao()
+    {
+        var (c, _) = Make(cmd => new JsonObject
+        {
+            ["action"] = "addmeshuser", ["result"] = "Unknown user ati-123", ["success"] = 0, ["failed"] = 1,
+        });
+        var e = await Assert.ThrowsAsync<MeshUnavailableException>(() => c.GrantAsync("mesh//a", "user//ati-123", 8, default));
+        Assert.Contains("Unknown user", e.Message);
+    }
+
+    [Fact]
     public async Task Erro_do_MeshCentral_vira_excecao()
     {
         var (c, _) = Make(cmd => new JsonObject { ["result"] = "Access denied" });

@@ -1,6 +1,6 @@
 # Acesso remoto aos computadores (MeshCentral por trás) — desenho
 
-Data: 2026-12-10 · Status: **proposto (aguardando aprovação do dono)**
+Data: 2026-12-10 · Status: **aprovado (implementado)** — plano `docs/superpowers/plans/2026-12-10-acesso-remoto.md`
 Layout aprovado pelo dono: 4 telas (Equipamentos com coluna "Acesso remoto", sessão no navegador, aviso na tela do
 usuário, Configurações → Acesso remoto). Regras da tela 4 aprovadas ("estão sim").
 

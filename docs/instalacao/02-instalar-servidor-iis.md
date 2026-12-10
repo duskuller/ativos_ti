@@ -28,6 +28,7 @@ Tempo estimado: 30 a 45 minutos.
 | Este servidor → controlador de domínio | TCP **389** (LDAP) ou **636** (LDAPS) | Só se for usar login pelo Active Directory ([guia 9](09-usuarios-e-ad.md)) |
 | Este servidor → internet | TCP 587 / 443 | Avisos por e-mail, Teams e Telegram; busca de endereço |
 | Este servidor → Zabbix | TCP 80/443 | Só durante a importação |
+| Computadores e técnicos → este servidor | TCP **4430** | Só se instalar o acesso remoto ([guia 12](12-acesso-remoto.md)); o script dele libera no firewall e cria o serviço **Ativos TI - Acesso remoto (servidor)** |
 
 ## Antes de começar
 

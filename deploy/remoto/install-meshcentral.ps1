@@ -126,6 +126,11 @@ if (-not $NomeServidor) {
     $cs = Get-CimInstance Win32_ComputerSystem
     $NomeServidor = if ($cs.PartOfDomain) { "$($env:COMPUTERNAME).$($cs.Domain)".ToLower() } else { $env:COMPUTERNAME.ToLower() }
 }
+# Sem ponto no nome (ex.: SRVATIVOS) o MeshCentral entra em "modo so rede local": o agente procura o
+# servidor por multicast e os PCs de outras redes/filiais nunca conectam. Exige nome completo ou IP.
+if ($NomeServidor.IndexOf('.') -lt 0) {
+    throw "Use o nome completo do servidor (ex.: $($NomeServidor.ToLower()).empresa.local) ou o IP em -NomeServidor. Sem ponto no nome os PCs de outras redes nao conseguem conectar."
+}
 $PublicUrl = "https://${NomeServidor}:$Porta"
 $dataDir = Join-Path $Caminho 'meshcentral-data'
 $configFile = Join-Path $dataDir 'config.json'

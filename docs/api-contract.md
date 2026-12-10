@@ -167,6 +167,9 @@ O servidor sincroniza com o MeshCentral a cada 30 s (`RemoteStatusPoller`); as t
   → `{ install: boolean, reason: string|null, agentUrl?: string, meshIdHex?: string }`. `install:false` + reason
   "Computador não cadastrado no Ativos TI" quando nenhum equipamento casa (IP → hostname → nome). 401 chave inválida;
   503 `{install:false, reason}` com o recurso desligado ou o MeshCentral fora.
+- `POST /api/remote/agent` — mesmo header e corpo do enroll; revalida o cadastro e devolve o instalador do agente Windows
+  (`application/octet-stream`, `AtivosTI-AcessoRemoto.exe`, já com o grupo da empresa), buscado no MeshCentral interno.
+  O PC baixa por aqui porque não confia no certificado próprio do MeshCentral. 403 `EnrollResult` se não cadastrado; 401; 503.
 Admin:
 - `GET /api/remote` → `{ enabled; problem: string|null; configured; keyPrefix; keyCreatedAt; serverUrl; meshUrl; installed; online;
   computers /* Desktop+Notebook+Server */; unlinked; settings: { promptUser; allowFiles } | null }` (com `enabled:false` o resto vem vazio)

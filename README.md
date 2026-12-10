@@ -114,6 +114,7 @@ Guias passo a passo, em português:
 | 9 | [Usuários e login pelo Active Directory](docs/instalacao/09-usuarios-e-ad.md) |
 | 10 | [SLA de incidentes e relatório mensal](docs/instalacao/10-sla.md) |
 | 11 | [Coletor de atualizações (SO e atualizações dos PCs)](docs/instalacao/11-coletor-atualizacoes.md) |
+| 12 | [Acesso remoto (tela dos computadores, GPO, AES-256)](docs/instalacao/12-acesso-remoto.md) |
 
 Resumo técnico dos dois caminhos: [deploy/README.md](deploy/README.md).
 

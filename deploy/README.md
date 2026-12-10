@@ -110,6 +110,8 @@ Windows (`install-agent.ps1 -ServerUrl 'https://SEU_DOMINIO' -Key 'CHAVE'`) ou u
 | `iis/install-iis.ps1` | Instala/atualiza o site no IIS |
 | `agent/install-agent.ps1`, `agent/uninstall-agent.ps1` | Instala/atualiza/remove o serviço do agente no Windows |
 | `coletor/install-coletor.ps1`, `coletor/uninstall-coletor.ps1`, `coletor/coletor-atualizacoes.ps1` | Coletor de SO e atualizações pendentes em cada PC Windows (tarefa agendada; vai no zip do agente, pasta `coletor`). Guia: `docs/instalacao/11-coletor-atualizacoes.md` |
+| `remoto/install-meshcentral.ps1`, `remoto/uninstall-meshcentral.ps1` | Acesso remoto: instala o MeshCentral (Node.js + serviço "Ativos TI - Acesso remoto (servidor)", porta 4430, só AES-256) no servidor do IIS e liga `Remote:*` no `appsettings.Production.json` (vai no zip do servidor, pasta `remoto`). Guia: `docs/instalacao/12-acesso-remoto.md` |
+| `remoto/install-remoto.ps1`, `remoto/uninstall-remoto.ps1` | Agente de acesso remoto nos PCs (GPO); só instala em computador cadastrado em Equipamentos (vai no zip do agente, pasta `remoto`) |
 | `postgres/` | PostgreSQL no Windows: guia, `create-database.ps1`, `create-database.sql`, `backup-database.ps1` (backup + `-Schedule` tarefa diária), `restore-database.ps1` (vai no zip como `banco/`) |
 | `vps/install-vps.sh` | Instalador de um comando para VPS Ubuntu |
 | `vps/update.sh`, `vps/backup.sh`, `vps/restore.sh` | Atualizar, fazer backup e restaurar na VPS |

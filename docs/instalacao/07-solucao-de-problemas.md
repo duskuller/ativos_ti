@@ -279,3 +279,15 @@ porque é de onde já vêm os quadros do mapa) e o ponto sai no endereço exato.
 
 - [ ] A URL é a da tela do Zabbix (ex.: `http://zabbix.empresa.local/zabbix`), acessível **pelo servidor do Ativos TI**.
 - [ ] O token não expirou e o usuário dele tem permissão de **leitura** nos grupos de hosts.
+
+## Acesso remoto: botão Conectar não aparece ou não abre
+
+- **Coluna "Acesso remoto" não aparece em Equipamentos**: o acesso remoto não foi instalado no servidor
+  (`remoto\install-meshcentral.ps1`, [guia 12](12-acesso-remoto.md)) ou o seu usuário não é administrador.
+- **"Acesso remoto indisponível: o serviço de acesso remoto do servidor não respondeu"**: no servidor, abra
+  *services.msc* e inicie **Ativos TI - Acesso remoto (servidor)**. Se não subir, rode o `install-meshcentral.ps1` de novo.
+- **Computador cadastrado aparece "Agente remoto não instalado"**: no PC, veja `C:\ProgramData\AtivosTI\Remoto\install.log`.
+  "não cadastrado" = o nome/IP do PC não bate com o cadastro em Equipamentos.
+- **PC "Offline" mas está ligado**: o PC precisa alcançar o servidor na porta **4430** (firewall entre filial e matriz).
+- **A aba abre com aviso de certificado**: normal sem certificado; rode `install-meshcentral.ps1 -CertificateThumbprint ...`.
+

@@ -72,10 +72,14 @@ public sealed class MeshControlClient(Func<CancellationToken, Task<IMeshTranspor
     public async Task GrantAsync(string meshId, string meshUserId, long rights, CancellationToken ct)
     {
         await using var t = await connect(ct);
-        Check(await t.SendAsync(new JsonObject
+        var r = await t.SendAsync(new JsonObject
         {
             ["action"] = "addmeshuser", ["meshid"] = meshId, ["userid"] = meshUserId, ["meshadmin"] = rights,
-        }, ct), "addmeshuser");
+        }, ct);
+        // O addmeshuser responde result = "Added user ..." (texto); o sucesso de verdade vem em success/failed.
+        // Erros de validação vêm só com result (sem success).
+        if ((int?)r["success"] is > 0 && (int?)r["failed"] is null or 0) return;
+        throw new MeshUnavailableException("MeshCentral recusou addmeshuser: " + ((string?)r["result"] ?? "sem detalhe"));
     }
 
     public async Task<IReadOnlyList<MeshNode>> ListNodesAsync(string meshId, CancellationToken ct)
