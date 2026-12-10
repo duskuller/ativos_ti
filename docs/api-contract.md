@@ -178,11 +178,17 @@ fora dos grupos → `403 {error}`. AD fora do ar → `503 {error}`. Usuário des
 ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scanned: number; total: number; error: string|null;
   createdAt; startedAt; finishedAt;
   interceptedPorts: number[] /* portas de telefone (5060/5061) abertas em ≥80% dos IPs encontrados (mín. 5): resposta do firewall (SIP ALG), ignoradas na sugestão */;
+  hiddenPhantoms: number /* IPs escondidos: pinged=false e só portas interceptadas abertas (IPs vazios respondidos pelo firewall) */;
   hosts: { ip; hostname: string|null; latencyMs: number|null; openPorts: number[]; snmpSysName: string|null; snmpSysDescr: string|null;
            suggestedCategory: DeviceCategory /* recalculada no servidor (Discovery.Suggest) */; suggestedName: string; existingName: string|null /* já cadastrado na filial */ }[] }
 ```
   Um único IP serve para **Detectar** o tipo de um equipamento antes de cadastrar.
 - `POST /api/devices/bulk` `{siteId, devices: {ip, name, category, groupId?, sector?}[]}` → `{created, skipped}` (IP já cadastrado na filial é pulado)
+- `POST /api/devices/type` `{ids: string[] (1–1024), category?: DeviceCategory, groupId?: string}` → `{updated}` — "Mudar tipo" em lote.
+  Informe **um** dos dois: `category` troca o tipo e tira do grupo da empresa (porta TCP padrão acompanha o tipo; porta digitada à mão é
+  mantida; Notebook → "pode ficar desligado"); `groupId` coloca no grupo e mantém o tipo. Switch que deixa de ser switch é desligado
+  como switch de acesso dos outros equipamentos. Ids de outra empresa são ignorados.
+- Agente → `POST /api/agent/scans/{id}`: cada host pode trazer `pinged: boolean` (1.1.3+, opcional; agentes antigos não enviam).
 - `PATCH /api/devices/{id}/enabled` `{enabled}` → `{id, enabled}` (liga/desliga o monitoramento de um equipamento)
 
 ## Servidores (serviços e recursos) — Admin

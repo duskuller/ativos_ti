@@ -34,6 +34,8 @@ public static class ManagementEndpoints
     public sealed record ProviderDto(Guid Id, string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
         double? ContractRepairHours, string? Notes, int LinkCount);
     public sealed record RenameInput(string Name);
+    /// <summary>Mudar tipo em lote: informe <c>Category</c> (troca o tipo) OU <c>GroupId</c> (coloca no grupo da empresa).</summary>
+    public sealed record DeviceTypeInput(List<Guid>? Ids, DeviceCategory? Category, Guid? GroupId);
     public sealed record CategoryToggleInput(bool Monitored);
     public sealed record CategoryLabelInput(string? Label);
     public sealed record GroupInput(string Name, string? Icon, bool Monitored = true);
@@ -151,6 +153,27 @@ public static class ManagementEndpoints
             await SlaCancellation.CancelOrphansAsync(db, device.TenantId, DateTimeOffset.UtcNow);
             b.RequestUpdate(device.TenantId);
             return Results.NoContent();
+        });
+
+        // Mudar o tipo (ou o grupo da empresa) de vários equipamentos de uma vez.
+        admin.MapPost("/devices/type", async (DeviceTypeInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
+        {
+            var ids = (input.Ids ?? []).Distinct().ToList();
+            if (ids.Count is 0 or > DeviceTypeChange.MaxDevices)
+                return Problem($"Selecione de 1 a {DeviceTypeChange.MaxDevices} equipamentos.");
+            if ((input.Category is null) == (input.GroupId is null)) return Problem("Escolha um tipo ou um grupo.");
+            if (input.Category is { } c && !Enum.IsDefined(c)) return Problem("Tipo inválido.");
+            if (input.GroupId is { } gid && !await db.DeviceGroups.AnyAsync(g => g.Id == gid)) return Problem("Grupo não encontrado.");
+
+            var devices = await db.Devices.Where(d => ids.Contains(d.Id)).ToListAsync(); // filtro da empresa vale aqui
+            var noLongerSwitches = devices.Where(d => DeviceTypeChange.Apply(d, input.Category, input.GroupId)).Select(d => d.Id).ToList();
+            if (noLongerSwitches.Count > 0)
+                await db.Devices.Where(d => d.UplinkSwitchId != null && noLongerSwitches.Contains(d.UplinkSwitchId.Value))
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.UplinkSwitchId, (Guid?)null));
+            await db.SaveChangesAsync();
+            await SlaCancellation.CancelOrphansAsync(db, Tenant(u), DateTimeOffset.UtcNow); // tipo/grupo desligado no "O que monitorar"
+            b.RequestUpdate(Tenant(u));
+            return Results.Ok(new { updated = devices.Count });
         });
 
         // ---------- Renomear filial ----------

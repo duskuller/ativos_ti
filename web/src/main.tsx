@@ -8,6 +8,10 @@ import './styles/admin.css';
 import { App } from './App';
 import { AuthProvider, useAuth } from './auth';
 import { BrandingProvider } from './lib/branding';
+import { applyTheme, savedTheme } from './lib/theme';
+
+// Aplica o tema escolhido antes de desenhar a tela (evita piscar claro→escuro).
+applyTheme(savedTheme());
 
 function WithBranding({ children }: { children: React.ReactNode }) {
   const { me } = useAuth();

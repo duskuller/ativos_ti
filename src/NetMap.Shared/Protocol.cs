@@ -28,7 +28,9 @@ public sealed record DiscoveredHost(
     IReadOnlyList<int> OpenPorts,
     string? SnmpSysName,
     string? SnmpSysDescr,
-    DeviceCategory SuggestedCategory);
+    DeviceCategory SuggestedCategory,
+    // Acrescentado na 1.1.3 (opcional: agentes antigos não enviam → null). Respondeu ao ping?
+    bool? Pinged = null);
 
 public sealed record AgentDevice(
     Guid Id,

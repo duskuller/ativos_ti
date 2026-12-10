@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage, type BulkResult, type DeviceCategory, type ScanHost, type ScanView } from '../api';
 import { Icon } from '../components/Icon';
+import { TypePicker } from '../components/TypePicker';
 import { ErrorBox, Field, Loading, PageHeader } from '../components/ui';
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '../lib/labels';
 import { pollScan, portLabel, scanFinished, suggestRange } from '../lib/scan';
 import { useAsync } from '../lib/useAsync';
 
@@ -30,6 +30,7 @@ export function NetworkScanPage() {
   const [adding, setAdding] = useState(false);
   const [result, setResult] = useState<BulkResult | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
+  const [bulkKind, setBulkKind] = useState('');
   const stop = useRef<() => void>();
   useEffect(() => () => stop.current?.(), []);
 
@@ -81,6 +82,11 @@ export function NetworkScanPage() {
   const siteName = sites.data?.find((s) => s.id === siteId)?.name;
 
   const setPick = (ip: string, patch: Partial<Pick>) => setPicks((p) => ({ ...p, [ip]: { ...p[ip], ...patch } }));
+  /** "Tipo para os selecionados": aplica o mesmo tipo/grupo a todos os marcados. */
+  const applyKindToSelected = () => {
+    if (!bulkKind) return;
+    setPicks((p) => Object.fromEntries(Object.entries(p).map(([ip, v]) => [ip, v.checked ? { ...v, kind: bulkKind } : v])));
+  };
 
   async function add() {
     if (!scan || selected.length === 0) return;
@@ -161,6 +167,7 @@ export function NetworkScanPage() {
                     A porta {intercepted.join(', ')} (telefone) respondeu em quase todos os IPs. Normalmente é o firewall/roteador
                     da rede respondendo no lugar dos equipamentos (função "SIP ALG"), por isso ela foi ignorada para sugerir o tipo.
                     Confira o tipo de cada equipamento antes de adicionar.
+                    {(scan.hiddenPhantoms ?? 0) > 0 && <> {scan.hiddenPhantoms} {scan.hiddenPhantoms === 1 ? 'IP vazio que só o firewall respondeu foi escondido' : 'IPs vazios que só o firewall respondeu foram escondidos'}.</>}
                   </span>
                 </div>
               )}
@@ -169,6 +176,12 @@ export function NetworkScanPage() {
                   Selecionar todos os novos ({newHosts.length})
                 </button>
                 <button type="button" className="btn-link small" onClick={() => setPicks((p) => Object.fromEntries(Object.entries(p).map(([ip, v]) => [ip, { ...v, checked: false }])))}>Limpar seleção</button>
+                <span className="scan-bulk-type">
+                  <TypePicker value={bulkKind} onChange={setBulkKind} groups={custom} placeholder="Tipo para os selecionados…" label="Tipo para os selecionados" />
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={applyKindToSelected} disabled={!bulkKind || selected.length === 0}>
+                    Aplicar aos {selected.length} selecionados
+                  </button>
+                </span>
               </div>
               <div className="table-wrap">
                 <table className="table scan-table cards-sm">
@@ -224,14 +237,7 @@ function HostRow({ h, pick, onChange, custom, hidePorts }: {
         {secondary && <div className="muted small scan-secondary" title={secondary}>{secondary}</div>}
       </td>
       <td data-label="Tipo">
-        <select value={pick.kind} onChange={(e) => onChange({ kind: e.target.value })} aria-label={`Tipo de ${h.ip}`}>
-          {custom.length > 0 ? (
-            <>
-              <optgroup label="Tipos">{CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</optgroup>
-              <optgroup label="Grupos da empresa">{custom.map((g) => <option key={g.id} value={`g:${g.id}`}>{g.name}</option>)}</optgroup>
-            </>
-          ) : CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-        </select>
+        <TypePicker value={pick.kind} onChange={(kind) => onChange({ kind })} groups={custom} label={`Tipo de ${h.ip}`} />
       </td>
       <td data-label="Portas">
         <div className="port-chips">

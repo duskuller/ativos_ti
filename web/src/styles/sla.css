@@ -74,7 +74,7 @@
 .sla-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .sla-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .sla-pill.p-ok { color: var(--ok-ink); background: var(--ok-tile); }
-.sla-pill.p-warn { color: var(--warn-ink); background: #fff4e5; }
+.sla-pill.p-warn { color: var(--warn-ink); background: var(--warn-tint); }
 .sla-pill.p-down { color: var(--down-ink); background: var(--down-tint); }
 
 /* ---------- Filiais ---------- */

@@ -27,6 +27,9 @@ A TV tem três visões (botões no topo da tela):
   e as OK em blocos verdes.
 - **Mapa**: o mapa com as filiais ligadas à matriz.
 
+Ao lado das visões fica o botão **☾ / ☀** que alterna entre **modo claro** e **modo escuro** (muitas TVs de NOC ficam
+melhor no escuro). A escolha fica guardada no navegador da TV.
+
 ### Quadro "SLA · prazos" (opcional)
 
 Em **Configurações → SLA** dá para ligar o quadro **"SLA · prazos"** na TV (vem **desligado**). Ligado, as visões

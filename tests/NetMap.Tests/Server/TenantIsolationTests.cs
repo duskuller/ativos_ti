@@ -130,6 +130,30 @@ public class TenantIsolationTests(PostgresFixture fx) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task Bulk_type_change_only_reaches_own_devices()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        using (var scope = Scope(w.A))
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            // Mesma consulta da rota POST /api/devices/type, com ids das duas empresas.
+            var ids = new List<Guid> { w.DevA, w.SwitchB, w.DevB };
+            var devices = await db.Devices.Where(d => ids.Contains(d.Id)).ToListAsync();
+            Assert.Equal([w.DevA], devices.Select(d => d.Id));
+            foreach (var d in devices) DeviceTypeChange.Apply(d, DeviceCategory.Desktop, null);
+            await db.SaveChangesAsync();
+        }
+        using (var scope = Scope(null))
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            Assert.Equal(DeviceCategory.Switch, (await db.Devices.FirstAsync(d => d.Id == w.SwitchB)).Category);
+            Assert.Equal(DeviceCategory.Firewall, (await db.Devices.FirstAsync(d => d.Id == w.DevB)).Category);
+            Assert.Equal(DeviceCategory.Desktop, (await db.Devices.FirstAsync(d => d.Id == w.DevA)).Category);
+        }
+    }
+
+    [Fact]
     public async Task Provider_of_another_tenant_is_not_found_and_delete_nulls_links()
     {
         if (fx.ConnectionString is null) return;

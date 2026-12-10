@@ -278,6 +278,8 @@ export interface ScanView {
   createdAt: string; startedAt: string | null; finishedAt: string | null; hosts: ScanHost[];
   /** Portas que responderam em quase todos os IPs (firewall/SIP ALG): ignoradas na sugestão do tipo. */
   interceptedPorts?: number[];
+  /** IPs escondidos: não responderam ao ping e só apareceram pela porta do firewall (agentes 1.1.3+). */
+  hiddenPhantoms?: number;
 }
 export interface BulkDevice { ip: string; name: string; category: DeviceCategory; groupId?: string | null; sector?: string | null }
 export interface BulkResult { created: number; skipped: number }

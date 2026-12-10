@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { BrandMark, useBranding } from '../lib/branding';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export function LoginPage() {
   const { me, login } = useAuth();
@@ -38,6 +39,7 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
+      <ThemeToggle floating />
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
           <BrandMark size={48} />

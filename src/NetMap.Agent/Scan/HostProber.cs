@@ -83,7 +83,7 @@ public sealed class HostProber(
         var hostname = await dnsTask;
 
         return new DiscoveredHost(host, hostname, latency, openPorts, sysName, sysDescr,
-            Discovery.Suggest(openPorts, sysDescr, hostname ?? sysName));
+            Discovery.Suggest(openPorts, sysDescr, hostname ?? sysName), ping.Ok);
     }
 
     private async Task<PingReply> PingAsync(string host, CancellationToken ct)

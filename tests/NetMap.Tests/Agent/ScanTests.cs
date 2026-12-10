@@ -193,6 +193,7 @@ public class HostProberTests
         Assert.Equal([9100], h.OpenPorts);
         Assert.Equal(3, h.LatencyMs); // sem ping: tempo da conexão TCP
         Assert.Equal(DeviceCategory.Printer, h.SuggestedCategory);
+        Assert.False(h.Pinged); // informa ao servidor que só a porta respondeu (filtro de IPs "fantasmas")
     }
 
     [Fact]
@@ -223,6 +224,7 @@ public class HostProberTests
         var h = await Prober().ProbeAsync(Ip, [22, 80], Public, CancellationToken.None);
         Assert.NotNull(h);
         Assert.Equal(7, h.LatencyMs);
+        Assert.True(h.Pinged);
         Assert.Equal("SW-ANDAR2", h.SnmpSysName);
         Assert.Equal("sw-andar2.empresa.local", h.Hostname);
         Assert.Equal(Discovery.Suggest(h.OpenPorts, h.SnmpSysDescr, h.Hostname), h.SuggestedCategory);

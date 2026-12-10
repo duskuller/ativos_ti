@@ -92,4 +92,23 @@ public class DiscoveryTests
         int[][] pcs = [[445], [445], [445], [445], [445], [445]];
         Assert.Empty(Discovery.InterceptedPorts(pcs));
     }
+
+    private static DiscoveredHost H(bool? pinged, params int[] ports) =>
+        new("10.0.0.1", null, 1, ports, null, null, DeviceCategory.Other, pinged);
+
+    [Fact]
+    public void Ip_found_only_through_the_firewall_port_is_a_phantom()
+    {
+        var intercepted = new HashSet<int> { 5060 };
+        Assert.True(Discovery.IsFirewallPhantom(H(false, 5060), intercepted));
+        // Respondeu ao ping, ou tem outra porta aberta: existe de verdade.
+        Assert.False(Discovery.IsFirewallPhantom(H(true, 5060), intercepted));
+        Assert.False(Discovery.IsFirewallPhantom(H(false, 5060, 80), intercepted));
+        // Agente antigo (não informa o ping): na dúvida, mostra.
+        Assert.False(Discovery.IsFirewallPhantom(H(null, 5060), intercepted));
+        // Sem porta interceptada na varredura, nada é escondido.
+        Assert.False(Discovery.IsFirewallPhantom(H(false, 5060), new HashSet<int>()));
+        // Achado só por porta recusada (sem portas abertas): não é coisa do firewall.
+        Assert.False(Discovery.IsFirewallPhantom(H(false), intercepted));
+    }
 }

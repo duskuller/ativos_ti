@@ -5,6 +5,7 @@ import type { RealtimeState } from '../../realtime';
 import { useNow } from '../../lib/useNow';
 import { AgentBanner } from './AgentBanner';
 import { TopBar, VIEWS, type DashView } from './DashboardHeader';
+import { ThemeToggle } from '../ThemeToggle';
 import { FullView } from './FullView';
 import { HighlightsView } from './HighlightsView';
 import { MapView } from './MapView';
@@ -153,6 +154,7 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
       <TopBar
         tenantName={snapshot.tenantName} storeCount={total} headline={headline} calm={calm}
         view={view} onView={onView} connection={connection}
+        extra={tv ? <ThemeToggle /> : undefined}
       />
       <AgentBanner agent={snapshot.agent} now={now} tv={tv} />
       {view === 'mapa' ? (

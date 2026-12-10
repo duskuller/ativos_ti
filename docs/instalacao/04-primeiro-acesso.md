@@ -18,6 +18,9 @@ O menu fica na lateral esquerda:
 (dentro de Configurações: **Usuários**, **E-mail**, **Active Directory**, **SLA** e **Operadoras**) e, embaixo, **Minha senha** e **Sair**.
 Quem tem perfil *Visualização* vê só o **Painel** e o **SLA**.
 
+No **canto superior direito** de todas as telas (e no login) há o botão **☾ / ☀** para alternar entre **modo claro** e
+**modo escuro**. A escolha vale para aquele navegador (cada pessoa escolhe o seu).
+
 ## Ordem recomendada
 
 - [ ] 1. **Agentes** → criar a chave e instalar o agente ([passo 3](03-instalar-agente.md)).
@@ -154,7 +157,11 @@ Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
   A varredura é feita pelo agente, então ele precisa estar online e alcançar essa rede.
   Se a porta **5060 (telefone)** aparecer em quase todos os IPs, quem responde é o firewall/roteador (função
   **SIP ALG**), não os equipamentos: o Ativos TI avisa, ignora essa porta na sugestão do tipo e a esconde da lista.
-  Confira o tipo antes de adicionar (dá para trocar depois no lápis da lista de Equipamentos).
+  Com o agente 1.1.3 ou mais novo, os IPs **vazios** que só o firewall respondeu também somem da lista.
+  Para dar o mesmo tipo a vários de uma vez, marque-os, escolha em **Tipo para os selecionados** e clique em **Aplicar**.
+- **Mudar o tipo de vários equipamentos**: na lista de **Equipamentos**, marque as caixinhas (a do cabeçalho marca todos da
+  lista filtrada), escolha em **Mudar tipo para…** e clique em **Mudar tipo**. Escolher um **grupo da empresa** coloca os
+  equipamentos no grupo e mantém o tipo.
 - Na lista de **Equipamentos**, a chave **Monitorar** liga/desliga a verificação de cada equipamento.
 
 ## O que monitorar

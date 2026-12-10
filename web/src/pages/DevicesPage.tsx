@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, Switch } from '../components/ui';
 import { QuickAddDevice } from '../components/QuickAddDevice';
+import { TypePicker } from '../components/TypePicker';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, linkTag, providerLookup } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
@@ -52,6 +53,35 @@ export function DevicesPage() {
       .filter((d) => !t || [d.name, d.ip, d.sector ?? '', d.siteName].some((v) => v.toLowerCase().includes(t)))
       .sort((a, b) => a.siteName.localeCompare(b.siteName) || a.name.localeCompare(b.name));
   }, [devices.data, siteId, category, status, text]);
+
+  // Seleção para "Mudar tipo" (vale só para as linhas visíveis com os filtros atuais).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkKind, setBulkKind] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMsg, setBulkMsg] = useState<{ tone: 'ok' | 'down'; text: string } | null>(null);
+  const selectedVisible = filtered.filter((d) => selected.has(d.id));
+  const allVisibleSelected = filtered.length > 0 && selectedVisible.length === filtered.length;
+  const toggleOne = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  const toggleAll = (on: boolean) => setSelected(on ? new Set(filtered.map((d) => d.id)) : new Set());
+
+  async function applyType() {
+    if (!bulkKind || selectedVisible.length === 0) return;
+    const isGroup = bulkKind.startsWith('g:');
+    const label = isGroup ? groupName(bulkKind.slice(2)) : CATEGORY_LABELS[bulkKind as keyof typeof CATEGORY_LABELS];
+    if (!confirm(`Mudar ${selectedVisible.length} ${selectedVisible.length === 1 ? 'equipamento' : 'equipamentos'} para "${label}"?`)) return;
+    setBulkBusy(true); setBulkMsg(null);
+    try {
+      const r = await api.devices.changeType(selectedVisible.map((d) => d.id),
+        isGroup ? { groupId: bulkKind.slice(2) } : { category: bulkKind as DeviceDto['category'] });
+      setBulkMsg({ tone: 'ok', text: `${r.updated} ${r.updated === 1 ? 'equipamento alterado' : 'equipamentos alterados'} para "${label}".` });
+      setSelected(new Set()); setBulkKind('');
+      await devices.reload();
+    } catch (e) {
+      setBulkMsg({ tone: 'down', text: errorMessage(e) });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   const [rowError, setRowError] = useState<{ id: string; msg: string } | null>(null);
   /** Liga/desliga o monitoramento do equipamento (otimista; volta atrás se der erro). */
@@ -122,6 +152,7 @@ export function DevicesPage() {
         <span className="muted filters-count">{filtered.length} de {devices.data?.length ?? 0}</span>
       </div>
 
+      {bulkMsg && <div className={`alert alert-${bulkMsg.tone}`} role="status"><Icon name={bulkMsg.tone === 'ok' ? 'checkCircle' : 'alert'} size={16} /><span>{bulkMsg.text}</span></div>}
       {devices.error && <ErrorBox error={devices.error} onRetry={devices.reload} />}
       {devices.loading && !devices.data && <Loading />}
       {noSites && (
@@ -135,13 +166,14 @@ export function DevicesPage() {
       )}
       {devices.data && devices.data.length > 0 && (
         <div className="table-wrap">
-          <table className="table cards-sm">
+          <table className="table cards-sm devices-table">
             <thead>
-              <tr><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th className="cell-check"><input type="checkbox" checked={allVisibleSelected} onChange={(e) => toggleAll(e.target.checked)} aria-label="Selecionar todos os equipamentos da lista" /></th><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
                 <tr key={d.id} className={d.enabled && d.monitored !== false ? '' : 'row-disabled'}>
+                  <td className="cell-check"><input type="checkbox" checked={selected.has(d.id)} onChange={(e) => toggleOne(d.id, e.target.checked)} aria-label={`Selecionar ${d.name}`} /></td>
                   <td data-label="Monitorar" className="cell-switch"><Switch checked={d.enabled} label={`Monitorar ${d.name}`} onChange={(v) => toggleEnabled(d, v)} /></td>
                   <td>{d.enabled ? <StatusBadge status={d.status} off={d.mayBeOff} /> : <span className="badge tone-unknown">Pausado</span>}</td>
                   <td>
@@ -167,13 +199,27 @@ export function DevicesPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={8} className="muted center">
+                <tr><td colSpan={9} className="muted center">
                   Nenhum equipamento com esses filtros.{' '}
                   <button className="btn-link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Limpar filtros</button>
                 </td></tr>
               )}
             </tbody>
           </table>
+        </div>
+      )}
+      {selectedVisible.length > 0 && (
+        <div className="sticky-actions">
+          <span className="muted">
+            {selectedVisible.length} {selectedVisible.length === 1 ? 'selecionado' : 'selecionados'} ·{' '}
+            <button className="btn-link small" onClick={() => setSelected(new Set())}>Limpar seleção</button>
+          </span>
+          <span className="bulk-type">
+            <TypePicker value={bulkKind} onChange={setBulkKind} groups={groups} placeholder="Mudar tipo para…" label="Mudar o tipo dos selecionados" />
+            <button className="btn btn-primary" onClick={applyType} disabled={!bulkKind || bulkBusy}>
+              {bulkBusy ? 'Alterando…' : 'Mudar tipo'}
+            </button>
+          </span>
         </div>
       )}
       {devices.data && devices.data.length === 0 && !noSites && (

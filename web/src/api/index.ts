@@ -66,6 +66,9 @@ export const api = {
     saveSensor: (id: string, input: SensorConfigInput) => request<void>(`/api/devices/${id}/sensor`, { method: 'PUT', body: input }),
     bulk: (siteId: string, devices: BulkDevice[]) =>
       request<BulkResult>('/api/devices/bulk', { method: 'POST', body: { siteId, devices } }),
+    /** Muda o tipo (category) OU coloca no grupo da empresa (groupId) de vários equipamentos. */
+    changeType: (ids: string[], target: { category: DeviceCategory } | { groupId: string }) =>
+      request<{ updated: number }>('/api/devices/type', { method: 'POST', body: { ids, ...target } }),
   },
 
   servers: {

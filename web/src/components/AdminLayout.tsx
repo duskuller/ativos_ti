@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { BrandMark } from '../lib/branding';
 import { Icon, type IconName } from './Icon';
+import { ThemeToggle } from './ThemeToggle';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boolean; viewer?: boolean }[] = [
   { to: '/', label: 'Painel', icon: 'dashboard', end: true, viewer: true },
@@ -64,6 +65,7 @@ export function AdminLayout() {
         </div>
       </aside>
       <div className="admin-content">
+        <div className="admin-topbar"><ThemeToggle /></div>
         <Outlet />
       </div>
     </div>

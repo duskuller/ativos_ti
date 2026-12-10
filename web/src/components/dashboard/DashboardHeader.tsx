@@ -20,9 +20,11 @@ interface Props {
   view: DashView;
   onView: (v: DashView) => void;
   connection: RealtimeState;
+  /** Algo a mais ao lado do seletor de visão (na TV: o botão de modo claro/escuro). */
+  extra?: ReactNode;
 }
 
-export function TopBar({ tenantName, storeCount, headline, calm, view, onView, connection }: Props) {
+export function TopBar({ tenantName, storeCount, headline, calm, view, onView, connection, extra }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -39,6 +41,7 @@ export function TopBar({ tenantName, storeCount, headline, calm, view, onView, c
             <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => onView(v.key)}>{v.label}</button>
           ))}
         </div>
+        {extra}
         <Clock connection={connection} />
       </div>
     </header>

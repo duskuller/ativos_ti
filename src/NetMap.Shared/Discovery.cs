@@ -76,6 +76,13 @@ public static class Discovery
         return result;
     }
 
+    /// <summary>
+    /// IP "fantasma": não respondeu ao ping e só apareceu por portas que o firewall responde no lugar dos equipamentos.
+    /// Agentes antigos não informam o ping (<c>Pinged</c> = null): na dúvida, o IP é mostrado.
+    /// </summary>
+    public static bool IsFirewallPhantom(DiscoveredHost h, IReadOnlySet<int> interceptedPorts) =>
+        interceptedPorts.Count > 0 && h.Pinged == false && h.OpenPorts is { Count: > 0 } ports && ports.All(interceptedPorts.Contains);
+
     /// <summary>Sugere o tipo pelo que respondeu. É só uma sugestão: a pessoa confirma antes de adicionar.</summary>
     /// <param name="ignorePorts">Portas que não contam (ex.: respondidas pelo firewall, ver <see cref="InterceptedPorts"/>).</param>
     public static DeviceCategory Suggest(IReadOnlyCollection<int> openPorts, string? sysDescr, string? hostname,
