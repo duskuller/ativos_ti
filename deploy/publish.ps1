@@ -82,6 +82,9 @@ New-Item -ItemType Directory -Force -Path (Join-Path $outServer 'banco') | Out-N
 Copy-Item (Join-Path $repo 'deploy/postgres/*') (Join-Path $outServer 'banco') -Force
 Copy-Item (Join-Path $repo 'deploy/agent/install-agent.ps1') $outAgent -Force
 Copy-Item (Join-Path $repo 'deploy/agent/uninstall-agent.ps1') $outAgent -Force
+# Coletor de SO/atualizacoes (vai em cada PC; ver docs/instalacao/11-coletor-atualizacoes.md)
+New-Item -ItemType Directory -Force -Path (Join-Path $outAgent 'coletor') | Out-Null
+Copy-Item (Join-Path $repo 'deploy/coletor/*.ps1') (Join-Path $outAgent 'coletor') -Force
 
 Step 'Compactando'
 $zipServer = Join-Path $out 'AtivosTI-Servidor.zip'

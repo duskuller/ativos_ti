@@ -34,6 +34,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<MonitoringGap> MonitoringGaps => Set<MonitoringGap>();
     public DbSet<CategoryLabel> CategoryLabels => Set<CategoryLabel>();
     public DbSet<LinkProvider> LinkProviders => Set<LinkProvider>();
+    public DbSet<MachineInventory> MachineInventories => Set<MachineInventory>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -92,5 +93,16 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<Device>().Property(d => d.CircuitId).HasMaxLength(60);
         b.Entity<SlaIncident>().Property(x => x.CircuitId).HasMaxLength(60);
         b.Entity<Device>().HasOne(d => d.Group).WithMany().HasForeignKey(d => d.GroupId).OnDelete(DeleteBehavior.SetNull);
+        // Coletor de SO/atualizações.
+        b.Entity<MachineInventory>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<MachineInventory>().HasIndex(x => new { x.TenantId, x.Hostname }).IsUnique();
+        b.Entity<MachineInventory>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<MachineInventory>().Property(x => x.Hostname).HasMaxLength(64);
+        b.Entity<MachineInventory>().Property(x => x.Domain).HasMaxLength(128);
+        b.Entity<MachineInventory>().Property(x => x.OsLabel).HasMaxLength(120);
+        b.Entity<MachineInventory>().Property(x => x.OsBuild).HasMaxLength(40);
+        b.Entity<MachineInventory>().Property(x => x.CollectorVersion).HasMaxLength(20);
+        b.Entity<MachineInventory>().Property(x => x.DataJson).HasColumnType("jsonb");
+        b.Entity<Tenant>().HasIndex(t => t.CollectorKeyHash).IsUnique();
     }
 }

@@ -119,6 +119,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 6. [TV em modo painel (Destaques / Completa / Mapa)](06-tv-modo-painel.md)
 7. [Usuários e login pelo Active Directory](09-usuarios-e-ad.md)
 8. [SLA de incidentes (prazos, relatório mensal para a diretoria)](10-sla.md)
+9. [Coletor de atualizações (SO e atualizações pendentes dos PCs)](11-coletor-atualizacoes.md)
 
 Se algo der errado: [Solução de problemas](07-solucao-de-problemas.md).
 Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VPS/SaaS](08-migrar-para-vps-saas.md).

@@ -19,6 +19,8 @@ import { SiteDetailPage } from './pages/SiteDetailPage';
 import { SitesPage } from './pages/SitesPage';
 import { SlaPage } from './pages/SlaPage';
 import { ProvidersPage } from './pages/ProvidersPage';
+import { CollectorSettingsPage } from './pages/CollectorSettingsPage';
+import { DeviceUpdatesPage } from './pages/DeviceUpdatesPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
 import { ZabbixImportPage } from './pages/ZabbixImportPage';
@@ -46,6 +48,8 @@ export function App() {
         <Route path="/configuracoes/active-directory" element={<RequireAdmin><DirectoryPage /></RequireAdmin>} />
         <Route path="/configuracoes/sla" element={<RequireAdmin><SlaSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/operadoras" element={<RequireAdmin><ProvidersPage /></RequireAdmin>} />
+        <Route path="/configuracoes/coletor" element={<RequireAdmin><CollectorSettingsPage /></RequireAdmin>} />
+        <Route path="/cadastro/equipamentos/:id/atualizacoes" element={<RequireAdmin><DeviceUpdatesPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

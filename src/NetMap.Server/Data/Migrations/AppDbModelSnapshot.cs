@@ -405,6 +405,78 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("LinkProviders");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.MachineInventory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AppCount")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("AppsAvailable")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CollectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CollectorVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Domain")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("HasErrors")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Hostname")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.PrimitiveCollection<string[]>("Ips")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("OsBuild")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("OsLabel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("PendingCount")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RebootPending")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SecurityCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("TenantId", "Hostname")
+                        .IsUnique();
+
+                    b.ToTable("MachineInventories");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.MonitoringGap", b =>
                 {
                     b.Property<long>("Id")
@@ -740,6 +812,15 @@ namespace NetMap.Server.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("CollectorKeyCreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CollectorKeyHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("CollectorKeyPrefix")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -786,6 +867,9 @@ namespace NetMap.Server.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CollectorKeyHash")
+                        .IsUnique();
 
                     b.ToTable("Tenants");
                 });
@@ -885,6 +969,14 @@ namespace NetMap.Server.Data.Migrations
                         .HasForeignKey("NetMap.Server.Data.DeviceState", "DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.MachineInventory", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>

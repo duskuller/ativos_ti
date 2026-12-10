@@ -26,6 +26,10 @@ public class Tenant
     public bool SmtpUseStartTls { get; set; } = true;
     /// <summary>Criptografia da conexão SMTP. Null = gravado antes da opção existir (deduzido de SmtpUseStartTls + porta).</summary>
     public SmtpSecurity? SmtpSecurity { get; set; }
+    /// <summary>Chave do coletor de SO/atualizações (instalado em cada PC). Só o hash; separada da chave do agente.</summary>
+    public string? CollectorKeyHash { get; set; }
+    public string? CollectorKeyPrefix { get; set; }
+    public DateTimeOffset? CollectorKeyCreatedAt { get; set; }
 }
 
 /// <summary>Criptografia da conexão com o servidor de e-mail. Nunca há "automático" (que poderia cair para texto puro).</summary>
@@ -265,6 +269,31 @@ public class Outage : ITenantOwned
     public string? Reason { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
+}
+
+/// <summary>SO e atualizações pendentes de um computador (última coleta; uma linha por máquina).</summary>
+public class MachineInventory : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    /// <summary>Equipamento vinculado (pelo IP ou nome). Null = máquina que envia dados mas não está cadastrada.</summary>
+    public Guid? DeviceId { get; set; }
+    /// <summary>Nome da máquina em maiúsculas, sem o domínio (chave junto com a empresa).</summary>
+    public string Hostname { get; set; } = "";
+    public string? Domain { get; set; }
+    public string[] Ips { get; set; } = [];
+    public string? OsLabel { get; set; }
+    public string? OsBuild { get; set; }
+    public int PendingCount { get; set; }
+    public int SecurityCount { get; set; }
+    public int AppCount { get; set; }
+    public bool AppsAvailable { get; set; }
+    public bool RebootPending { get; set; }
+    public bool HasErrors { get; set; }
+    public string? CollectorVersion { get; set; }
+    public DateTimeOffset CollectedAt { get; set; }
+    /// <summary>Detalhe completo (JSON do InventoryDetail).</summary>
+    public string DataJson { get; set; } = "{}";
 }
 
 public class Agent : ITenantOwned

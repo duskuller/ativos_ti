@@ -136,6 +136,15 @@ A coluna **Links** mostra quantos links usam a operadora. **Excluir** uma operad
 
 ---
 
+## Colunas SO e Atualizações (computadores Windows)
+
+Na lista de **Equipamentos**, as colunas **SO** (versão do Windows) e **Atualizações** (quantas estão pendentes) são
+preenchidas pelo **coletor de atualizações**, um pequeno script instalado em cada PC. Clique no número de pendentes para ver
+a lista completa (Windows, Office, drivers e programas). Como instalar: [Coletor de atualizações](11-coletor-atualizacoes.md).
+Sem o coletor, as colunas mostram "—".
+
+---
+
 ## Exportar para Excel ou CSV
 
 Nas telas **Filiais** e **Equipamentos** há o botão **Exportar** (canto superior direito):

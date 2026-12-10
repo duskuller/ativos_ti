@@ -113,7 +113,11 @@ DeviceDto { id; siteId; siteName; name; sector; ip; category; method; tcpPort: n
   portDiagnosis?: string } | null;
   groupId: string|null; monitored: boolean /* false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo */;
   linkProviderId: string|null; linkRole: LinkRole; circuitId: string|null; bandwidthMbps: number|null;
-  mayBeOff: boolean /* "Pode ficar desligado" */ }
+  mayBeOff: boolean /* "Pode ficar desligado" */;
+  inventory?: InventorySummary|null /* dados do coletor de atualizações; null = PC ainda não enviou */ }
+InventorySummary { os: string|null /* "Windows 11 Pro 23H2" */; osBuild: string|null; pending: number /* sem definições de antivírus */;
+  security: number; apps: number; rebootPending: boolean; collectedAt: string; stale: boolean /* coleta com mais de 3 dias */;
+  hasErrors: boolean; appsAvailable: boolean /* false = winget indisponível */ }
 DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical; enabled; snmpEnabled;
   snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean; groupId?: string|null;
   linkProviderId?: string|null; linkRole?: LinkRole /* padrão "Primary" */; circuitId?: string|null /* até 60 */;
@@ -127,6 +131,32 @@ no Histórico); ao desmarcar, apaga. `mayBeOff: true` = **"Pode ficar desligado"
 como `Unknown` no painel/TV (cinza "Desligado" nas telas, não conta como problema), não gera aviso nem incidente de SLA;
 `Degraded` continua normal. Nunca vale para link (`isGateway: true` força `false`). Sem o campo: equipamento novo da categoria
 `Notebook` (e importado do Zabbix como notebook) = `true`, outro novo = `false`, existente mantém o valor. Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
+
+## Coletor de atualizações (SO e atualizações pendentes dos PCs)
+Script PowerShell (`deploy/coletor/`) agendado em cada PC Windows (tarefa "Ativos TI - Coletor", SYSTEM, 1x/dia + na
+inicialização). Não é o agente: só lê a própria máquina e envia.
+- `POST /api/inventory/report` — header `X-Collector-Key` (chave do coletor, uma por empresa; ≠ chave do agente), corpo até 512 KB,
+  limite 120/min por IP → `{ linked: boolean, pending: number }`; 401 chave inválida, 400 JSON/hostname inválido, 413 grande demais.
+```ts
+InventoryReport { hostname /* obrigatório, ^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$ */; domain?; ips?: string[];
+  os?: { caption?; version?; build?; displayVersion?; architecture?; lastBootAt? };
+  updates?: { title; kb?; categories?: string[]; severity?; isDriver?: boolean; sizeMb?; releasedAt? }[] /* até 1000 */;
+  apps?: { name; id?; currentVersion?; availableVersion? }[] | null /* winget; null = indisponível; até 1000 */;
+  rebootPending?; officeVersion?; officeChannel?; lastUpdateInstalledAt?; collectorVersion?; errors?: string[] }
+```
+Cada relatório substitui o anterior do mesmo hostname (normalizado: maiúsculo, sem domínio). Vínculo com o equipamento: 1º pelo
+**IP**, 2º pelo endereço cadastrado igual ao hostname, 3º pelo **nome** do equipamento; sem nenhum, mantém o vínculo anterior
+se o equipamento ainda existe. O servidor classifica (`InventoryRules.Classify`): `UpdateKind` = `Security | Critical | Office |
+Driver | Feature | Definition | Other`.
+Admin:
+- `GET /api/devices/{id}/inventory` → `InventoryView { id; deviceId; deviceName; siteName; hostname; domain; ips; summary: InventorySummary;
+  detail: { os; updates: PendingUpdate[]; apps; officeVersion; officeChannel; lastUpdateInstalledAt; errors }; collectorVersion }`;
+  404 "Este equipamento ainda não enviou dados do coletor."
+  `PendingUpdate { title; kb; kind: UpdateKind; isSecurity; severity; sizeMb; releasedAt; categories }`
+- `GET /api/inventory/unlinked` → `{ id; hostname; domain; ips; os; pending; collectedAt }[]` (PCs sem equipamento correspondente)
+- `DELETE /api/inventory/{id}` (some da lista; volta na próxima coleta se o coletor continuar instalado)
+- `GET /api/collector` → `{ configured; keyPrefix; keyCreatedAt; serverUrl; machines; last24h; unlinked }`
+- `POST /api/collector/key` → `{ key }` (`atc_` + 48 hex; mostrada uma vez; trocar invalida a anterior)
 
 ## Operadoras (Configurações → Operadoras) — Admin
 - `GET /api/providers` → `ProviderDto[]` (por nome)

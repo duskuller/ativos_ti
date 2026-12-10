@@ -157,6 +157,8 @@ export interface DeviceDto {
   monitored: boolean;
   /** Só links (isGateway = "é link da filial"): operadora, papel, circuito e velocidade. */
   linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
+  /** SO e atualizações pendentes (coletor no PC). */
+  inventory?: InventorySummary | null;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
@@ -169,6 +171,31 @@ export interface DeviceInput {
   /** Pode ficar desligado (notebook). Ausente = notebook novo já vem marcado. */
   mayBeOff?: boolean;
 }
+
+// ---- Coletor de SO e atualizações (script em cada PC) ----
+/** Resumo para a lista de Equipamentos. Ausente = a máquina não tem o coletor. */
+export interface InventorySummary {
+  os: string | null; osBuild: string | null;
+  /** Atualizações (sem definições do antivírus) + programas. */
+  pending: number; security: number; apps: number; rebootPending: boolean;
+  collectedAt: string; stale: boolean; hasErrors: boolean;
+  /** false = winget indisponível na máquina (programas não verificados). */
+  appsAvailable: boolean;
+}
+export type UpdateKind = 'Security' | 'Critical' | 'Office' | 'Driver' | 'Feature' | 'Definition' | 'Other';
+export interface PendingUpdate {
+  title: string; kb: string | null; kind: UpdateKind; isSecurity: boolean; severity: string | null;
+  sizeMb: number | null; releasedAt: string | null; categories: string | null;
+}
+export interface AppUpdate { name: string; id: string | null; currentVersion: string | null; availableVersion: string | null }
+export interface OsInfo { caption: string | null; version: string | null; build: string | null; displayVersion: string | null; architecture: string | null; lastBootAt: string | null }
+export interface InventoryView {
+  id: string; deviceId: string | null; deviceName: string | null; siteName: string | null; hostname: string; domain: string | null;
+  ips: string[]; summary: InventorySummary; collectorVersion: string | null;
+  detail: { os: OsInfo | null; updates: PendingUpdate[]; apps: AppUpdate[] | null; officeVersion: string | null; officeChannel: string | null; lastUpdateInstalledAt: string | null; errors: string[] | null };
+}
+export interface UnlinkedMachine { id: string; hostname: string; domain: string | null; ips: string[]; os: string | null; pending: number; collectedAt: string }
+export interface CollectorStatus { configured: boolean; keyPrefix: string | null; keyCreatedAt: string | null; serverUrl: string; machines: number; last24h: number; unlinked: number }
 
 // ---- Operadoras ----
 export interface ProviderDto {

@@ -11,8 +11,10 @@ import { QuickAddDevice } from '../components/QuickAddDevice';
 import { TypePicker } from '../components/TypePicker';
 import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
 import { fmtDateTime } from '../lib/format';
+import { updatesCell } from '../lib/inventory';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, LINK_ROLE_LABELS, METHOD_LABELS, linkTag, providerLookup } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
+import { useNow } from '../lib/useNow';
 
 export function DevicesPage() {
   const [params, setParams] = useSearchParams();
@@ -25,6 +27,7 @@ export function DevicesPage() {
   const providers = useAsync(() => api.providers.list().catch(() => null));
   const providerName = providerLookup(providers.data);
   const [editing, setEditing] = useState<DeviceDto | 'new' | null>(null);
+  const now = useNow(60_000);
 
   const siteId = params.get('unidade') ?? '';
   const category = params.get('categoria') ?? '';
@@ -32,11 +35,15 @@ export function DevicesPage() {
   const text = params.get('q') ?? '';
 
   // "?novo=1" (vindo do cadastro de filial / primeiros passos) já abre o formulário.
+  // "&nome=…&ip=…" (máquina do coletor sem cadastro) já preenche nome e IP.
+  const [prefill, setPrefill] = useState<{ name?: string; ip?: string } | undefined>(undefined);
   useEffect(() => {
     if (params.get('novo') === '1' && sites.data && sites.data.length > 0) {
+      const nome = params.get('nome'), ip = params.get('ip');
+      setPrefill(nome || ip ? { name: nome ?? undefined, ip: ip ?? undefined } : undefined);
       setEditing('new');
       const p = new URLSearchParams(params);
-      p.delete('novo');
+      p.delete('novo'); p.delete('nome'); p.delete('ip');
       setParams(p, { replace: true });
     }
   }, [params, sites.data, setParams]);
@@ -63,14 +70,18 @@ export function DevicesPage() {
       name: 'Equipamentos',
       headers: ['Filial', 'Equipamento', 'Setor', 'Tipo', 'Endereço IP / nome', 'Verificação', 'Porta TCP', 'Crítico', 'Ativo',
         'Monitorado', 'Situação', 'Motivo', 'Desde', 'Latência (ms)', 'Perda (%)', 'SNMP', 'Pode ficar desligado',
-        'Link da filial', 'Operadora', 'Papel do link', 'Circuito', 'Velocidade (Mb)'],
+        'Link da filial', 'Operadora', 'Papel do link', 'Circuito', 'Velocidade (Mb)',
+        'SO', 'Build do SO', 'Atualizações pendentes', 'De segurança', 'Programas desatualizados', 'Reinício pendente', 'Última coleta'],
       rows: filtered.map((d) => [d.siteName, d.name, d.sector, groupName(d.groupId) ?? CATEGORY_LABELS[d.category], d.ip,
         METHOD_LABELS[d.method] ?? d.method, d.tcpPort, yesNo(d.isCritical), yesNo(d.enabled), yesNo(d.monitored),
         DEVICE_STATUS_LABELS[d.status] ?? d.status, d.reason, d.since ? fmtDateTime(d.since) : null, d.latencyMs, d.lossPercent,
         yesNo(d.snmpEnabled), yesNo(d.mayBeOff), yesNo(d.isGateway),
         d.isGateway ? providerName(d.linkProviderId) ?? null : null,
         d.isGateway ? LINK_ROLE_LABELS[d.linkRole ?? 'Primary'] : null,
-        d.isGateway ? d.circuitId ?? null : null, d.isGateway ? d.bandwidthMbps ?? null : null]),
+        d.isGateway ? d.circuitId ?? null : null, d.isGateway ? d.bandwidthMbps ?? null : null,
+        d.inventory?.os ?? null, d.inventory?.osBuild ?? null, d.inventory?.pending ?? null, d.inventory?.security ?? null,
+        d.inventory ? (d.inventory.appsAvailable ? d.inventory.apps : null) : null,
+        d.inventory ? yesNo(d.inventory.rebootPending) : null, d.inventory ? fmtDateTime(d.inventory.collectedAt) : null]),
     };
   }
 
@@ -192,7 +203,7 @@ export function DevicesPage() {
         <div className="table-wrap">
           <table className="table cards-sm devices-table">
             <thead>
-              <tr><th className="cell-check"><input type="checkbox" checked={allVisibleSelected} onChange={(e) => toggleAll(e.target.checked)} aria-label="Selecionar todos os equipamentos da lista" /></th><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th className="cell-check"><input type="checkbox" checked={allVisibleSelected} onChange={(e) => toggleAll(e.target.checked)} aria-label="Selecionar todos os equipamentos da lista" /></th><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th title="Sistema operacional (coletor instalado no computador)">SO</th><th title="Atualizações pendentes de Windows, Office, drivers e programas">Atualizações</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
@@ -213,6 +224,17 @@ export function DevicesPage() {
                     {groupName(d.groupId) ?? CATEGORY_LABELS[d.category]}
                     {groupName(d.groupId) && <span className="muted small"> · {CATEGORY_LABELS[d.category]}</span>}
                   </td>
+                  <td data-label="SO" className="cell-os" title={d.inventory?.osBuild ?? undefined}>
+                    {d.inventory?.os ?? <span className="muted">—</span>}
+                  </td>
+                  <td data-label="Atualizações">
+                    {(() => {
+                      const c = updatesCell(d.inventory, now);
+                      return d.inventory
+                        ? <Link to={`/cadastro/equipamentos/${d.id}/atualizacoes`} className={`updates-link tone-text-${c.tone}`} title={c.hint}>{c.text}</Link>
+                        : <span className="muted" title={c.hint}>—</span>;
+                    })()}
+                  </td>
                   <td className={d.enabled && d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
                     {!d.enabled ? 'Monitoramento pausado' : d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
                   </td>
@@ -223,7 +245,7 @@ export function DevicesPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={9} className="muted center">
+                <tr><td colSpan={11} className="muted center">
                   Nenhum equipamento com esses filtros.{' '}
                   <button className="btn-link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Limpar filtros</button>
                 </td></tr>
@@ -266,8 +288,9 @@ export function DevicesPage() {
           allDevices={devices.data ?? []}
           groups={groups}
           defaultSiteId={siteId || undefined}
-          onClose={() => setEditing(null)}
-          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); void devices.reload(); void providers.reload(); }}
+          prefill={editing === 'new' ? prefill : undefined}
+          onClose={() => { setEditing(null); setPrefill(undefined); }}
+          onSaved={(keepOpen) => { if (!keepOpen) setEditing(null); setPrefill(undefined); void devices.reload(); void providers.reload(); }}
         />
       )}
     </div>

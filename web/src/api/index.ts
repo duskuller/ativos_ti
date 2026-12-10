@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview,
+  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus,
 } from './types';
 
 export * from './types';
@@ -53,6 +53,13 @@ export const api = {
     remove: (id: string) => request<void>(`/api/groups/${id}`, { method: 'DELETE' }),
   },
 
+  /** Coletor de SO/atualizações (Configurações → Coletor de atualizações). */
+  collector: {
+    get: () => request<CollectorStatus>('/api/collector'),
+    newKey: () => request<{ key: string }>('/api/collector/key', { method: 'POST' }),
+    unlinked: () => request<UnlinkedMachine[]>('/api/inventory/unlinked'),
+    removeMachine: (id: string) => request<void>(`/api/inventory/${id}`, { method: 'DELETE' }),
+  },
   devices: {
     list: (siteId?: string) =>
       request<DeviceDto[]>(siteId ? `/api/devices?siteId=${encodeURIComponent(siteId)}` : '/api/devices'),
@@ -63,6 +70,8 @@ export const api = {
     setEnabled: (id: string, enabled: boolean) =>
       request<{ id: string; enabled: boolean }>(`/api/devices/${id}/enabled`, { method: 'PATCH', body: { enabled } }),
     sensor: (id: string) => request<SensorConfig>(`/api/devices/${id}/sensor`),
+    /** SO e atualizações pendentes (404 = o equipamento ainda não enviou dados do coletor). */
+    inventory: (id: string) => request<InventoryView>(`/api/devices/${id}/inventory`),
     saveSensor: (id: string, input: SensorConfigInput) => request<void>(`/api/devices/${id}/sensor`, { method: 'PUT', body: input }),
     bulk: (siteId: string, devices: BulkDevice[]) =>
       request<BulkResult>('/api/devices/bulk', { method: 'POST', body: { siteId, devices } }),

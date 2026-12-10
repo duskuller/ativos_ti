@@ -15,6 +15,8 @@ interface Props {
   /** Grupos da empresa (Configurações → O que monitorar). */
   groups?: CustomGroup[];
   defaultSiteId?: string;
+  /** Novo equipamento já com nome/IP (ex.: máquina do coletor sem cadastro). */
+  prefill?: { name?: string; ip?: string };
   onClose: () => void;
   /** keepOpen = true quando foi "Salvar e cadastrar outro". */
   onSaved: (keepOpen: boolean) => void;
@@ -36,7 +38,7 @@ const CATEGORY_HINT: Partial<Record<DeviceCategory, string>> = {
   IpPhone: 'Ramais costumam não responder ping; o Ativos TI testa a porta 5060 quando o ping falha.',
 };
 
-export function DeviceForm({ device, sites, allDevices, groups = [], defaultSiteId, onClose, onSaved }: Props) {
+export function DeviceForm({ device, sites, allDevices, groups = [], defaultSiteId, prefill, onClose, onSaved }: Props) {
   const [form, setForm] = useState<DeviceInput>(() => device ? {
     siteId: device.siteId, name: device.name, sector: device.sector ?? '', ip: device.ip, category: device.category,
     method: device.method, tcpPort: device.tcpPort, isCritical: device.isCritical, enabled: device.enabled,
@@ -46,8 +48,8 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     linkProviderId: device.linkProviderId ?? null, linkRole: device.linkRole ?? 'Primary',
     circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null, mayBeOff: device.mayBeOff ?? false,
   } : {
-    siteId: defaultSiteId ?? sites[0]?.id ?? '', name: '', sector: '', ip: '', category: 'Printer',
-    method: 'Auto', tcpPort: DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
+    siteId: defaultSiteId ?? sites[0]?.id ?? '', name: prefill?.name ?? '', sector: '', ip: prefill?.ip ?? '', category: prefill ? 'Desktop' : 'Printer',
+    method: 'Auto', tcpPort: prefill ? DEFAULT_TCP_PORT.Desktop ?? null : DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
     groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null, mayBeOff: false,
   });

@@ -41,6 +41,10 @@ public static class Keys
     public static string NewAgentKey() =>
         "nmk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
+    /// <summary>Chave do coletor de SO/atualizações (vai em todos os PCs; só grava o inventário).</summary>
+    public static string NewCollectorKey() =>
+        "atc_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+
     /// <summary>Token do link do modo TV (192 bits aleatórios).</summary>
     public static string NewTvToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 

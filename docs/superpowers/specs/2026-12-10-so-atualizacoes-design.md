@@ -1,6 +1,6 @@
 # SO e atualizações pendentes dos computadores — desenho
 
-Data: 2026-12-10 · Status: **proposto (aguardando aprovação do dono)**
+Data: 2026-12-10 · Status: **aprovado (implementado)**
 
 ## Por quê
 

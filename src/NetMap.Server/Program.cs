@@ -64,6 +64,10 @@ services.AddRateLimiter(o =>
     o.AddPolicy("outbound", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.FindFirst(Claims.Tenant)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    // Coletor de atualizações (1 envio por PC por dia; muitos PCs atrás do mesmo NAT no SaaS): limite por IP folgado.
+    o.AddPolicy("collector", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     // E-mail de teste vai para qualquer endereço digitado: limite baixo para não virar ferramenta de spam.
     o.AddPolicy("emailtest", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.User.FindFirst(Claims.Tenant)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
@@ -162,7 +166,8 @@ app.Use(async (ctx, next) =>
 
     // Limite do corpo da requisição: relatório do agente pode ser grande (snapshot completo); o resto é pequeno.
     if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
-        size.MaxRequestBodySize = ctx.Request.Path.StartsWithSegments("/api/agent") ? 16 << 20 : 4 << 20;
+        size.MaxRequestBodySize = ctx.Request.Path.StartsWithSegments("/api/agent") ? 16 << 20
+            : ctx.Request.Path.StartsWithSegments(InventoryEndpoints.ReportPath) ? InventoryService.MaxBodyBytes : 4 << 20;
 
     // CSRF: alterações via cookie só da mesma origem (o navegador envia Sec-Fetch-Site/Origin sozinho).
     if (!SameOriginGuard.IsAllowed(ctx.Request))
@@ -194,6 +199,7 @@ app.UseAuthorization();
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapAgentApi();
+app.MapInventory();
 app.MapManagement();
 app.MapAdmin();
 app.MapServers();
