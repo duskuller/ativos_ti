@@ -114,7 +114,9 @@ DeviceDto { id; siteId; siteName; name; sector; ip; category; method; tcpPort: n
   groupId: string|null; monitored: boolean /* false = tipo/grupo desligado em "O que monitorar" ou equipamento inativo */;
   linkProviderId: string|null; linkRole: LinkRole; circuitId: string|null; bandwidthMbps: number|null;
   mayBeOff: boolean /* "Pode ficar desligado" */;
-  inventory?: InventorySummary|null /* dados do coletor de atualizações; null = PC ainda não enviou */ }
+  inventory?: InventorySummary|null /* dados do coletor de atualizações; null = PC ainda não enviou */;
+  remote?: RemoteSummary|null /* acesso remoto; null = agente remoto não instalado (ou recurso desligado) */ }
+RemoteSummary { online: boolean; loggedUser: string|null; lastSeenAt: string|null; inUseBy: string|null /* técnico em sessão agora */ }
 InventorySummary { os: string|null /* "Windows 11 Pro 23H2" */; osBuild: string|null; pending: number /* sem definições de antivírus */;
   security: number; apps: number; rebootPending: boolean; collectedAt: string; stale: boolean /* coleta com mais de 3 dias */;
   hasErrors: boolean; appsAvailable: boolean /* false = winget indisponível */ }
@@ -157,6 +159,27 @@ Admin:
 - `DELETE /api/inventory/{id}` (some da lista; volta na próxima coleta se o coletor continuar instalado)
 - `GET /api/collector` → `{ configured; keyPrefix; keyCreatedAt; serverUrl; machines; last24h; unlinked }`
 - `POST /api/collector/key` → `{ key }` (`atc_` + 48 hex; mostrada uma vez; trocar invalida a anterior)
+
+## Acesso remoto (Configurações → Acesso remoto) — MeshCentral por trás
+Ligado só com `Remote:Enabled|PublicUrl|InternalUrl|LoginKeyHex` válidos (escritos por `deploy/remoto/install-meshcentral.ps1`).
+O servidor sincroniza com o MeshCentral a cada 30 s (`RemoteStatusPoller`); as telas só leem o banco.
+- `POST /api/remote/enroll` — instalador do PC (GPO), header `X-Remote-Key` (`atr_...`), corpo `{ hostname, domain?, ips?: string[] }`
+  → `{ install: boolean, reason: string|null, agentUrl?: string, meshIdHex?: string }`. `install:false` + reason
+  "Computador não cadastrado no Ativos TI" quando nenhum equipamento casa (IP → hostname → nome). 401 chave inválida;
+  503 `{install:false, reason}` com o recurso desligado ou o MeshCentral fora.
+Admin:
+- `GET /api/remote` → `{ enabled; problem: string|null; configured; keyPrefix; keyCreatedAt; serverUrl; meshUrl; installed; online;
+  computers /* Desktop+Notebook+Server */; unlinked; settings: { promptUser; allowFiles } | null }` (com `enabled:false` o resto vem vazio)
+- Com o recurso desligado as rotas abaixo respondem 404 "Acesso remoto não configurado neste servidor."
+- `POST /api/remote/key` → `{ key }` (`atr_` + 48 hex; mostrada uma vez)
+- `PUT /api/remote/settings` `{ promptUser, allowFiles }` → `{ warning: string|null }` (salva mesmo com o MeshCentral fora; a
+  faixa vermelha é sempre ligada e não tem campo)
+- `POST /api/remote/devices/{id}/session` → `{ url }` (abrir em nova aba; login de uso único válido por 60 s). 409 `{error}`:
+  "Agente remoto não instalado neste equipamento." / "Computador desligado ou sem rede no momento."; 503 MeshCentral fora;
+  403 para quem não é Admin. Cada chamada grava uma linha no histórico.
+- `GET /api/remote/sessions?take=100` → `{ id; startedAt; endedAt; userName; deviceName; deviceId; pcUser; result }[]`,
+  `result` = `Requested | Active | Accepted | Refused /* recusado ou não iniciado em 2 min */ | Ended | Failed`
+- `GET /api/remote/unlinked` → `{ id; hostname; ips; online; loggedUser; lastSeenAt }[]` (agente instalado, sem equipamento)
 
 ## Operadoras (Configurações → Operadoras) — Admin
 - `GET /api/providers` → `ProviderDto[]` (por nome)

@@ -114,6 +114,12 @@ services.AddHostedService<NotificationDispatcher>();
 services.AddHostedService<AgentWatchdog>();
 services.AddHostedService<DemoSimulator>();
 services.AddHostedService<SlaMonthlyReporter>();
+// Acesso remoto (MeshCentral em serviço separado). Sem configuração válida: menu/coluna somem e nada roda.
+var remoteOptions = config.GetSection("Remote").Get<RemoteOptions>() ?? new RemoteOptions();
+services.AddSingleton(remoteOptions);
+services.AddSingleton<IMeshClient>(_ => new MeshControlClient(ct => MeshWebSocketTransport.ConnectAsync(remoteOptions, DateTimeOffset.UtcNow, ct)));
+services.AddSingleton<RemoteService>();
+if (remoteOptions.IsUsable(out _)) services.AddHostedService<RemoteStatusPoller>();
 
 services.Configure<ForwardedHeadersOptions>(o =>
 {
@@ -200,6 +206,9 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapAgentApi();
 app.MapInventory();
+app.MapRemote();
+if (remoteOptions.Enabled && !remoteOptions.IsUsable(out var remoteProblem))
+    app.Logger.LogWarning("Acesso remoto desligado: {Problema}", remoteProblem);
 app.MapManagement();
 app.MapAdmin();
 app.MapServers();

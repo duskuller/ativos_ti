@@ -42,6 +42,10 @@ public static class Keys
         "nmk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
     /// <summary>Chave do coletor de SO/atualizações (vai em todos os PCs; só grava o inventário).</summary>
+    /// <summary>Chave dos instaladores do acesso remoto nos PCs.</summary>
+    public static string NewRemoteKey() =>
+        "atr_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+
     public static string NewCollectorKey() =>
         "atc_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 

@@ -26,7 +26,7 @@ public static class ManagementEndpoints
         DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
         Guid? GroupId, bool Monitored, Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary,
         string? CircuitId = null, int? BandwidthMbps = null, bool MayBeOff = false,
-        InventorySummary? Inventory = null);
+        InventorySummary? Inventory = null, RemoteSummary? Remote = null);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
         int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null,
@@ -122,7 +122,9 @@ public static class ManagementEndpoints
             var now = DateTimeOffset.UtcNow;
             var inv = (await db.MachineInventories.AsNoTracking().Where(m => m.DeviceId != null).ToListAsync())
                 .GroupBy(m => m.DeviceId!.Value).ToDictionary(g => g.Key, g => InventoryService.Summary(g.MaxBy(m => m.CollectedAt)!, now));
-            return list.Select(d => ToDto(d, scope) with { Inventory = inv.GetValueOrDefault(d.Id) });
+            // Acesso remoto: só o que o sincronizador gravou (não chama o MeshCentral aqui).
+            var remote = await RemoteService.SummariesAsync(db, Tenant(u), default);
+            return list.Select(d => ToDto(d, scope) with { Inventory = inv.GetValueOrDefault(d.Id), Remote = remote.GetValueOrDefault(d.Id) });
         });
 
         admin.MapPost("/devices", async (DeviceInput input, AppDb db, ClaimsPrincipal u, StatusBroadcaster b) =>
