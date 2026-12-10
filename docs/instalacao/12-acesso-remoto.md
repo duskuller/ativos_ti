@@ -99,6 +99,7 @@ continua instalado até rodar o `uninstall-remoto.ps1`.
 | "Em uso por Fulano" | Outro técnico está conectado agora. |
 | "Agente remoto não instalado" | Computador cadastrado, mas o agente ainda não foi instalado (GPO não rodou ou PC não ligou). |
 | "—" | Não é computador (impressora, switch...). |
+| "Acesso remoto indisponível" | O serviço de acesso remoto do **servidor** não está respondendo (veja Problemas comuns). |
 
 O link do **Conectar** vale **uma vez só e por 1 minuto** — não adianta copiar e mandar para outra pessoa.
 

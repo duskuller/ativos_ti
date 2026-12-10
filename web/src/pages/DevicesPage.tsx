@@ -88,7 +88,7 @@ export function DevicesPage() {
         d.inventory?.os ?? null, d.inventory?.osBuild ?? null, d.inventory?.pending ?? null, d.inventory?.security ?? null,
         d.inventory ? (d.inventory.appsAvailable ? d.inventory.apps : null) : null,
         d.inventory ? yesNo(d.inventory.rebootPending) : null, d.inventory ? fmtDateTime(d.inventory.collectedAt) : null,
-        ...(remoteOn ? [remoteCell(d.category, d.remote, now).text] : [])]),
+        ...(remoteOn ? [remoteCell(d.category, d.remote, now, remoteStatus.data?.problem).text] : [])]),
     };
   }
 
@@ -257,7 +257,7 @@ export function DevicesPage() {
                   {remoteOn && (
                     <td data-label="Acesso remoto">
                       {(() => {
-                        const c = remoteCell(d.category, d.remote, now);
+                        const c = remoteCell(d.category, d.remote, now, remoteStatus.data?.problem);
                         if (c.kind === 'connect') return (
                           <div className="remote-cell">
                             <button className="btn btn-go btn-sm" disabled={connecting === d.id} onClick={() => connect(d)}

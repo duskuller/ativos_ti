@@ -4,10 +4,12 @@ import { fmtAgo } from './format';
 
 const COMPUTERS: DeviceCategory[] = ['Desktop', 'Notebook', 'Server'];
 
-export type RemoteCellKind = 'connect' | 'offline' | 'inuse' | 'none' | 'na';
+export type RemoteCellKind = 'connect' | 'offline' | 'inuse' | 'none' | 'na' | 'unavailable';
 
-/** connect = botão Conectar; inuse = alguém já está na tela; offline/none = sem botão; na = não é computador. */
-export function remoteCell(category: DeviceCategory, s: RemoteSummary | null | undefined, now: number): { kind: RemoteCellKind; text: string } {
+/** connect = botão Conectar; inuse = alguém já está na tela; offline/none/unavailable = sem botão; na = não é computador.
+ *  problem = o serviço de acesso remoto do servidor não responde: o último estado salvo não vale (nada de "Online" falso). */
+export function remoteCell(category: DeviceCategory, s: RemoteSummary | null | undefined, now: number, problem?: string | null): { kind: RemoteCellKind; text: string } {
+  if (problem && (s || COMPUTERS.includes(category))) return { kind: 'unavailable', text: 'Acesso remoto indisponível' };
   if (!s) return COMPUTERS.includes(category) ? { kind: 'none', text: 'Agente remoto não instalado' } : { kind: 'na', text: '—' };
   if (s.inUseBy) return { kind: 'inuse', text: `Em uso por ${s.inUseBy}` };
   if (!s.online) return { kind: 'offline', text: s.lastSeenAt ? `Offline ${fmtAgo(s.lastSeenAt, now)}` : 'Offline' };
