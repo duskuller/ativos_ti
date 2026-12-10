@@ -29,7 +29,7 @@ public sealed record DiscoveredHost(
     string? SnmpSysName,
     string? SnmpSysDescr,
     DeviceCategory SuggestedCategory,
-    // Acrescentado na 1.1.3 (opcional: agentes antigos não enviam → null). Respondeu ao ping?
+    // Acrescentado na 1.1.4 (opcional: agentes antigos não enviam → null). Respondeu ao ping?
     bool? Pinged = null);
 
 public sealed record AgentDevice(

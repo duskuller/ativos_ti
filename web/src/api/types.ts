@@ -16,7 +16,7 @@ export type UserRole = 'Admin' | 'Viewer';
 export interface Me { name: string; email: string; role: UserRole; tenantName: string; mustChangePassword?: boolean; source?: 'Local' | 'Directory';
   /** Tipos renomeados pela empresa (nome do enum → nome novo). */
   categoryLabels?: Partial<Record<DeviceCategory, string>>;
-  /** Versão do servidor (ex.: "1.1.3"), mostrada no menu. */
+  /** Versão do servidor (ex.: "1.1.4"), mostrada no menu. */
   version?: string | null }
 
 // ---- Painel ----
@@ -280,7 +280,7 @@ export interface ScanView {
   createdAt: string; startedAt: string | null; finishedAt: string | null; hosts: ScanHost[];
   /** Portas que responderam em quase todos os IPs (firewall/SIP ALG): ignoradas na sugestão do tipo. */
   interceptedPorts?: number[];
-  /** IPs escondidos: não responderam ao ping e só apareceram pela porta do firewall (agentes 1.1.3+). */
+  /** IPs escondidos: não responderam ao ping e só apareceram pela porta do firewall (agentes 1.1.4+). */
   hiddenPhantoms?: number;
 }
 export interface BulkDevice { ip: string; name: string; category: DeviceCategory; groupId?: string | null; sector?: string | null }

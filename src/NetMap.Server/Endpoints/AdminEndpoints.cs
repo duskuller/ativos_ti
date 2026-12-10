@@ -367,7 +367,7 @@ public static class AdminEndpoints
         // O tipo é recalculado aqui (e não só no agente): regras novas valem mesmo com agentes antigos, e portas que o
         // firewall responde por todos os IPs (SIP ALG na 5060) só aparecem olhando a varredura inteira.
         var intercepted = Discovery.InterceptedPorts(raw.Select(h => (IReadOnlyCollection<int>)(h.OpenPorts ?? [])));
-        // IPs que não responderam ao ping e só "existem" pela porta do firewall: escondidos (agentes 1.1.3+ informam o ping).
+        // IPs que não responderam ao ping e só "existem" pela porta do firewall: escondidos (agentes 1.1.4+ informam o ping).
         var phantoms = raw.Count(h => Discovery.IsFirewallPhantom(h, intercepted));
         var hosts = raw.Where(h => !Discovery.IsFirewallPhantom(h, intercepted)).Select(h => h with
         {

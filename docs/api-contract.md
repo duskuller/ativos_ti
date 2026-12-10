@@ -25,7 +25,7 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
 ## Autenticação
 - `POST /api/auth/login` `{email, password}` → `200 {name, email, role, tenantName, mustChangePassword}` | `401`
 - `POST /api/auth/logout` → `204`
-- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory", categoryLabels?: {[category]: string}, version: string /* versão do servidor, ex. "1.1.3" (menu) */}` | `401`
+- `GET /api/auth/me` → `200 {name, email, role, tenantName, mustChangePassword, source: "Local"|"Directory", categoryLabels?: {[category]: string}, version: string /* versão do servidor, ex. "1.1.4" (menu) */}` | `401`
   (`categoryLabels` = só os tipos que a empresa renomeou; o login devolve o mesmo corpo)
 - `POST /api/auth/password` `{currentPassword, newPassword}` → `204` | `400 {error}` (senha atual errada, nova senha fraca
   ou igual) | `403` (sessão da TV) | `429`. Regras: ≥ 10 caracteres, não repetitiva, sem o e-mail, sem sequências comuns.
@@ -188,7 +188,7 @@ ScanView { id; siteId; target; status: "Pending"|"Running"|"Done"|"Failed"; scan
   Informe **um** dos dois: `category` troca o tipo e tira do grupo da empresa (porta TCP padrão acompanha o tipo; porta digitada à mão é
   mantida; Notebook → "pode ficar desligado"); `groupId` coloca no grupo e mantém o tipo. Switch que deixa de ser switch é desligado
   como switch de acesso dos outros equipamentos. Ids de outra empresa são ignorados.
-- Agente → `POST /api/agent/scans/{id}`: cada host pode trazer `pinged: boolean` (1.1.3+, opcional; agentes antigos não enviam).
+- Agente → `POST /api/agent/scans/{id}`: cada host pode trazer `pinged: boolean` (1.1.4+, opcional; agentes antigos não enviam).
 - `PATCH /api/devices/{id}/enabled` `{enabled}` → `{id, enabled}` (liga/desliga o monitoramento de um equipamento)
 
 ## Servidores (serviços e recursos) — Admin

@@ -157,7 +157,7 @@ Passo a passo: [Usuários e login pelo AD](09-usuarios-e-ad.md).
   A varredura é feita pelo agente, então ele precisa estar online e alcançar essa rede.
   Se a porta **5060 (telefone)** aparecer em quase todos os IPs, quem responde é o firewall/roteador (função
   **SIP ALG**), não os equipamentos: o Ativos TI avisa, ignora essa porta na sugestão do tipo e a esconde da lista.
-  Com o agente 1.1.3 ou mais novo, os IPs **vazios** que só o firewall respondeu também somem da lista.
+  Com o agente 1.1.4 ou mais novo, os IPs **vazios** que só o firewall respondeu também somem da lista.
   Para dar o mesmo tipo a vários de uma vez, marque-os, escolha em **Tipo para os selecionados** e clique em **Aplicar**.
 - **Mudar o tipo de vários equipamentos**: na lista de **Equipamentos**, marque as caixinhas (a do cabeçalho marca todos da
   lista filtrada), escolha em **Mudar tipo para…** e clique em **Mudar tipo**. Escolher um **grupo da empresa** coloca os
