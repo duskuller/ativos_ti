@@ -123,6 +123,10 @@ export function SitesPage() {
               ))}
             </tbody>
           </table>
+          <div className="table-foot muted">
+            Total: <b>{sites.length}</b> {sites.length === 1 ? 'filial cadastrada' : 'filiais cadastradas'}
+            {sites.some((s) => s.isHeadquarters) && <> · {sites.filter((s) => s.isHeadquarters).length === 1 ? '1 matriz' : `${sites.filter((s) => s.isHeadquarters).length} matrizes`}</>}
+          </div>
         </div>
       )}
       {editing && (
