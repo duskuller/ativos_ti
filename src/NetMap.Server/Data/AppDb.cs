@@ -35,6 +35,9 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<CategoryLabel> CategoryLabels => Set<CategoryLabel>();
     public DbSet<LinkProvider> LinkProviders => Set<LinkProvider>();
     public DbSet<MachineInventory> MachineInventories => Set<MachineInventory>();
+    public DbSet<RemoteSettings> RemoteSettings => Set<RemoteSettings>();
+    public DbSet<RemoteNode> RemoteNodes => Set<RemoteNode>();
+    public DbSet<RemoteSession> RemoteSessions => Set<RemoteSession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -104,5 +107,24 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<MachineInventory>().Property(x => x.CollectorVersion).HasMaxLength(20);
         b.Entity<MachineInventory>().Property(x => x.DataJson).HasColumnType("jsonb");
         b.Entity<Tenant>().HasIndex(t => t.CollectorKeyHash).IsUnique();
+        b.Entity<Tenant>().HasIndex(t => t.RemoteKeyHash).IsUnique();
+        b.Entity<Tenant>().Property(t => t.MeshGroupId).HasMaxLength(100);
+        b.Entity<RemoteSettings>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<RemoteSettings>().HasIndex(x => x.TenantId).IsUnique();
+        b.Entity<RemoteNode>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<RemoteNode>().HasIndex(x => new { x.TenantId, x.MeshNodeId }).IsUnique();
+        b.Entity<RemoteNode>().HasIndex(x => x.DeviceId);
+        b.Entity<RemoteNode>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<RemoteNode>().Property(x => x.MeshNodeId).HasMaxLength(100);
+        b.Entity<RemoteNode>().Property(x => x.Hostname).HasMaxLength(64);
+        b.Entity<RemoteNode>().Property(x => x.LoggedUser).HasMaxLength(120);
+        b.Entity<RemoteSession>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<RemoteSession>().HasIndex(x => new { x.TenantId, x.StartedAt });
+        b.Entity<RemoteSession>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<RemoteSession>().Property(x => x.DeviceName).HasMaxLength(120);
+        b.Entity<RemoteSession>().Property(x => x.MeshNodeId).HasMaxLength(100);
+        b.Entity<RemoteSession>().Property(x => x.UserName).HasMaxLength(120);
+        b.Entity<RemoteSession>().Property(x => x.PcUser).HasMaxLength(120);
+        b.Entity<RemoteSession>().Property(x => x.Result).HasConversion<string>().HasMaxLength(20);
     }
 }

@@ -30,6 +30,12 @@ public class Tenant
     public string? CollectorKeyHash { get; set; }
     public string? CollectorKeyPrefix { get; set; }
     public DateTimeOffset? CollectorKeyCreatedAt { get; set; }
+    /// <summary>Chave dos instaladores do acesso remoto nos PCs (atr_..., só o hash).</summary>
+    public string? RemoteKeyHash { get; set; }
+    public string? RemoteKeyPrefix { get; set; }
+    public DateTimeOffset? RemoteKeyCreatedAt { get; set; }
+    /// <summary>Grupo de dispositivos desta empresa no MeshCentral (id sem o prefixo "mesh//").</summary>
+    public string? MeshGroupId { get; set; }
 }
 
 /// <summary>Criptografia da conexão com o servidor de e-mail. Nunca há "automático" (que poderia cair para texto puro).</summary>
@@ -412,4 +418,51 @@ public class MonitoringGap : ITenantOwned
     public Guid TenantId { get; set; }
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
+}
+
+/// <summary>Regras do acesso remoto da empresa (Configurações → Acesso remoto).</summary>
+public class RemoteSettings : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    /// <summary>Aviso Permitir/Recusar na tela do usuário logado.</summary>
+    public bool PromptUser { get; set; } = true;
+    /// <summary>Enviar/baixar arquivos durante o acesso.</summary>
+    public bool AllowFiles { get; set; }
+}
+
+/// <summary>Computador com o agente de acesso remoto (espelho do nó do MeshCentral, atualizado a cada 30 s).</summary>
+public class RemoteNode : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    /// <summary>Id do nó no MeshCentral ("node//...").</summary>
+    public string MeshNodeId { get; set; } = "";
+    public Guid? DeviceId { get; set; }
+    public string Hostname { get; set; } = "";
+    public string[] Ips { get; set; } = [];
+    public bool Online { get; set; }
+    public string? LoggedUser { get; set; }
+    /// <summary>Sessões de tela abertas agora (pelo MeshCentral).</summary>
+    public int DesktopSessions { get; set; }
+    public DateTimeOffset? LastSeenAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public enum RemoteSessionResult { Requested, Active, Accepted, Refused, Ended, Failed }
+
+/// <summary>Histórico: cada clique em Conectar.</summary>
+public class RemoteSession : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid? DeviceId { get; set; }
+    public string DeviceName { get; set; } = "";
+    public string? MeshNodeId { get; set; }
+    public Guid UserId { get; set; }
+    public string UserName { get; set; } = "";
+    public string? PcUser { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+    public RemoteSessionResult Result { get; set; } = RemoteSessionResult.Requested;
 }

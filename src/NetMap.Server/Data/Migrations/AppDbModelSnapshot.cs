@@ -577,6 +577,134 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("Outages");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.RemoteNode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DesktopSessions")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Hostname")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.PrimitiveCollection<string[]>("Ips")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LoggedUser")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("MeshNodeId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("Online")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("TenantId", "MeshNodeId")
+                        .IsUnique();
+
+                    b.ToTable("RemoteNodes");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.RemoteSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MeshNodeId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PcUser")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("TenantId", "StartedAt");
+
+                    b.ToTable("RemoteSessions");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.RemoteSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowFiles")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("PromptUser")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("RemoteSettings");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.ScanJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -837,8 +965,21 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<DateTimeOffset?>("LogoUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("MeshGroupId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("RemoteKeyCreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RemoteKeyHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RemoteKeyPrefix")
                         .HasColumnType("text");
 
                     b.Property<string>("SmtpFrom")
@@ -869,6 +1010,9 @@ namespace NetMap.Server.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CollectorKeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("RemoteKeyHash")
                         .IsUnique();
 
                     b.ToTable("Tenants");
@@ -972,6 +1116,22 @@ namespace NetMap.Server.Data.Migrations
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.MachineInventory", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.RemoteNode", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.RemoteSession", b =>
                 {
                     b.HasOne("NetMap.Server.Data.Device", null)
                         .WithMany()
