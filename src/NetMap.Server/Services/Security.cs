@@ -283,7 +283,8 @@ public static class SecurityHeaders
                "font-src 'self' data: https://fonts.gstatic.com; " +
                // Mapa de fundo: OpenStreetMap.
                "img-src 'self' data: blob: https://tile.openstreetmap.org; " +
-               $"connect-src 'self' {ws}; " +
+               // Busca de endereço/CEP pelo navegador (plano B quando o servidor não alcança esses serviços).
+               $"connect-src 'self' {ws} https://nominatim.openstreetmap.org https://viacep.com.br; " +
                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
     }
 

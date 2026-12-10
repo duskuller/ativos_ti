@@ -9,6 +9,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Check, Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
 import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
 import { linkSummary, providerLookup, sortLinks } from '../lib/labels';
+import { browserCep, browserGeocode } from '../lib/browserGeocode';
 import { useAsync } from '../lib/useAsync';
 
 export function SitesPage() {
@@ -152,8 +153,11 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [geoFail, setGeoFail] = useState(false);
+  /** Ponto colocado no centro da cidade (aviso para ajustar no mapa, se quiser). */
+  const [approx, setApprox] = useState<string | null>(null);
   const [cepNote, setCepNote] = useState<{ ok: boolean; text: string } | null>(null);
   const lastCep = useRef<string | null>(cepDigits(site?.address ?? ''));
+  const lastCepInfo = useRef<CepInfo | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const devices = useAsync<DeviceDto[]>(() => (site ? api.devices.list(site.id) : Promise.resolve([])), [site?.id]);
@@ -174,46 +178,75 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
 
   async function fromCep(d: string) {
     setCepNote(null);
-    let c: CepInfo;
+    let c: CepInfo | null = null;
     try {
       c = await api.cep(d);
     } catch (e) {
-      setCepNote({ ok: false, text: e instanceof ApiError && e.status === 404
-        ? 'CEP não encontrado. Confira os números ou preencha a cidade e a UF.'
-        : 'Não foi possível consultar o CEP agora (o servidor precisa de internet). Preencha a cidade e a UF.' });
-      return;
+      if (e instanceof ApiError && e.status === 404) {
+        setCepNote({ ok: false, text: 'CEP não encontrado. Confira os números ou preencha a cidade e a UF.' });
+        return;
+      }
+      // O servidor não alcançou o ViaCEP: o navegador tenta direto.
+      c = await browserCep(d);
+      if (!c) {
+        setCepNote({ ok: false, text: 'Não foi possível consultar o CEP agora. Preencha a cidade e a UF (o ponto vai para o centro da cidade).' });
+        return;
+      }
     }
+    const info = c;
+    lastCepInfo.current = info;
     setForm((f) => ({
-      ...f, city: c.city, state: c.state,
-      address: f.address || [c.street, c.district, `${c.city} - ${c.state}`].filter(Boolean).join(', '),
+      ...f, city: info.city, state: info.state,
+      address: f.address || [info.street, info.district, `${info.city} - ${info.state}`].filter(Boolean).join(', '),
     }));
-    setCepNote({ ok: true, text: `CEP ${c.cep}: ${[c.street, c.district].filter(Boolean).join(', ') || c.city}. Cidade e UF preenchidas.` });
+    setCepNote({ ok: true, text: `CEP ${info.cep}: ${[info.street, info.district].filter(Boolean).join(', ') || info.city}. Cidade e UF preenchidas.` });
     void locate(d);
   }
 
   async function locate(q: string = query) {
+    // Sem CEP/endereço: usa a cidade e a UF já preenchidas.
+    if (!q.trim() && form.city?.trim() && form.state?.trim().length === 2) q = `${form.city.trim()} - ${form.state.trim()}`;
     if (!q.trim()) return;
     setSearching(true);
     setGeoFail(false);
+    setApprox(null);
     setResults(null);
     try {
-      const r = await api.geocode(q.trim());
+      let r: GeocodeResult[] = [];
+      try { r = await api.geocode(q.trim()); } catch { /* servidor sem internet: o navegador tenta abaixo */ }
+      // O servidor só achou o centro da cidade (ou nada): o navegador tenta o ponto exato no OpenStreetMap.
+      if (r.length === 0 || (r.length === 1 && r[0].approximate)) {
+        const exact = await exactFromBrowser(q.trim());
+        if (exact.length > 0) r = exact;
+      }
       if (r.length === 0) setGeoFail(true);
       else if (r.length === 1) pick(r[0]);
       else setResults(r);
-    } catch {
-      // Sem internet no servidor, serviço fora etc.: o caminho alternativo é clicar no mapa.
-      setGeoFail(true);
     } finally {
       setSearching(false);
     }
   }
 
+  /** Ponto exato pelo navegador: com CEP usa rua + cidade + UF do CEP; senão, o texto digitado. */
+  async function exactFromBrowser(q: string): Promise<GeocodeResult[]> {
+    const c = cepDigits(q) && lastCepInfo.current?.cep.replace('-', '') === cepDigits(q) ? lastCepInfo.current : null;
+    if (c) {
+      if (!c.street) return [];
+      let r = await browserGeocode({ street: c.street, city: c.city, state: c.state });
+      if (r.length === 0) r = await browserGeocode([c.street, c.district, c.city, c.state].filter(Boolean).join(', '));
+      // Cidade/UF do CEP valem mais que as do mapa.
+      return r.map((x) => ({ ...x, city: c.city, state: c.state }));
+    }
+    return cepDigits(q) ? [] : browserGeocode(q);
+  }
+
   function pick(r: GeocodeResult) {
     // Cidade e UF vêm junto quando o serviço de mapas informa (preenche sozinho).
-    setForm((f) => ({ ...f, latitude: r.lat, longitude: r.lon, address: f.address || r.label, city: r.city || f.city, state: r.state || f.state }));
+    // Centro da cidade não é endereço: não grava o rótulo no campo de endereço.
+    setForm((f) => ({ ...f, latitude: r.lat, longitude: r.lon, address: f.address || (r.approximate ? f.address : r.label), city: r.city || f.city, state: r.state || f.state }));
     setResults(null);
     setGeoFail(false);
+    setApprox(r.approximate ? (r.city && r.state ? `${r.city} - ${r.state}` : 'da cidade') : null);
   }
 
   async function save() {
@@ -269,12 +302,19 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       )}
       <div className="grid-2">
         <Field label="Cidade"><input value={form.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>
-        <Field label="UF"><input value={form.state ?? ''} maxLength={2} onChange={(e) => set('state', e.target.value.toUpperCase())} placeholder="PE" /></Field>
+        <Field label="UF"><input value={form.state ?? ''} maxLength={2} onChange={(e) => set('state', e.target.value.toUpperCase())} placeholder="PE"
+          onBlur={() => { if (form.latitude == null && !searching && form.city?.trim() && form.state?.trim().length === 2) void locate(''); }} /></Field>
       </div>
       <Check label="É a matriz" help="As linhas do mapa saem da matriz para cada filial." checked={form.isHeadquarters} onChange={(v) => set('isHeadquarters', v)} />
 
       <h3 className="section-title">Localização no mapa</h3>
       <p className="help section-help">O ponto é marcado pelo CEP/endereço acima — ou simplesmente <b>clique no mapa</b> no local da filial.</p>
+      {approx && !geoFail && (
+        <div className="alert alert-ok" role="status">
+          <Icon name="pin" size={16} />
+          <span>Ponto marcado no <b>centro de {approx}</b> (o mapa não achou a rua). Se quiser mais exato, <b>clique no mapa</b> no local da filial — não é obrigatório.</span>
+        </div>
+      )}
       {geoFail && (
         <div className="alert alert-warn" role="status">
           <Icon name="pin" size={16} />
@@ -291,7 +331,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
           ))}
         </div>
       )}
-      <LocationPicker lat={form.latitude ?? null} lon={form.longitude ?? null} onPick={(lat, lon) => setForm((f) => ({ ...f, latitude: lat, longitude: lon }))} />
+      <LocationPicker lat={form.latitude ?? null} lon={form.longitude ?? null} onPick={(lat, lon) => { setApprox(null); setForm((f) => ({ ...f, latitude: lat, longitude: lon })); }} />
       <div className="coords muted">
         {form.latitude != null && form.longitude != null
           ? <>Lat {form.latitude.toFixed(5)}, Lon {form.longitude.toFixed(5)} <button type="button" className="btn btn-link" onClick={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))}>limpar</button></>

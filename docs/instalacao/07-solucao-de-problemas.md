@@ -263,9 +263,17 @@ da TV (Ctrl+F5).
 
 ## Busca de endereço/CEP não encontra nada
 
-A busca é feita **pelo servidor** (ViaCEP e OpenStreetMap). O servidor precisa de saída para a internet
-(HTTPS 443); se a empresa usa proxy, ele precisa liberar esses sites. Alternativa: **clique no mapa** para
-marcar a localização.
+A busca é feita **pelo servidor**: o CEP no **ViaCEP** (`viacep.com.br`) e a rua no **OpenStreetMap**
+(`nominatim.openstreetmap.org`), por HTTPS 443. Se a empresa usa firewall/proxy, libere esses dois sites para o servidor.
+Se o **servidor** não alcança esses sites, o **navegador** de quem está cadastrando tenta direto (normalmente funciona,
+porque é de onde já vêm os quadros do mapa) e o ponto sai no endereço exato.
+
+- **Cidade e UF preenchem, mas o ponto fica no "centro da cidade"**: o ViaCEP respondeu e o OpenStreetMap não achou a rua
+  (ou o servidor não alcança `nominatim.openstreetmap.org`). O ponto no centro da cidade já basta para o mapa; se quiser
+  mais exato, clique no mapa. No log do servidor aparece *"Falha ao consultar o OpenStreetMap"* quando é bloqueio.
+- **Nem Cidade/UF preenchem**: o servidor não alcança o `viacep.com.br`. Digite a cidade e a UF à mão: ao sair do campo UF o
+  ponto vai para o centro da cidade (tabela de municípios embutida, funciona sem internet).
+- Sempre dá para **clicar no mapa** para marcar a localização.
 
 ## Importação do Zabbix falha
 

@@ -5,14 +5,23 @@ using System.Text.RegularExpressions;
 namespace NetMap.Server.Services;
 
 /// <summary>Resultado da busca de endereço. <c>City</c>/<c>State</c> (UF) preenchem o cadastro da filial quando vierem.</summary>
-public sealed record GeoResult(string Label, double Lat, double Lon, string? City = null, string? State = null);
+/// <c>Approximate</c> = ponto no centro da cidade (a rua não foi achada ou o OpenStreetMap não respondeu).
+public sealed record GeoResult(string Label, double Lat, double Lon, string? City = null, string? State = null, bool Approximate = false);
 
 /// <summary>Endereço de um CEP (ViaCEP).</summary>
-public sealed record CepInfo(string Cep, string? Street, string? District, string City, string State);
+public sealed record CepInfo(string Cep, string? Street, string? District, string City, string State, string? Ibge = null);
 
-/// <summary>Converte endereço ou CEP em coordenadas, cidade e UF (ViaCEP + OpenStreetMap Nominatim).</summary>
+/// <summary>
+/// Converte endereço ou CEP em coordenadas, cidade e UF (ViaCEP + OpenStreetMap Nominatim). Se o Nominatim não achar a rua
+/// ou não responder (firewall, bloqueio), usa o centro da cidade da tabela embutida de municípios: o ponto sempre aparece.
+/// </summary>
 public sealed partial class Geocoder(IHttpClientFactory http, ILogger<Geocoder> log)
 {
+    // Depois de uma falha de conexão com o Nominatim, passa direto para a tabela por alguns minutos (não faz o usuário esperar).
+    private static long _nominatimDownUntil;
+    internal static TimeSpan NominatimPause = TimeSpan.FromMinutes(5);
+    internal static void ResetNominatimPause() => Interlocked.Exchange(ref _nominatimDownUntil, 0);
+
     [GeneratedRegex(@"^\s*(\d{2})\.?(\d{3})-?(\d{3})\s*$")]
     private static partial Regex CepRegex();
 
@@ -25,18 +34,21 @@ public sealed partial class Geocoder(IHttpClientFactory http, ILogger<Geocoder> 
     }
 
     /// <summary>Endereço do CEP (null = CEP inexistente ou ViaCEP fora do ar).</summary>
-    public async Task<CepInfo?> CepAsync(string cep, CancellationToken ct)
+    public async Task<CepInfo?> CepAsync(string cep, CancellationToken ct) => (await CepLookupAsync(cep, ct)).Info;
+
+    /// <summary>Endereço do CEP. <c>Unavailable</c> = o servidor não conseguiu falar com o ViaCEP (firewall, sem internet).</summary>
+    public async Task<(CepInfo? Info, bool Unavailable)> CepLookupAsync(string cep, CancellationToken ct)
     {
-        if (!TryParseCep(cep, out var digits)) return null;
+        if (!TryParseCep(cep, out var digits)) return (null, false);
         using var client = http.CreateClient("geo");
         try
         {
-            return ReadViaCep(JsonNode.Parse(await client.GetStringAsync($"https://viacep.com.br/ws/{digits}/json/", ct)), digits);
+            return (ReadViaCep(JsonNode.Parse(await client.GetStringAsync($"https://viacep.com.br/ws/{digits}/json/", ct)), digits), false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            log.LogWarning(ex, "Falha no ViaCEP");
-            return null;
+            log.LogWarning("Falha ao consultar o ViaCEP (viacep.com.br): {Erro}", ex.Message);
+            return (null, true);
         }
     }
 
@@ -46,34 +58,46 @@ public sealed partial class Geocoder(IHttpClientFactory http, ILogger<Geocoder> 
         var city = Text(via["localidade"]);
         var uf = Text(via["uf"])?.ToUpperInvariant();
         if (city is null || uf is not { Length: 2 }) return null;
-        return new CepInfo($"{digits[..5]}-{digits[5..]}", Text(via["logradouro"]), Text(via["bairro"]), city, uf);
+        return new CepInfo($"{digits[..5]}-{digits[5..]}", Text(via["logradouro"]), Text(via["bairro"]), city, uf, Text(via["ibge"]));
     }
 
     public async Task<IReadOnlyList<GeoResult>> SearchAsync(string query, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(query)) return [];
         var q = query.Trim();
+        using var client = http.CreateClient("geo");
 
         if (TryParseCep(q, out _) && await CepAsync(q, ct) is { } cep)
         {
-            using var client = http.CreateClient("geo");
-            var full = string.Join(", ", new[] { cep.Street, cep.District, cep.City, cep.State }.Where(p => !string.IsNullOrWhiteSpace(p)));
-            var results = await NominatimAsync(client, full, ct);
-            // Se o logradouro não for encontrado, tenta só a cidade.
-            if (results.Count == 0) results = await NominatimAsync(client, $"{cep.City}, {cep.State}", ct);
+            var results = cep.Street is null ? [] : await NominatimAsync(client,
+                $"street={Uri.EscapeDataString(cep.Street)}&city={Uri.EscapeDataString(cep.City)}&state={Uri.EscapeDataString(cep.State)}&country=Brasil", ct);
+            if (results.Count == 0 && cep.Street is not null)
+                results = await NominatimAsync(client, "q=" + Uri.EscapeDataString(string.Join(", ",
+                    new[] { cep.Street, cep.District, cep.City, cep.State }.Where(p => !string.IsNullOrWhiteSpace(p)))), ct);
             // Cidade/UF do CEP valem mais que as do mapa (o Nominatim às vezes devolve o bairro ou a região).
-            return results.Select(r => r with { City = cep.City, State = cep.State }).ToList();
+            if (results.Count > 0) return results.Select(r => r with { City = cep.City, State = cep.State }).ToList();
+            var m = Municipalities.ByIbge(cep.Ibge) ?? Municipalities.ByName(cep.City, cep.State);
+            return m is null ? [] : [CityCenter(m)];
         }
-        using var c = http.CreateClient("geo");
-        return await NominatimAsync(c, q, ct);
+
+        var found = await NominatimAsync(client, "q=" + Uri.EscapeDataString(q), ct);
+        if (found.Count > 0) return found;
+        // "Rua X, 100, Salvador - BA": sem a rua no mapa, usa o centro da cidade digitada.
+        return Municipalities.FindInText(q) is { } city ? [CityCenter(city)] : [];
     }
 
-    private async Task<IReadOnlyList<GeoResult>> NominatimAsync(HttpClient client, string q, CancellationToken ct)
+    internal static GeoResult CityCenter(Municipality m) =>
+        new($"{m.Name} - {m.Uf} (centro da cidade)", m.Lat, m.Lon, m.Name, m.Uf, Approximate: true);
+
+    private async Task<IReadOnlyList<GeoResult>> NominatimAsync(HttpClient client, string queryString, CancellationToken ct)
     {
+        if (Environment.TickCount64 < Interlocked.Read(ref _nominatimDownUntil)) return [];
         try
         {
-            var url = $"https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&addressdetails=1&q={Uri.EscapeDataString(q)}";
-            var arr = JsonNode.Parse(await client.GetStringAsync(url, ct))?.AsArray() ?? [];
+            var url = $"https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&addressdetails=1&{queryString}";
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(6));
+            var arr = JsonNode.Parse(await client.GetStringAsync(url, cts.Token))?.AsArray() ?? [];
             return arr.Where(n => n is not null).Select(n =>
             {
                 var (city, uf) = ReadNominatimAddress(n!["address"]);
@@ -84,9 +108,11 @@ public sealed partial class Geocoder(IHttpClientFactory http, ILogger<Geocoder> 
                     city, uf);
             }).ToList();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            log.LogWarning(ex, "Falha no Nominatim");
+            Interlocked.Exchange(ref _nominatimDownUntil, Environment.TickCount64 + (long)NominatimPause.TotalMilliseconds);
+            log.LogWarning("Falha ao consultar o OpenStreetMap (nominatim.openstreetmap.org): {Erro}. Usando o centro da cidade por {Min} min.",
+                ex.Message, NominatimPause.TotalMinutes);
             return [];
         }
     }

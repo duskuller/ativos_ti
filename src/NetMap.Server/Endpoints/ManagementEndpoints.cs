@@ -387,8 +387,12 @@ public static class ManagementEndpoints
 
         // CEP → rua, bairro, cidade e UF (preenche o cadastro da filial sozinho).
         admin.MapGet("/cep/{cep}", async (string cep, Geocoder geo, CancellationToken ct) =>
-            await geo.CepAsync(cep, ct) is { } info ? Results.Ok(info) : Results.NotFound(new { error = "CEP não encontrado." }))
-            .RequireRateLimiting("outbound");
+        {
+            var (info, unavailable) = await geo.CepLookupAsync(cep, ct);
+            return info is not null ? Results.Ok(info)
+                : unavailable ? Results.Json(new { error = "O servidor não conseguiu consultar o CEP (sem acesso ao viacep.com.br)." }, statusCode: 502)
+                : Results.NotFound(new { error = "CEP não encontrado." });
+        }).RequireRateLimiting("outbound");
 
         // ---------- Zabbix ----------
         admin.MapPost("/zabbix/preview", async (ZabbixPreviewInput input, AppDb db, ZabbixClient zabbix, CancellationToken ct) =>

@@ -214,9 +214,11 @@ export interface AgentDto {
 export interface AgentCreated { id: string; name: string; key: string }
 
 // ---- Geolocalização ----
-export interface GeocodeResult { label: string; lat: number; lon: number; city?: string | null; state?: string | null }
+export interface GeocodeResult { label: string; lat: number; lon: number; city?: string | null; state?: string | null;
+  /** true = ponto no centro da cidade (rua não achada ou OpenStreetMap fora do alcance do servidor). */
+  approximate?: boolean }
 /** Endereço de um CEP (ViaCEP). */
-export interface CepInfo { cep: string; street: string | null; district: string | null; city: string; state: string }
+export interface CepInfo { cep: string; street: string | null; district: string | null; city: string; state: string; ibge?: string | null }
 
 // ---- Zabbix ----
 export interface ZabbixGroup {
