@@ -55,6 +55,9 @@ mkdir -p "$OUT_SERVER/banco" && cp "$REPO"/deploy/postgres/* "$OUT_SERVER/banco/
 cp "$REPO/deploy/agent/install-agent.ps1" "$REPO/deploy/agent/uninstall-agent.ps1" "$OUT_AGENT/"
 # Coletor de SO/atualizacoes (vai em cada PC; ver docs/instalacao/11-coletor-atualizacoes.md)
 mkdir -p "$OUT_AGENT/coletor" && cp "$REPO"/deploy/coletor/*.ps1 "$OUT_AGENT/coletor/"
+# Acesso remoto: servidor (MeshCentral) no zip do servidor; instalador dos PCs (GPO) no zip do agente.
+mkdir -p "$OUT_SERVER/remoto" && cp "$REPO"/deploy/remoto/*-meshcentral.ps1 "$OUT_SERVER/remoto/"
+mkdir -p "$OUT_AGENT/remoto" && cp "$REPO"/deploy/remoto/*-remoto.ps1 "$OUT_AGENT/remoto/"
 
 if [[ "$HAS_ZIP" == "1" ]]; then
   step "Compactando"

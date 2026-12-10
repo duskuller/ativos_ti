@@ -13,6 +13,9 @@ namespace NetMap.Server.Endpoints;
 public static class RemoteEndpoints
 {
     public const string EnrollPath = "/api/remote/enroll";
+    public const string AgentPath = "/api/remote/agent";
+    private static readonly HttpClient MeshHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromMinutes(2) };
+    private static HttpClient? _meshHttpTrusting;
     private const string NotConfigured = "Acesso remoto não configurado neste servidor.";
     private const string MeshDown = "Acesso remoto indisponível: o serviço de acesso remoto do servidor não respondeu.";
     private static readonly DeviceCategory[] Computers = [DeviceCategory.Desktop, DeviceCategory.Notebook, DeviceCategory.Server];
@@ -51,6 +54,45 @@ public static class RemoteEndpoints
             req = req with { Ips = req.Ips?.Where(i => i is { Length: > 0 and <= 45 }).Take(32).ToArray() };
             try { return Results.Ok(await remote.EnrollAsync(db, tenantId.Value, req, ct)); }
             catch (MeshUnavailableException) { return Results.Json(new EnrollResult(false, MeshDown), statusCode: 503); }
+        }).RequireRateLimiting("collector");
+
+        // Download do agente pelo próprio Ativos TI: o PC confia neste endereço; o MeshCentral usa certificado próprio.
+        // Revalida a chave e o cadastro antes de entregar o executável (já com o grupo da empresa embutido).
+        app.MapPost(AgentPath, async (HttpContext http, AppDb db, RemoteService remote, CancellationToken ct) =>
+        {
+            var key = http.Request.Headers["X-Remote-Key"].ToString();
+            if (string.IsNullOrWhiteSpace(key) || key.Length > 200) return Results.Unauthorized();
+            var hash = Keys.Hash(key.Trim());
+            var tenantId = await db.Tenants.Where(t => t.RemoteKeyHash == hash).Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct);
+            if (tenantId is null) return Results.Unauthorized();
+            http.Items[Claims.Tenant] = tenantId.Value;
+            if (!usable) return Results.Json(new EnrollResult(false, NotConfigured), statusCode: 503);
+            EnrollRequest? req;
+            try { req = await http.Request.ReadFromJsonAsync<EnrollRequest>(JsonDefaults.Options, ct); }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or BadHttpRequestException)
+            { return Results.BadRequest(new { error = "JSON inválido." }); }
+            if (req is null || InventoryService.ValidateHost(req.Hostname) is not null) return Results.BadRequest(new { error = "Computador inválido." });
+            req = req with { Ips = req.Ips?.Where(i => i is { Length: > 0 and <= 45 }).Take(32).ToArray() };
+            try
+            {
+                var r = await remote.EnrollAsync(db, tenantId.Value, req, ct);
+                if (!r.Install || r.AgentUrl is null) return Results.Json(r, statusCode: 403);
+                var internalBase = options.InternalUrl.Replace("wss://", "https://").Replace("ws://", "http://").TrimEnd('/');
+                var path = new Uri(r.AgentUrl).PathAndQuery;
+                var client = options.TrustAnyCertificate
+                    ? _meshHttpTrusting ??= new HttpClient(new SocketsHttpHandler
+                    {
+                        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                        SslOptions = { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+                    }) { Timeout = TimeSpan.FromMinutes(2) }
+                    : MeshHttp;
+                var resp = await client.GetAsync(internalBase + path, HttpCompletionOption.ResponseHeadersRead, ct);
+                if (!resp.IsSuccessStatusCode) return Results.Json(new EnrollResult(false, MeshDown), statusCode: 503);
+                http.Response.RegisterForDispose(resp);
+                return Results.Stream(await resp.Content.ReadAsStreamAsync(ct), "application/octet-stream", "AtivosTI-AcessoRemoto.exe");
+            }
+            catch (Exception e) when (e is MeshUnavailableException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            { return Results.Json(new EnrollResult(false, MeshDown), statusCode: 503); }
         }).RequireRateLimiting("collector");
 
         var admin = app.MapGroup("/api/remote").RequireAuthorization("admin");

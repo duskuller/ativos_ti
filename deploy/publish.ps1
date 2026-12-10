@@ -85,6 +85,10 @@ Copy-Item (Join-Path $repo 'deploy/agent/uninstall-agent.ps1') $outAgent -Force
 # Coletor de SO/atualizacoes (vai em cada PC; ver docs/instalacao/11-coletor-atualizacoes.md)
 New-Item -ItemType Directory -Force -Path (Join-Path $outAgent 'coletor') | Out-Null
 Copy-Item (Join-Path $repo 'deploy/coletor/*.ps1') (Join-Path $outAgent 'coletor') -Force
+# Acesso remoto: servidor (MeshCentral) no zip do servidor; instalador dos PCs (GPO) no zip do agente.
+New-Item -ItemType Directory -Force -Path (Join-Path $outServer 'remoto'), (Join-Path $outAgent 'remoto') | Out-Null
+Copy-Item (Join-Path $repo 'deploy/remoto/*-meshcentral.ps1') (Join-Path $outServer 'remoto') -Force
+Copy-Item (Join-Path $repo 'deploy/remoto/*-remoto.ps1') (Join-Path $outAgent 'remoto') -Force
 
 Step 'Compactando'
 $zipServer = Join-Path $out 'AtivosTI-Servidor.zip'
