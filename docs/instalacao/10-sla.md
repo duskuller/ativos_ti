@@ -87,6 +87,15 @@ conforme o prazo é consumido; o anel fica **verde** até 75% do prazo e **laran
 **vermelho** e um anel interno mostra quanto já passou (até mais uma volta). Ao lado aparece *"vence em …"* ou *"estourou há …"* e
 quanto do prazo já foi usado. O relógio se atualiza sozinho a cada 30 segundos.
 
+## Exportar para Excel ou CSV
+
+O botão **Exportar** (ao lado de *Versão para imprimir*) gera o relatório do período escolhido:
+
+- **Excel (.xlsx)** — um arquivo com uma aba para cada parte: *Resumo*, *Incidentes*, *Abertos agora*, *Filiais*,
+  *Operadoras* e *Quedas de link*. Durações em minutos (números), prontas para somar ou fazer gráfico.
+- **CSV** — uma parte por arquivo: incidentes do período, disponibilidade das filiais, operadoras ou quedas de link
+  (esta última é a que se anexa ao pedido de desconto à operadora).
+
 ## Versão para imprimir (PDF)
 
 Clique em **Versão para imprimir**. O navegador abre a impressão com o logotipo e o nome da empresa, sem o menu. Em *Destino* escolha **Salvar como PDF**. Serve para anexar à reunião da diretoria ou a um pedido de desconto à operadora.

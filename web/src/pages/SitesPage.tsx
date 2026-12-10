@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, errorMessage, type CepInfo, type DeviceDto, type GeocodeResult, type ProviderDto, type SiteDto, type SiteInput } from '../api';
+import { ExportMenu } from '../components/ExportMenu';
 import { Icon } from '../components/Icon';
 import { LocationPicker } from '../components/map/LocationPicker';
 import { StatusBadge } from '../components/StatusBadge';
 import { Check, Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
+import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
 import { linkSummary, providerLookup, sortLinks } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
@@ -20,6 +22,18 @@ export function SitesPage() {
   const linksOf = (s: SiteDto) => (devices.data ?? []).filter((d) => d.siteId === s.id && d.isGateway);
   /** "Vivo + Claro" (operadoras dos links, principal primeiro, sem repetir). */
   const providerNames = (s: SiteDto) => [...new Set(sortLinks(linksOf(s)).map((d) => providerName(d.linkProviderId)).filter((n): n is string => !!n))].join(' + ');
+
+  /** Planilha das filiais (com os links de cada uma). */
+  function sheet(): Sheet {
+    const list = [...(sites ?? [])].sort((a, b) => Number(b.isHeadquarters) - Number(a.isHeadquarters) || a.name.localeCompare(b.name));
+    return {
+      name: 'Filiais',
+      headers: ['Filial', 'Matriz', 'Cidade', 'UF', 'Endereço', 'Latitude', 'Longitude', 'Equipamentos', 'Operadoras', 'Links'],
+      rows: list.map((s) => [s.name, yesNo(s.isHeadquarters), s.city, s.state, s.address, s.latitude, s.longitude, s.deviceCount,
+        providerNames(s) || null,
+        sortLinks(linksOf(s)).map((d) => `${d.name} (${linkSummary(d, providerName(d.linkProviderId))})`).join(' | ') || null]),
+    };
+  }
 
   async function remove(s: SiteDto) {
     if (!confirm(`Excluir a filial "${s.name}"? Os equipamentos dela também serão removidos.`)) return;
@@ -36,7 +50,13 @@ export function SitesPage() {
       <PageHeader
         title="Filiais"
         subtitle="Matriz e filiais que aparecem no mapa."
-        actions={<button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Nova filial</button>}
+        actions={<>
+          <ExportMenu disabled={!sites?.length} options={[
+            { label: 'Excel (.xlsx)', hint: 'Planilha com todas as filiais', run: () => exportSheets('filiais', [sheet()], 'xlsx') },
+            { label: 'CSV', hint: 'Texto separado por ";" (abre no Excel)', run: () => exportSheets('filiais', [sheet()], 'csv') },
+          ]} />
+          <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Nova filial</button>
+        </>}
       />
       {error && <ErrorBox error={error} onRetry={reload} />}
       {providers.error && <ErrorBox error={`Não foi possível carregar as operadoras: ${providers.error}`} onRetry={providers.reload} />}

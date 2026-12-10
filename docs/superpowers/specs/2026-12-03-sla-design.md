@@ -95,6 +95,7 @@ sem monitoramento (não inventa verde).
   6 meses; tabela por nível), **Incidentes** (abertos com cronômetro do prazo e lista do período), **Filiais**
   (disponibilidade × meta, queda permitida restante), **Operadoras** (operadoras com link monitorado ou incidente no período:
   disponibilidade por link, quedas, tempo médio de reparo, fora do prazo, contato/contrato e lista para cobrança).
+- **Exportar**: Excel (.xlsx, uma aba por parte do relatório) ou CSV (uma parte), gerado no navegador a partir do relatório já carregado (`web/src/lib/slaExport.ts`).
 - Seletor de período no topo (presets + de/até). **Versão para imprimir**: CSS de impressão, uma página A4
   com o logotipo e o nome da empresa, sem menu.
 - **Configurações → SLA**: prazos por nível, modo de contagem e horário comercial, fuso horário, meta de

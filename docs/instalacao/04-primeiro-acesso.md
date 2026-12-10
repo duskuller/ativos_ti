@@ -136,6 +136,19 @@ A coluna **Links** mostra quantos links usam a operadora. **Excluir** uma operad
 
 ---
 
+## Exportar para Excel ou CSV
+
+Nas telas **Filiais** e **Equipamentos** há o botão **Exportar** (canto superior direito):
+
+- **Excel (.xlsx)** — planilha pronta, com cabeçalho e filtro em cada coluna.
+- **CSV** — texto separado por `;`, que o Excel em português abre com dois cliques.
+
+Em **Equipamentos** sai exatamente a lista que está na tela: use os filtros (filial, tipo, situação, busca) antes de
+exportar. A comunidade SNMP **não** vai para o arquivo. Em **Filiais** saem todas as filiais com cidade, UF, endereço,
+coordenadas, quantidade de equipamentos e os links (operadora, papel, circuito, velocidade).
+
+---
+
 ## Nome e logotipo da empresa
 
 **Configurações** → **Empresa**: altere o nome e envie o logotipo (PNG, JPG ou WebP, até 512 KB). Ele aparece no topo

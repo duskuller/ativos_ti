@@ -3,12 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorMessage, type DeviceDto, type DeviceStatus } from '../api';
 import { DeviceForm } from '../components/DeviceForm';
+import { ExportMenu } from '../components/ExportMenu';
 import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, Switch } from '../components/ui';
 import { QuickAddDevice } from '../components/QuickAddDevice';
 import { TypePicker } from '../components/TypePicker';
-import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, linkTag, providerLookup } from '../lib/labels';
+import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
+import { fmtDateTime } from '../lib/format';
+import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, LINK_ROLE_LABELS, METHOD_LABELS, linkTag, providerLookup } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 
 export function DevicesPage() {
@@ -53,6 +56,23 @@ export function DevicesPage() {
       .filter((d) => !t || [d.name, d.ip, d.sector ?? '', d.siteName].some((v) => v.toLowerCase().includes(t)))
       .sort((a, b) => a.siteName.localeCompare(b.siteName) || a.name.localeCompare(b.name));
   }, [devices.data, siteId, category, status, text]);
+
+  /** Planilha dos equipamentos visíveis (respeita os filtros). A comunidade SNMP não vai para o arquivo. */
+  function sheet(): Sheet {
+    return {
+      name: 'Equipamentos',
+      headers: ['Filial', 'Equipamento', 'Setor', 'Tipo', 'Endereço IP / nome', 'Verificação', 'Porta TCP', 'Crítico', 'Ativo',
+        'Monitorado', 'Situação', 'Motivo', 'Desde', 'Latência (ms)', 'Perda (%)', 'SNMP', 'Pode ficar desligado',
+        'Link da filial', 'Operadora', 'Papel do link', 'Circuito', 'Velocidade (Mb)'],
+      rows: filtered.map((d) => [d.siteName, d.name, d.sector, groupName(d.groupId) ?? CATEGORY_LABELS[d.category], d.ip,
+        METHOD_LABELS[d.method] ?? d.method, d.tcpPort, yesNo(d.isCritical), yesNo(d.enabled), yesNo(d.monitored),
+        DEVICE_STATUS_LABELS[d.status] ?? d.status, d.reason, d.since ? fmtDateTime(d.since) : null, d.latencyMs, d.lossPercent,
+        yesNo(d.snmpEnabled), yesNo(d.mayBeOff), yesNo(d.isGateway),
+        d.isGateway ? providerName(d.linkProviderId) ?? null : null,
+        d.isGateway ? LINK_ROLE_LABELS[d.linkRole ?? 'Primary'] : null,
+        d.isGateway ? d.circuitId ?? null : null, d.isGateway ? d.bandwidthMbps ?? null : null]),
+    };
+  }
 
   // Seleção para "Mudar tipo" (vale só para as linhas visíveis com os filtros atuais).
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -114,6 +134,10 @@ export function DevicesPage() {
         title="Equipamentos"
         subtitle="Tudo o que o agente verifica a cada 5 segundos."
         actions={<>
+          <ExportMenu disabled={!filtered.length} options={[
+            { label: 'Excel (.xlsx)', hint: `${filtered.length} equipamento(s) da lista (com os filtros)`, run: () => exportSheets('equipamentos', [sheet()], 'xlsx') },
+            { label: 'CSV', hint: 'Texto separado por ";" (abre no Excel)', run: () => exportSheets('equipamentos', [sheet()], 'csv') },
+          ]} />
           <Link className={`btn btn-secondary${noSites ? ' disabled' : ''}`} to={`/cadastro/equipamentos/procurar${siteId ? `?filial=${siteId}` : ''}`}><Icon name="radar" size={16} /> Procurar na rede</Link>
           <button className="btn btn-primary" onClick={() => setEditing('new')} disabled={!!noSites}><Icon name="plus" size={16} /> Novo equipamento</button>
         </>}

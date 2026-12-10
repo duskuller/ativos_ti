@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { api, type SlaIncidentRow, type SlaMonthRow, type SlaProviderRow, type SlaReport } from '../api';
 import { useAuth } from '../auth';
 import { Icon } from '../components/Icon';
+import { ExportMenu } from '../components/ExportMenu';
 import { DeadlineClock } from '../components/sla/DeadlineClock';
 import { Gauge } from '../components/sla/Gauge';
 import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui';
@@ -16,6 +17,8 @@ import {
   availTone, clockZone, deadlineUsed, dueText, fmtDay, fmtMinutes, fmtMonth, fmtPct, fmtTarget, fmtUsed, isoDate, onTimePercent,
   periodLabel, periodRange, type PeriodKey,
 } from '../lib/sla';
+import { exportSheets } from '../lib/exportFile';
+import { slaSheets, type SlaSheetKey } from '../lib/slaExport';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
 import '../styles/sla.css';
@@ -51,6 +54,8 @@ export function SlaPage() {
   // Instante em que o relatório chegou: base dos relógios do prazo entre uma carga e outra.
   const fetchedAt = useMemo(() => Date.now(), [report]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = periodLabel(range.from, range.to);
+  const fileBase = `sla-${range.from}-a-${range.to}`;
+  const exportCsv = (key: SlaSheetKey) => report && exportSheets(`${fileBase}-${key}`, [slaSheets(report, label)[key]], 'csv', false);
 
   return (
     <div className="page sla-page">
@@ -60,6 +65,17 @@ export function SlaPage() {
         subtitle={<>Prazos de atendimento dos incidentes e disponibilidade das filiais · <b>{label}</b></>}
         actions={<>
           {isAdmin && <Link to="/configuracoes/sla" className="btn btn-secondary"><Icon name="settings" size={15} /> Metas</Link>}
+          <ExportMenu disabled={!report} options={[
+            { label: 'Excel (.xlsx)', hint: 'Resumo, incidentes, filiais, operadoras e quedas de link (uma aba cada)', run: () => {
+              if (!report) return;
+              const s = slaSheets(report, label);
+              exportSheets(fileBase, [s.resumo, s.incidentes, s.abertos, s.filiais, s.operadoras, s.quedas], 'xlsx', false);
+            } },
+            { label: 'CSV — Incidentes do período', run: () => exportCsv('incidentes') },
+            { label: 'CSV — Disponibilidade das filiais', run: () => exportCsv('filiais') },
+            { label: 'CSV — Operadoras', run: () => exportCsv('operadoras') },
+            { label: 'CSV — Quedas de link', hint: 'Para cobrar a operadora', run: () => exportCsv('quedas') },
+          ]} />
           <button className="btn btn-secondary" onClick={() => window.print()} disabled={!report}><Icon name="printer" size={15} /> Versão para imprimir</button>
         </>}
       />
