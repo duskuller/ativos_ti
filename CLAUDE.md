@@ -13,6 +13,8 @@ or Portuguese (existing code uses Portuguese comments — follow the file you ar
 
 ## Source of truth (read before changing behavior)
 
+- `docs/PENDENTES.md` — what the owner asked to keep for later (unreleased changes, next version). Read it at the start; update it when you release or when the owner asks you to "guardar na memória".
+
 - `docs/superpowers/specs/2026-11-30-netmap-monitoramento-design.md` — design: goals, non-goals, statuses,
   thresholds (5 s checks, 3 fails = Down, 2 OK = Up, agent offline after 90 s, 20 s alert grouping...).
 - `docs/api-contract.md` — REST/SignalR contract between server and web (and enums).
