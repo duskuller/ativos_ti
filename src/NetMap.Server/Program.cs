@@ -186,7 +186,10 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = StaticCache.CacheControlFor(c.Context.Request.Path.Value ?? "/"),
+});
 app.UseAuthentication();
 // Senha inicial/redefinida: até trocar, a API (fora de /api/auth) recusa a sessão — não depende só da tela.
 app.Use(async (ctx, next) =>
@@ -231,6 +234,7 @@ app.MapFallback(async ctx =>
         return;
     }
     ctx.Response.ContentType = "text/html; charset=utf-8";
+    ctx.Response.Headers.CacheControl = StaticCache.NoCache;
     await ctx.Response.SendFileAsync(index);
 });
 

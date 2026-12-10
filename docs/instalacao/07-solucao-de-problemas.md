@@ -291,3 +291,23 @@ porque é de onde já vêm os quadros do mapa) e o ponto sai no endereço exato.
 - **PC "Offline" mas está ligado**: o PC precisa alcançar o servidor na porta **4430** (firewall entre filial e matriz).
 - **A aba abre com aviso de certificado**: normal sem certificado; rode `install-meshcentral.ps1 -CertificateThumbprint ...`.
 
+## Atualizei o servidor, mas continua a tela antiga
+
+Sinais: não aparece **"Versão X.Y.Z"** no menu embaixo do nome da empresa, ou faltam botões/colunas que a versão nova
+trouxe (ex.: **Exportar**, colunas **SO**/**Atualizações**, **Acesso remoto**).
+
+1. **Confira a versão realmente instalada** no servidor (PowerShell):
+
+   ```powershell
+   (Get-Item C:\AtivosTI\server\AtivosTI.Server.dll).VersionInfo.ProductVersion
+   ```
+
+2. **Se mostrar a versão antiga**, a atualização não copiou os arquivos. O motivo mais comum é rodar o
+   `install-iis.ps1` que já está em `C:\AtivosTI\server` (a cópia instalada) ou de uma pasta onde o zip novo não foi
+   extraído. Extraia o **AtivosTI-Servidor.zip novo** numa pasta nova (ex.: `C:\Temp\AtivosTI-Servidor-novo`),
+   clique com o botão direito no zip → Propriedades → **Desbloquear** antes de extrair, e rode o `install-iis.ps1`
+   de dentro dela. No fim o script mostra a versão instalada.
+3. **Se mostrar a versão nova**, é o navegador guardando a tela antiga: aperte **Ctrl+F5** na página do Ativos TI
+   (nas TVs, recarregue a página). A partir da versão 1.1.7 o servidor avisa o navegador para sempre conferir se há
+   tela nova, então isso não deve se repetir.
+

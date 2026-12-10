@@ -1,6 +1,12 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.6 (2026-12-10)
+## Última versão gerada: 1.1.7 (2026-12-10)
+1.1.7 = tudo da 1.1.6 + correção "atualizei e continua a tela antiga": o servidor manda o navegador sempre conferir a
+página principal (index.html no-cache, /assets imutáveis) e o `install-iis.ps1` mostra a versão instalada e avisa em
+vermelho quando não copiou nada (rodado de dentro de C:\AtivosTI\server ou sem o pacote). A 1.1.6 foi entregue ao dono
+mas não chegou a subir no servidor dele.
+
+Conteúdo acumulado desde a 1.1.5:
 - Filiais: total de filiais no fim da lista.
 - Equipamentos: colunas **SO** e **Atualizações pendentes** + coletor de atualizações (`deploy/coletor`, guia 11).
 - **Acesso remoto** (MeshCentral por trás, AES-256, GPO só em PCs cadastrados): coluna + botão Conectar em Equipamentos,

@@ -191,6 +191,13 @@ O script **não sobrescreve** esse arquivo quando você roda de novo.
 
    O site mostra "em atualização" por alguns segundos, os arquivos são trocados, a configuração é mantida
    e as mudanças no banco são aplicadas automaticamente.
+4. No fim, o script mostra **"Versão instalada: X.Y.Z"**. Confira se é a versão nova. Se aparecer em vermelho
+   **"NENHUM ARQUIVO FOI ATUALIZADO"**, você rodou o script da pasta errada (por exemplo, de dentro de
+   `C:\AtivosTI\server`): extraia o zip novo numa pasta nova e rode de lá.
+5. Abra o Ativos TI e aperte **Ctrl+F5** uma vez. A versão aparece no menu, embaixo do nome da empresa.
+
+> **Importante:** não rode o `install-iis.ps1` que fica dentro de `C:\AtivosTI\server` para atualizar — essa é a
+> cópia já instalada. Use sempre o da pasta onde você extraiu o zip **novo**.
 
 ## Ativar HTTPS no IIS (recomendado)
 

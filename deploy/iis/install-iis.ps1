@@ -90,6 +90,14 @@ function Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Ok([string]$msg) { Write-Host "    [OK] $msg" -ForegroundColor Green }
 function Info([string]$msg) { Write-Host "    $msg" }
 function Warn([string]$msg) { Write-Host "    [ATENCAO] $msg" -ForegroundColor Yellow }
+# Versao do Ativos TI de um AtivosTI.Server.dll (ex.: 1.1.6), ou $null se nao existir.
+function Get-AtivosTIVersion([string]$dll) {
+    if (-not (Test-Path $dll)) { return $null }
+    $v = (Get-Item $dll).VersionInfo.ProductVersion
+    if (-not $v) { $v = (Get-Item $dll).VersionInfo.FileVersion }
+    return ($v -split '\+')[0]
+}
+$semAtualizar = $false
 
 function Read-Secret([string]$prompt) {
     $secure = Read-Host -Prompt $prompt -AsSecureString
@@ -207,17 +215,22 @@ if ($PackagePath -and (Test-Path $PackagePath)) {
 $fullInstall = [IO.Path]::GetFullPath($InstallPath).TrimEnd('\')
 if (-not $source -or -not (Test-Path (Join-Path $source 'AtivosTI.Server.dll'))) {
     if (Test-Path (Join-Path $InstallPath 'AtivosTI.Server.dll')) {
-        Warn 'Pacote nao encontrado (AtivosTI.Server.dll). Mantendo os arquivos ja instalados.'
+        Warn "Pacote nao encontrado em '$PackagePath' (falta AtivosTI.Server.dll). Os arquivos NAO serao atualizados."
+        $semAtualizar = $true
         $source = $null
     } else {
         throw "Nao encontrei AtivosTI.Server.dll em '$PackagePath'. Extraia o AtivosTI-Servidor.zip e rode o script de dentro da pasta, ou use -PackagePath."
     }
 } elseif ([IO.Path]::GetFullPath($source).TrimEnd('\') -ieq $fullInstall) {
-    Ok 'Os arquivos ja estao na pasta de instalacao.'
+    Warn "Voce rodou o script de dentro de '$InstallPath' (a copia ja instalada): os arquivos NAO serao atualizados."
+    Warn 'Para atualizar: extraia o AtivosTI-Servidor.zip NOVO em outra pasta (ex.: C:\Temp\AtivosTI-Servidor-novo) e rode o install-iis.ps1 de la.'
+    $semAtualizar = $true
     $source = $null
 }
 
+$versaoAnterior = Get-AtivosTIVersion (Join-Path $InstallPath 'AtivosTI.Server.dll')
 if ($source) {
+    Info "Versao do pacote: $(Get-AtivosTIVersion (Join-Path $source 'AtivosTI.Server.dll')) | instalada antes: $(if ($versaoAnterior) { $versaoAnterior } else { 'nenhuma' })"
     # app_offline.htm faz o IIS parar o app e soltar os arquivos
     $offline = Join-Path $InstallPath 'app_offline.htm'
     Write-Utf8NoBom $offline '<html><body style="font-family:sans-serif;background:#111;color:#eee"><h2>Ativos TI em atualizacao. Volta em instantes...</h2></body></html>'
@@ -449,10 +462,17 @@ if ($healthy) {
     Write-Host '==================================================' -ForegroundColor Green
     Write-Host ' Ativos TI instalado e respondendo!' -ForegroundColor Green
     Write-Host "  Endereco: $PublicUrl" -ForegroundColor Green
+    Write-Host "  Versao instalada: $(Get-AtivosTIVersion (Join-Path $InstallPath 'AtivosTI.Server.dll'))" -ForegroundColor Green
+    Write-Host '  Se o navegador ainda mostrar a tela antiga: Ctrl+F5 na pagina do Ativos TI.' -ForegroundColor Green
     Write-Host '  Login: o e-mail/senha de administrador informados na instalacao' -ForegroundColor Green
     Write-Host '  (no primeiro login o Ativos TI pede para trocar a senha)' -ForegroundColor Green
     Write-Host '  Proximo passo: instalar o agente (docs/instalacao/03-instalar-agente.md)' -ForegroundColor Green
     Write-Host '==================================================' -ForegroundColor Green
+    if ($semAtualizar) {
+        Write-Host ''
+        Write-Host " ATENCAO: NENHUM ARQUIVO FOI ATUALIZADO. Continua a versao $versaoAnterior." -ForegroundColor Red
+        Write-Host ' Extraia o AtivosTI-Servidor.zip novo numa pasta nova e rode o install-iis.ps1 de dentro dela.' -ForegroundColor Red
+    }
 } else {
     Write-Host ' O site nao respondeu 200 em /healthz.' -ForegroundColor Red
     Write-Host ' Veja docs/instalacao/07-solucao-de-problemas.md (erros 500.30 / 502.5).' -ForegroundColor Red
