@@ -20,6 +20,7 @@ import { SitesPage } from './pages/SitesPage';
 import { SlaPage } from './pages/SlaPage';
 import { ProvidersPage } from './pages/ProvidersPage';
 import { CollectorSettingsPage } from './pages/CollectorSettingsPage';
+import { RemoteSettingsPage } from './pages/RemoteSettingsPage';
 import { DeviceUpdatesPage } from './pages/DeviceUpdatesPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
@@ -49,6 +50,7 @@ export function App() {
         <Route path="/configuracoes/sla" element={<RequireAdmin><SlaSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/operadoras" element={<RequireAdmin><ProvidersPage /></RequireAdmin>} />
         <Route path="/configuracoes/coletor" element={<RequireAdmin><CollectorSettingsPage /></RequireAdmin>} />
+        <Route path="/configuracoes/acesso-remoto" element={<RequireAdmin><RemoteSettingsPage /></RequireAdmin>} />
         <Route path="/cadastro/equipamentos/:id/atualizacoes" element={<RequireAdmin><DeviceUpdatesPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>

@@ -22,6 +22,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/configuracoes/sla', label: 'SLA', icon: 'clock', sub: true },
   { to: '/configuracoes/operadoras', label: 'Operadoras', icon: 'wifi', sub: true },
   { to: '/configuracoes/coletor', label: 'Coletor de atualizações', icon: 'download', sub: true },
+  { to: '/configuracoes/acesso-remoto', label: 'Acesso remoto', icon: 'lock', sub: true },
 ];
 
 export function AdminLayout() {

@@ -159,6 +159,7 @@ export interface DeviceDto {
   linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
   /** SO e atualizações pendentes (coletor no PC). */
   inventory?: InventorySummary | null;
+  remote?: RemoteSummary | null;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
@@ -376,3 +377,18 @@ export interface SlaSettings {
   /** Meta de % no prazo, 50–100 (padrão 90). */
   onTimeTargetPercent?: number | null;
 }
+
+// ---------- Acesso remoto ----------
+export interface RemoteSummary { online: boolean; loggedUser: string | null; lastSeenAt: string | null; inUseBy: string | null }
+export interface RemoteSettings { promptUser: boolean; allowFiles: boolean }
+export interface RemoteStatus {
+  enabled: boolean; problem: string | null; configured: boolean; keyPrefix: string | null; keyCreatedAt: string | null;
+  serverUrl: string; meshUrl: string | null; installed: number; online: number; computers: number; unlinked: number;
+  settings: RemoteSettings | null;
+}
+export type RemoteSessionResult = 'Requested' | 'Active' | 'Accepted' | 'Refused' | 'Ended' | 'Failed';
+export interface RemoteSessionView {
+  id: string; startedAt: string; endedAt: string | null; userName: string; deviceName: string; deviceId: string | null;
+  pcUser: string | null; result: RemoteSessionResult;
+}
+export interface RemoteNodeView { id: string; hostname: string; ips: string[]; online: boolean; loggedUser: string | null; lastSeenAt: string | null }

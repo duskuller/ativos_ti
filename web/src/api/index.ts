@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus,
+  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, RemoteStatus, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
 export * from './types';
@@ -59,6 +59,14 @@ export const api = {
     newKey: () => request<{ key: string }>('/api/collector/key', { method: 'POST' }),
     unlinked: () => request<UnlinkedMachine[]>('/api/inventory/unlinked'),
     removeMachine: (id: string) => request<void>(`/api/inventory/${id}`, { method: 'DELETE' }),
+  },
+  remote: {
+    get: () => request<RemoteStatus>('/api/remote'),
+    newKey: () => request<{ key: string }>('/api/remote/key', { method: 'POST' }),
+    saveSettings: (s: RemoteSettings) => request<{ warning: string | null }>('/api/remote/settings', { method: 'PUT', body: JSON.stringify(s) }),
+    session: (deviceId: string) => request<{ url: string }>(`/api/remote/devices/${deviceId}/session`, { method: 'POST' }),
+    sessions: () => request<RemoteSessionView[]>('/api/remote/sessions'),
+    unlinked: () => request<RemoteNodeView[]>('/api/remote/unlinked'),
   },
   devices: {
     list: (siteId?: string) =>

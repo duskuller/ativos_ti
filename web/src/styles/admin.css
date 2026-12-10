@@ -528,3 +528,14 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
   .updates-table th:nth-child(4) { width: 120px; }
   .updates-table td:first-child { overflow-wrap: anywhere; }
 }
+/* Acesso remoto */
+.remote-cell { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.btn-go { background: var(--ok-ink); border-color: var(--ok-ink); color: #fff; }
+.btn-go:hover:not(:disabled) { background: var(--ok-deep); border-color: var(--ok-deep); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; }
+.dot-ok { background: var(--ok); }
+.dot-off { background: var(--unknown); }
+.remote-rules .opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.remote-rules .opt:last-child { border-bottom: 0; }
+.remote-rules .opt-text { flex: 1; }
+.remote-rules .opt-fixed { font-size: 12px; color: var(--muted); white-space: nowrap; }

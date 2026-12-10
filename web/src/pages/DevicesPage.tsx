@@ -12,6 +12,7 @@ import { TypePicker } from '../components/TypePicker';
 import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
 import { fmtDateTime } from '../lib/format';
 import { updatesCell } from '../lib/inventory';
+import { openRemoteSession, remoteCell } from '../lib/remote';
 import { CATEGORY_LABELS, CATEGORY_ORDER, DEVICE_STATUS_LABELS, LINK_ROLE_LABELS, METHOD_LABELS, linkTag, providerLookup } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 import { useNow } from '../lib/useNow';
@@ -28,6 +29,10 @@ export function DevicesPage() {
   const providerName = providerLookup(providers.data);
   const [editing, setEditing] = useState<DeviceDto | 'new' | null>(null);
   const now = useNow(60_000);
+  // Acesso remoto: a coluna só aparece quando o servidor tem o MeshCentral configurado.
+  const remoteStatus = useAsync(() => api.remote.get().catch(() => null));
+  const remoteOn = remoteStatus.data?.enabled === true;
+  const [connecting, setConnecting] = useState<string | null>(null);
 
   const siteId = params.get('unidade') ?? '';
   const category = params.get('categoria') ?? '';
@@ -71,7 +76,8 @@ export function DevicesPage() {
       headers: ['Filial', 'Equipamento', 'Setor', 'Tipo', 'Endereço IP / nome', 'Verificação', 'Porta TCP', 'Crítico', 'Ativo',
         'Monitorado', 'Situação', 'Motivo', 'Desde', 'Latência (ms)', 'Perda (%)', 'SNMP', 'Pode ficar desligado',
         'Link da filial', 'Operadora', 'Papel do link', 'Circuito', 'Velocidade (Mb)',
-        'SO', 'Build do SO', 'Atualizações pendentes', 'De segurança', 'Programas desatualizados', 'Reinício pendente', 'Última coleta'],
+        'SO', 'Build do SO', 'Atualizações pendentes', 'De segurança', 'Programas desatualizados', 'Reinício pendente', 'Última coleta',
+        ...(remoteOn ? ['Acesso remoto'] : [])],
       rows: filtered.map((d) => [d.siteName, d.name, d.sector, groupName(d.groupId) ?? CATEGORY_LABELS[d.category], d.ip,
         METHOD_LABELS[d.method] ?? d.method, d.tcpPort, yesNo(d.isCritical), yesNo(d.enabled), yesNo(d.monitored),
         DEVICE_STATUS_LABELS[d.status] ?? d.status, d.reason, d.since ? fmtDateTime(d.since) : null, d.latencyMs, d.lossPercent,
@@ -81,7 +87,8 @@ export function DevicesPage() {
         d.isGateway ? d.circuitId ?? null : null, d.isGateway ? d.bandwidthMbps ?? null : null,
         d.inventory?.os ?? null, d.inventory?.osBuild ?? null, d.inventory?.pending ?? null, d.inventory?.security ?? null,
         d.inventory ? (d.inventory.appsAvailable ? d.inventory.apps : null) : null,
-        d.inventory ? yesNo(d.inventory.rebootPending) : null, d.inventory ? fmtDateTime(d.inventory.collectedAt) : null]),
+        d.inventory ? yesNo(d.inventory.rebootPending) : null, d.inventory ? fmtDateTime(d.inventory.collectedAt) : null,
+        ...(remoteOn ? [remoteCell(d.category, d.remote, now).text] : [])]),
     };
   }
 
@@ -124,6 +131,18 @@ export function DevicesPage() {
     } catch (e) {
       devices.setData((list) => list && list.map((x) => (x.id === d.id ? { ...x, enabled: d.enabled } : x)));
       setRowError({ id: d.id, msg: errorMessage(e) });
+    }
+  }
+
+  async function connect(d: DeviceDto) {
+    setRowError(null);
+    setConnecting(d.id);
+    try {
+      await openRemoteSession(() => api.remote.session(d.id));
+    } catch (e) {
+      setRowError({ id: d.id, msg: errorMessage(e) });
+    } finally {
+      setConnecting(null);
     }
   }
 
@@ -203,7 +222,7 @@ export function DevicesPage() {
         <div className="table-wrap">
           <table className="table cards-sm devices-table">
             <thead>
-              <tr><th className="cell-check"><input type="checkbox" checked={allVisibleSelected} onChange={(e) => toggleAll(e.target.checked)} aria-label="Selecionar todos os equipamentos da lista" /></th><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th title="Sistema operacional (coletor instalado no computador)">SO</th><th title="Atualizações pendentes de Windows, Office, drivers e programas">Atualizações</th><th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
+              <tr><th className="cell-check"><input type="checkbox" checked={allVisibleSelected} onChange={(e) => toggleAll(e.target.checked)} aria-label="Selecionar todos os equipamentos da lista" /></th><th>Monitorar</th><th>Status</th><th>Equipamento</th><th>IP</th><th>Filial / Setor</th><th>Categoria</th><th title="Sistema operacional (coletor instalado no computador)">SO</th><th title="Atualizações pendentes de Windows, Office, drivers e programas">Atualizações</th>{remoteOn && <th title="Acessar a tela do computador pelo navegador">Acesso remoto</th>}<th>Motivo / latência</th><th><span className="sr-only">Ações</span></th></tr>
             </thead>
             <tbody>
               {filtered.map((d) => (
@@ -235,6 +254,24 @@ export function DevicesPage() {
                         : <span className="muted" title={c.hint}>—</span>;
                     })()}
                   </td>
+                  {remoteOn && (
+                    <td data-label="Acesso remoto">
+                      {(() => {
+                        const c = remoteCell(d.category, d.remote, now);
+                        if (c.kind === 'connect') return (
+                          <div className="remote-cell">
+                            <button className="btn btn-go btn-sm" disabled={connecting === d.id} onClick={() => connect(d)}
+                              aria-label={`Conectar em ${d.name}`}>
+                              <Icon name="externalLink" size={14} /> {connecting === d.id ? 'Abrindo…' : 'Conectar'}
+                            </button>
+                            <span className="muted small"><span className="dot dot-ok" /> {c.text}</span>
+                          </div>);
+                        if (c.kind === 'inuse') return <span className="tone-text-warn small strong"><Icon name="eye" size={14} /> {c.text}</span>;
+                        if (c.kind === 'offline') return <span className="muted small"><span className="dot dot-off" /> {c.text}</span>;
+                        return <span className="muted small">{c.text}</span>;
+                      })()}
+                    </td>
+                  )}
                   <td className={d.enabled && d.reason && d.status !== 'Up' ? `reason-cell tone-text-${d.status === 'Down' ? 'down' : d.status === 'Degraded' ? 'warn' : 'unknown'}` : 'muted'}>
                     {!d.enabled ? 'Monitoramento pausado' : d.reason ?? (d.latencyMs != null ? `${Math.round(d.latencyMs)} ms` : '')}
                   </td>
@@ -245,7 +282,7 @@ export function DevicesPage() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={11} className="muted center">
+                <tr><td colSpan={remoteOn ? 12 : 11} className="muted center">
                   Nenhum equipamento com esses filtros.{' '}
                   <button className="btn-link" onClick={() => setParams(new URLSearchParams(), { replace: true })}>Limpar filtros</button>
                 </td></tr>
