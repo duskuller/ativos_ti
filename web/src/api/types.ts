@@ -214,7 +214,9 @@ export interface AgentDto {
 export interface AgentCreated { id: string; name: string; key: string }
 
 // ---- Geolocalização ----
-export interface GeocodeResult { label: string; lat: number; lon: number }
+export interface GeocodeResult { label: string; lat: number; lon: number; city?: string | null; state?: string | null }
+/** Endereço de um CEP (ViaCEP). */
+export interface CepInfo { cep: string; street: string | null; district: string | null; city: string; state: string }
 
 // ---- Zabbix ----
 export interface ZabbixGroup {
@@ -249,7 +251,9 @@ export interface OutagesResponse {
 export interface Settings { tenantName: string; tvUrl: string }
 
 // ---- Logotipo / marca ----
-export interface Branding { name: string | null; logoVersion: number | null }
+export interface Branding { name: string | null; logoVersion: number | null;
+  /** true na instalação do IIS: esconde o link "código-fonte". */
+  hideSourceLink?: boolean }
 
 // ---- Usuários ----
 export type UserSource = 'Local' | 'Directory';

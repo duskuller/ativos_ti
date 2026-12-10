@@ -483,3 +483,4 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .source-link { display: block; margin: 8px 12px 2px; font-size: 11px; color: var(--text-3, #8e8e93); text-decoration: none; }
 .source-link:hover { text-decoration: underline; }
 .source-link-login { text-align: center; margin-top: 16px; }
+.cep-note { margin: -6px 0 12px; }

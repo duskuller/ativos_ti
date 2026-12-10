@@ -269,11 +269,12 @@ public static class AdminEndpoints
         });
 
         // Nome e logo da empresa: público para a tela de login (só quando há uma única empresa) e para quem está logado.
-        app.MapGet("/api/branding", async (AppDb db, ClaimsPrincipal u) =>
+        // hideSourceLink: na instalação do IIS da empresa o link "código-fonte" não aparece (pedido do dono).
+        app.MapGet("/api/branding", async (AppDb db, ClaimsPrincipal u, LicenseState lic) =>
         {
             var t = await BrandingTenantAsync(db, u);
-            return t is null ? Results.Ok(new { name = (string?)null, logoVersion = (long?)null })
-                : Results.Ok(new { name = t.Name, logoVersion = t.LogoUpdatedAt?.ToUnixTimeSeconds() });
+            return t is null ? Results.Ok(new { name = (string?)null, logoVersion = (long?)null, hideSourceLink = lic.Enforced })
+                : Results.Ok(new { name = t.Name, logoVersion = t.LogoUpdatedAt?.ToUnixTimeSeconds(), hideSourceLink = lic.Enforced });
         });
 
         app.MapGet("/api/branding/logo", async (AppDb db, ClaimsPrincipal u, HttpContext http) =>

@@ -1,7 +1,7 @@
 // Layout das telas de administração: barra lateral + conteúdo.
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
-import { BrandMark } from '../lib/branding';
+import { BrandMark, useBranding } from '../lib/branding';
 import { Icon, type IconName } from './Icon';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -25,6 +25,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
 
 export function AdminLayout() {
   const { me, logout } = useAuth();
+  const brand = useBranding();
   const navigate = useNavigate();
   const isAdmin = me?.role === 'Admin';
 
@@ -62,7 +63,7 @@ export function AdminLayout() {
             <Icon name="logout" size={18} />
             <span>Sair</span>
           </button>
-          <a className="source-link" href="https://github.com/duskuller/ativos_ti" target="_blank" rel="noopener noreferrer" title="Licença AGPL-3.0">Software livre · código-fonte</a>
+          {!brand.hideSourceLink && <a className="source-link" href="https://github.com/duskuller/ativos_ti" target="_blank" rel="noopener noreferrer" title="Licença AGPL-3.0">Software livre · código-fonte</a>}
         </div>
       </aside>
       <div className="admin-content">

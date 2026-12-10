@@ -79,8 +79,8 @@ Menu **Filiais** → **Nova filial**:
 | Campo | Exemplo | Observação |
 |---|---|---|
 | Nome | `Filial Recife` | Como vai aparecer no painel. |
-| Cidade / UF | `Recife` / `PE` | |
-| Endereço | `Av. Boa Viagem, 1000` ou só o CEP | Use **Localizar** para achar no mapa. |
+| CEP ou endereço | `50030-230` ou `Av. Boa Viagem, 1000, Recife` | Com o **CEP completo**, Cidade, UF e o ponto no mapa são preenchidos sozinhos. Com endereço, clique em **Localizar** (também preenche Cidade/UF). |
+| Cidade / UF | `Recife` / `PE` | Preenchidas pelo CEP; dá para corrigir à mão. |
 | Localização no mapa | — | Se a busca não achar, **clique no mapa** no lugar certo. |
 | É a matriz | marcado só na matriz | As linhas do mapa saem da matriz para as filiais. |
 

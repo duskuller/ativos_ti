@@ -385,6 +385,11 @@ public static class ManagementEndpoints
         admin.MapGet("/geocode", (string q, Geocoder geo, CancellationToken ct) =>
             geo.SearchAsync(q.Length > 200 ? q[..200] : q, ct)).RequireRateLimiting("outbound");
 
+        // CEP → rua, bairro, cidade e UF (preenche o cadastro da filial sozinho).
+        admin.MapGet("/cep/{cep}", async (string cep, Geocoder geo, CancellationToken ct) =>
+            await geo.CepAsync(cep, ct) is { } info ? Results.Ok(info) : Results.NotFound(new { error = "CEP não encontrado." }))
+            .RequireRateLimiting("outbound");
+
         // ---------- Zabbix ----------
         admin.MapPost("/zabbix/preview", async (ZabbixPreviewInput input, AppDb db, ZabbixClient zabbix, CancellationToken ct) =>
         {

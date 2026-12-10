@@ -7,7 +7,7 @@ import type {
   Branding, BulkDevice, BulkResult, DirectorySettings, DirectorySettingsView, DirectoryTestResult, ScanView,
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
-  DeviceInput, GeocodeResult, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
+  DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   ZabbixImportResult, ZabbixPreview,
 } from './types';
 
@@ -124,6 +124,7 @@ export const api = {
   },
 
   geocode: (q: string) => request<GeocodeResult[]>(`/api/geocode?q=${encodeURIComponent(q)}`),
+  cep: (cep: string) => request<CepInfo>(`/api/cep/${encodeURIComponent(cep)}`),
 
   zabbix: {
     preview: (url: string, token: string) =>

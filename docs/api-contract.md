@@ -166,7 +166,7 @@ fora dos grupos → `403 {error}`. AD fora do ar → `503 {error}`. Usuário des
 
 ## Logotipo e nome da empresa
 - `POST /api/settings/logo` (multipart, campo `file`: PNG, JPG ou WebP, até 512 KB) → `{ logoVersion }` | `400 {error}`; `DELETE /api/settings/logo` → `204`
-- `GET /api/branding` (público) → `{ name: string|null; logoVersion: number|null }` (sem login: só quando há uma única empresa)
+- `GET /api/branding` (público) → `{ name: string|null; logoVersion: number|null; hideSourceLink: boolean }` (`hideSourceLink` = true só na instalação do IIS: a interface esconde o link "código-fonte") (sem login: só quando há uma única empresa)
 - `GET /api/branding/logo` → a imagem (404 se não houver). Use `?v=<logoVersion>` na URL para atualizar o cache.
 - Nome: `PUT /api/settings` `{tenantName}` (já existente).
 
@@ -251,7 +251,8 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
 - `DELETE /api/agents/{id}` → `204`
 
 ## Geolocalização
-- `GET /api/geocode?q=` (endereço ou CEP) → `{ label: string; lat: number; lon: number }[]`
+- `GET /api/geocode?q=` (endereço ou CEP) → `{ label: string; lat: number; lon: number; city?: string|null; state?: string|null }[]` (`state` = UF de 2 letras; com CEP, cidade/UF vêm do ViaCEP)
+- `GET /api/cep/{cep}` (admin, `8 dígitos`, com ou sem traço/ponto) → `{ cep: "49010-000"; street: string|null; district: string|null; city: string; state: string }` | `404 {error}` (não encontrado/CEP inválido). Usado no cadastro de filial para preencher Cidade/UF sozinho.
 
 ## Importação do Zabbix
 - `POST /api/zabbix/preview` `{url, token}` →

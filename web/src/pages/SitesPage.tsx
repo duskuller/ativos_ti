@@ -1,7 +1,7 @@
 // Cadastro de filiais (filiais/matriz) com geolocalização por endereço/CEP ou clique no mapa.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, errorMessage, type DeviceDto, type GeocodeResult, type ProviderDto, type SiteDto, type SiteInput } from '../api';
+import { api, ApiError, errorMessage, type CepInfo, type DeviceDto, type GeocodeResult, type ProviderDto, type SiteDto, type SiteInput } from '../api';
 import { Icon } from '../components/Icon';
 import { LocationPicker } from '../components/map/LocationPicker';
 import { StatusBadge } from '../components/StatusBadge';
@@ -132,6 +132,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   const [results, setResults] = useState<GeocodeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [geoFail, setGeoFail] = useState(false);
+  const [cepNote, setCepNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const lastCep = useRef<string | null>(cepDigits(site?.address ?? ''));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const devices = useAsync<DeviceDto[]>(() => (site ? api.devices.list(site.id) : Promise.resolve([])), [site?.id]);
@@ -141,13 +143,41 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
 
   const set = <K extends keyof SiteInput>(k: K, v: SiteInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setError(null); };
 
-  async function locate() {
-    if (!query.trim()) return;
+  // CEP completo digitado: busca cidade/UF sozinho (sem precisar clicar em Localizar) e já marca o mapa.
+  useEffect(() => {
+    const d = cepDigits(query);
+    if (!d || d === lastCep.current) return;
+    const t = window.setTimeout(() => { lastCep.current = d; void fromCep(d); }, 500);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  async function fromCep(d: string) {
+    setCepNote(null);
+    let c: CepInfo;
+    try {
+      c = await api.cep(d);
+    } catch (e) {
+      setCepNote({ ok: false, text: e instanceof ApiError && e.status === 404
+        ? 'CEP não encontrado. Confira os números ou preencha a cidade e a UF.'
+        : 'Não foi possível consultar o CEP agora (o servidor precisa de internet). Preencha a cidade e a UF.' });
+      return;
+    }
+    setForm((f) => ({
+      ...f, city: c.city, state: c.state,
+      address: f.address || [c.street, c.district, `${c.city} - ${c.state}`].filter(Boolean).join(', '),
+    }));
+    setCepNote({ ok: true, text: `CEP ${c.cep}: ${[c.street, c.district].filter(Boolean).join(', ') || c.city}. Cidade e UF preenchidas.` });
+    void locate(d);
+  }
+
+  async function locate(q: string = query) {
+    if (!q.trim()) return;
     setSearching(true);
     setGeoFail(false);
     setResults(null);
     try {
-      const r = await api.geocode(query.trim());
+      const r = await api.geocode(q.trim());
       if (r.length === 0) setGeoFail(true);
       else if (r.length === 1) pick(r[0]);
       else setResults(r);
@@ -160,7 +190,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   }
 
   function pick(r: GeocodeResult) {
-    setForm((f) => ({ ...f, latitude: r.lat, longitude: r.lon, address: f.address || r.label }));
+    // Cidade e UF vêm junto quando o serviço de mapas informa (preenche sozinho).
+    setForm((f) => ({ ...f, latitude: r.lat, longitude: r.lon, address: f.address || r.label, city: r.city || f.city, state: r.state || f.state }));
     setResults(null);
     setGeoFail(false);
   }
@@ -198,6 +229,24 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       <Field label="Nome da filial *">
         <input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Ex.: Filial Recife" maxLength={60} autoFocus />
       </Field>
+      <Field label="CEP ou endereço" help="Com o CEP completo, a cidade, a UF e o ponto no mapa são preenchidos sozinhos. Endereço: clique em Localizar.">
+        <div className="input-row">
+          <input
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setCepNote(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void locate(); } }}
+            placeholder="Ex.: 49010-000 ou Av. Ivo do Prado, 500, Aracaju"
+          />
+          <button type="button" className="btn btn-secondary" onClick={() => void locate()} disabled={searching}>
+            <Icon name="search" size={16} /> {searching ? 'Buscando…' : 'Localizar'}
+          </button>
+        </div>
+      </Field>
+      {cepNote && (
+        <div className={`small ${cepNote.ok ? 'ok-text' : 'warn-text'} cep-note`} role="status">
+          <Icon name={cepNote.ok ? 'checkCircle' : 'info'} size={13} /> {cepNote.text}
+        </div>
+      )}
       <div className="grid-2">
         <Field label="Cidade"><input value={form.city ?? ''} onChange={(e) => set('city', e.target.value)} /></Field>
         <Field label="UF"><input value={form.state ?? ''} maxLength={2} onChange={(e) => set('state', e.target.value.toUpperCase())} placeholder="PE" /></Field>
@@ -205,20 +254,7 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
       <Check label="É a matriz" help="As linhas do mapa saem da matriz para cada filial." checked={form.isHeadquarters} onChange={(v) => set('isHeadquarters', v)} />
 
       <h3 className="section-title">Localização no mapa</h3>
-      <p className="help section-help">Digite o CEP ou endereço e clique em <b>Localizar</b> — ou simplesmente <b>clique no mapa</b> no local da filial.</p>
-      <Field label="Endereço ou CEP">
-        <div className="input-row">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void locate(); } }}
-            placeholder="Ex.: 50030-230 ou Av. Boa Viagem, 1000, Recife"
-          />
-          <button type="button" className="btn btn-secondary" onClick={locate} disabled={searching}>
-            <Icon name="search" size={16} /> {searching ? 'Buscando…' : 'Localizar'}
-          </button>
-        </div>
-      </Field>
+      <p className="help section-help">O ponto é marcado pelo CEP/endereço acima — ou simplesmente <b>clique no mapa</b> no local da filial.</p>
       {geoFail && (
         <div className="alert alert-warn" role="status">
           <Icon name="pin" size={16} />
@@ -266,3 +302,8 @@ function SiteForm({ site, isFirst, onClose, onSaved }: {
   );
 }
 
+/** "49010-000", "49010000" ou "49.010-000" → "49010000"; outra coisa → null. */
+function cepDigits(v: string): string | null {
+  const m = /^\s*(\d{2})\.?(\d{3})-?(\d{3})\s*$/.exec(v);
+  return m ? m[1] + m[2] + m[3] : null;
+}
