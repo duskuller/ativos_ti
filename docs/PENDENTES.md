@@ -1,6 +1,10 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.11 (2026-12-11)
+## Última versão gerada: 1.1.12 (2026-12-11)
+1.1.12 = 1.1.11 + `instalar-pc.ps1` para logo no início com mensagem clara quando o PowerShell não está como
+administrador (antes o coletor falhava com "#requires" e o acesso remoto dizia "serviço não apareceu"); erro de
+gravação do log não aparece mais na tela. Testado pelo dono: coletor instalou no servidor ATAK-QA-WEB-01.
+
 1.1.11 = 1.1.10 + teste do dono num PC: política de execução da empresa (GPO) bloqueia scripts extraídos de zip baixado
 ("não está assinado digitalmente", mesmo com -ExecutionPolicy Bypass). Comando de teste da tela agora começa com
 `Get-ChildItem | Unblock-File;` e tem botão Copiar comando; instalar-pc.ps1 e install-coletor.ps1 desbloqueiam os
