@@ -108,6 +108,8 @@ Se houver firewall entre as filiais e o servidor, libere a **4430** de entrada n
 
 ## Problemas comuns
 
+- **Na instalação apareceu "O acesso remoto NAO foi instalado"**: corrija o que a mensagem acima dele diz e rode o
+  `install-iis.ps1` de novo (não precisa repetir `-AcessoRemoto`: ele tenta de novo sozinho).
 - **Coluna "Acesso remoto" não aparece**: o acesso remoto não foi instalado no servidor (rode `install-iis.ps1
   -AcessoRemoto`) ou o usuário não é administrador.
 - **"Acesso remoto indisponível: o serviço de acesso remoto do servidor não respondeu"**: no servidor, confira o serviço

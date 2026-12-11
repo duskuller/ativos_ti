@@ -39,7 +39,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $MeshVersion = '1.3.2'
-$NodeVersion = '22.12.0'
+# O MeshCentral 1.3.2 exige Node >= 22.21.1. Node mais antigo ja instalado e atualizado por cima (mesmo MSI).
+$NodeVersion = '22.23.5'
 $ServiceUser = 'ativosti-svc'
 $ServiceDisplay = 'Ativos TI - Acesso remoto (servidor)'
 $Ciphers = 'TLS_AES_256_GCM_SHA384:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384'
@@ -135,11 +136,20 @@ $PublicUrl = "https://${NomeServidor}:$Porta"
 $dataDir = Join-Path $Caminho 'meshcentral-data'
 $configFile = Join-Path $dataDir 'config.json'
 
+Step 'Parando o servico (se existir)'
+$svc = Get-Service | Where-Object { $_.Name -like 'meshcentral*' } | Select-Object -First 1
+if ($svc -and $svc.Status -eq 'Running') { Stop-Service $svc.Name -Force; Info "Parado: $($svc.Name)" }
+
 Step "Node.js $NodeVersion"
 $nodeExe = Join-Path $env:ProgramFiles 'nodejs\node.exe'
+$nodeAtual = $null
 if (Test-Path $nodeExe) {
-    Info ("Ja instalado: " + (& $nodeExe --version))
+    try { $nodeAtual = [version](((& $nodeExe --version) -replace '^v', '').Trim()) } catch { $nodeAtual = $null }
+}
+if ($nodeAtual -and $nodeAtual -ge [version]$NodeVersion) {
+    Info "Ja instalado: v$nodeAtual"
 } else {
+    if ($nodeAtual) { Info "Versao instalada (v$nodeAtual) e antiga para o MeshCentral: atualizando para v$NodeVersion." }
     $msi = Join-Path $env:TEMP "node-v$NodeVersion-x64.msi"
     $base = "https://nodejs.org/dist/v$NodeVersion"
     Info "Baixando $base/node-v$NodeVersion-x64.msi"
@@ -149,14 +159,14 @@ if (Test-Path $nodeExe) {
     $actual = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower()
     if (-not $expected -or $actual -ne $expected.Trim().ToLower()) { throw 'Instalador do Node.js com SHA-256 diferente do publicado. Abortado.' }
     $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
-    if ($p.ExitCode -ne 0) { throw "Falha ao instalar o Node.js (codigo $($p.ExitCode))." }
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "Falha ao instalar o Node.js (codigo $($p.ExitCode))." }
     Remove-Item $msi -Force
 }
 $npm = Join-Path $env:ProgramFiles 'nodejs\npm.cmd'
-
-Step 'Parando o servico (se existir)'
-$svc = Get-Service | Where-Object { $_.Name -like 'meshcentral*' } | Select-Object -First 1
-if ($svc -and $svc.Status -eq 'Running') { Stop-Service $svc.Name -Force; Info "Parado: $($svc.Name)" }
+# O MeshCentral chama 'node' pelo nome ao criar o servico: garante a pasta do Node no PATH desta janela
+# (um PowerShell aberto antes da instalacao do Node nao enxerga o PATH novo).
+$nodeDir = Split-Path $nodeExe -Parent
+if (-not (($env:Path -split ';') -contains $nodeDir)) { $env:Path = "$nodeDir;$env:Path" }
 
 Step "MeshCentral $MeshVersion em $Caminho"
 New-Item -ItemType Directory -Force -Path $Caminho, $dataDir | Out-Null

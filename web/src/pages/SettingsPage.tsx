@@ -71,6 +71,9 @@ export function SettingsPage() {
             <Link to="/configuracoes/active-directory" className="list-link"><Icon name="network" size={18} /><span><b>Active Directory</b><small>Entrar com o usuário e a senha da rede</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/sla" className="list-link"><Icon name="clock" size={18} /><span><b>SLA</b><small>Prazos dos incidentes, meta de disponibilidade e relatório mensal</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/operadoras" className="list-link"><Icon name="wifi" size={18} /><span><b>Operadoras</b><small>Operadoras dos links: suporte, contrato e prazo de reparo</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/computadores" className="list-link"><Icon name="server" size={18} /><span><b>Computadores (GPO)</b><small>Uma chave e uma GPO instalam o coletor (SO e atualizações) e o acesso remoto nos PCs</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/coletor" className="list-link"><Icon name="download" size={18} /><span><b>Coletor de atualizações</b><small>Computadores que enviam SO e atualizações pendentes</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/acesso-remoto" className="list-link"><Icon name="lock" size={18} /><span><b>Acesso remoto</b><small>Regras, histórico e computadores com o agente de acesso remoto</small></span><Icon name="chevronRight" size={16} /></Link>
           </section>
 
           <MonitoringSection />

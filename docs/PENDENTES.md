@@ -1,6 +1,12 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.9 (2026-12-11)
+## Última versão gerada: 1.1.10 (2026-12-11)
+1.1.10 = 1.1.9 + correções do primeiro uso no servidor do dono:
+- `install-meshcentral.ps1`: Node.js 22.23.5 (MeshCentral 1.3.2 exige >= 22.21.1; o servidor tinha 22.12.0 e é
+  atualizado por cima) e pasta do Node no PATH (erro "'node' não é reconhecido" ao criar o serviço).
+- Menu lateral rola em telas baixas (os últimos itens de Configurações ficavam escondidos) e a página Configurações
+  ganhou os atalhos Computadores (GPO), Coletor de atualizações e Acesso remoto.
+
 1.1.9 = 1.1.8 + instalação simplificada pedida pelo dono ("uma forma mais simples e única"):
 - Servidor: `install-iis.ps1 -AcessoRemoto` instala o MeshCentral junto (nome = site); depois atualiza sozinho a cada versão.
 - PCs: uma chave `atp_` (Configurações → Computadores (GPO)), um script `computadores\instalar-pc.ps1` (coletor + acesso

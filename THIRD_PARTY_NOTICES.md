@@ -29,7 +29,7 @@ SOFTWARE.
 ## MeshCentral e Node.js (acesso remoto, baixados na instalação)
 
 O acesso remoto usa o **MeshCentral** 1.3.2 (Ylian Saint-Hilaire e colaboradores, licença **Apache-2.0**,
-https://github.com/Ylianst/MeshCentral) e o **Node.js** 22.12.0 (licença MIT, https://nodejs.org). Eles **não vêm
+https://github.com/Ylianst/MeshCentral) e o **Node.js** 22.23.5 (licença MIT, https://nodejs.org). Eles **não vêm
 dentro dos pacotes** do Ativos TI: o script `deploy/remoto/install-meshcentral.ps1` baixa as versões oficiais (npm e
 nodejs.org) no servidor, na hora da instalação. O agente instalado nos PCs ("Ativos TI - Acesso remoto") é o agente do
 MeshCentral (Apache-2.0) com nome personalizado.
