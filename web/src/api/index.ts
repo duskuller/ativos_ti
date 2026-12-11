@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, RemoteStatus, RemoteSettings, RemoteSessionView, RemoteNodeView,
+  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
 export * from './types';
@@ -54,6 +54,10 @@ export const api = {
   },
 
   /** Coletor de SO/atualizações (Configurações → Coletor de atualizações). */
+  pcs: {
+    get: () => request<PcStatus>('/api/pcs'),
+    newKey: () => request<{ key: string }>('/api/pcs/key', { method: 'POST' }),
+  },
   collector: {
     get: () => request<CollectorStatus>('/api/collector'),
     newKey: () => request<{ key: string }>('/api/collector/key', { method: 'POST' }),

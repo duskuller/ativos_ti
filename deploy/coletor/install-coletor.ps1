@@ -65,7 +65,7 @@ if (-not $Key) {
 $ServerUrl = $ServerUrl.Trim().TrimEnd('/')
 $Key = $Key.Trim()
 if ($ServerUrl -notmatch '^https?://') { throw 'ServerUrl precisa comecar com http:// ou https://' }
-if ($Key -notmatch '^atc_[0-9a-f]{48}$') { Warn 'A chave nao parece uma chave do coletor (comeca com atc_). Confira em Configuracoes > Coletor de atualizacoes.' }
+if ($Key -notmatch '^at[cp]_[0-9a-f]{48}$') { Warn 'A chave nao parece uma chave do Ativos TI (comeca com atp_). Confira em Configuracoes > Computadores (GPO).' }
 
 Step "Copiando o coletor para $InstallPath"
 New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null

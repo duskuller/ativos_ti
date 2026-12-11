@@ -28,7 +28,7 @@ Tempo estimado: 30 a 45 minutos.
 | Este servidor → controlador de domínio | TCP **389** (LDAP) ou **636** (LDAPS) | Só se for usar login pelo Active Directory ([guia 9](09-usuarios-e-ad.md)) |
 | Este servidor → internet | TCP 587 / 443 | Avisos por e-mail, Teams e Telegram; busca de endereço |
 | Este servidor → Zabbix | TCP 80/443 | Só durante a importação |
-| Computadores e técnicos → este servidor | TCP **4430** | Só se instalar o acesso remoto ([guia 12](12-acesso-remoto.md)); o script dele libera no firewall e cria o serviço **Ativos TI - Acesso remoto (servidor)** |
+| Computadores e técnicos → este servidor | TCP **4430** | Só se instalar o acesso remoto (`install-iis.ps1 -AcessoRemoto`, [guia 13](13-computadores-gpo.md)); o script libera no firewall e cria o serviço **Ativos TI - Acesso remoto (servidor)** |
 
 ## Antes de começar
 
@@ -195,6 +195,10 @@ O script **não sobrescreve** esse arquivo quando você roda de novo.
    **"NENHUM ARQUIVO FOI ATUALIZADO"**, você rodou o script da pasta errada (por exemplo, de dentro de
    `C:\AtivosTI\server`): extraia o zip novo numa pasta nova e rode de lá.
 5. Abra o Ativos TI e aperte **Ctrl+F5** uma vez. A versão aparece no menu, embaixo do nome da empresa.
+
+> **Acesso remoto:** para instalar o acesso remoto junto (botão **Conectar** em Equipamentos), acrescente
+> `-AcessoRemoto` uma vez (`-NomeAcessoRemoto nome.com.ponto` se o nome do site não servir). Depois disso, cada
+> atualização atualiza o acesso remoto também. Detalhes no [guia 13](13-computadores-gpo.md).
 
 > **Importante:** não rode o `install-iis.ps1` que fica dentro de `C:\AtivosTI\server` para atualizar — essa é a
 > cópia já instalada. Use sempre o da pasta onde você extraiu o zip **novo**.

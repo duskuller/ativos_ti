@@ -158,7 +158,15 @@ Admin:
 - `GET /api/inventory/unlinked` → `{ id; hostname; domain; ips; os; pending; collectedAt }[]` (PCs sem equipamento correspondente)
 - `DELETE /api/inventory/{id}` (some da lista; volta na próxima coleta se o coletor continuar instalado)
 - `GET /api/collector` → `{ configured; keyPrefix; keyCreatedAt; serverUrl; machines; last24h; unlinked }`
-- `POST /api/collector/key` → `{ key }` (`atc_` + 48 hex; mostrada uma vez; trocar invalida a anterior)
+- `POST /api/collector/key` → `{ key }` (`atc_` + 48 hex; mostrada uma vez; trocar invalida a anterior) — legado; a tela usa `/api/pcs/key`
+
+## Computadores (Configurações → Computadores (GPO)) — Admin
+Uma chave só para o coletor e o acesso remoto: `atp_` + 48 hex, gravada (mesmo hash) em `Tenant.CollectorKeyHash` e
+`Tenant.RemoteKeyHash`, então vale em `X-Collector-Key` e em `X-Remote-Key`. Gerar invalida as chaves antigas `atc_`/`atr_`.
+Script único dos PCs: `deploy/computadores/instalar-pc.ps1` (chama `install-coletor.ps1` e `install-remoto.ps1`).
+- `GET /api/pcs` → `{ configured /* chave atp_ em uso nos dois */; keyPrefix; keyCreatedAt; serverUrl; oldKeys /* há chave atc_/atr_ */;
+  computers; collecting /* coletas nas últimas 24 h */; collectorUnlinked; remoteEnabled; remoteInstalled; remoteOnline }`
+- `POST /api/pcs/key` → `{ key }` (mostrada uma vez)
 
 ## Acesso remoto (Configurações → Acesso remoto) — MeshCentral por trás
 Ligado só com `Remote:Enabled|PublicUrl|InternalUrl|LoginKeyHex` válidos (escritos por `deploy/remoto/install-meshcentral.ps1`).
@@ -174,7 +182,7 @@ Admin:
 - `GET /api/remote` → `{ enabled; problem: string|null; configured; keyPrefix; keyCreatedAt; serverUrl; meshUrl; installed; online;
   computers /* Desktop+Notebook+Server */; unlinked; settings: { promptUser; allowFiles } | null }` (com `enabled:false` o resto vem vazio)
 - Com o recurso desligado as rotas abaixo respondem 404 "Acesso remoto não configurado neste servidor."
-- `POST /api/remote/key` → `{ key }` (`atr_` + 48 hex; mostrada uma vez)
+- `POST /api/remote/key` → `{ key }` (`atr_` + 48 hex; mostrada uma vez) — legado; a tela usa `/api/pcs/key`
 - `PUT /api/remote/settings` `{ promptUser, allowFiles }` → `{ warning: string|null }` (salva mesmo com o MeshCentral fora; a
   faixa vermelha é sempre ligada e não tem campo)
 - `POST /api/remote/devices/{id}/session` → `{ url }` (abrir em nova aba; login de uso único válido por 60 s). 409 `{error}`:

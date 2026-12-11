@@ -1,4 +1,4 @@
-// Configurações → Acesso remoto: chave dos PCs (GPO), regras de acesso, histórico e computadores sem cadastro.
+// Configurações → Acesso remoto: regras de acesso, histórico e computadores sem cadastro. Chave/GPO: Configurações → Computadores.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage, type RemoteSettings } from '../api';
@@ -18,20 +18,9 @@ export function RemoteSettingsPage() {
   const sessions = useAsync(() => (on ? api.remote.sessions() : Promise.resolve([])), [on]);
   const unlinked = useAsync(() => (on ? api.remote.unlinked() : Promise.resolve([])), [on]);
   const [rules, setRules] = useState<RemoteSettings | null>(null);
-  const [newKey, setNewKey] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'warn' | 'down'; text: string } | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => { if (status.data?.settings) setRules(status.data.settings); }, [status.data]);
-
-  async function generate() {
-    if (status.data?.configured && !confirm('Trocar a chave do acesso remoto? Computadores que ainda não instalaram o agente vão precisar da chave nova na GPO. Os já instalados continuam funcionando.')) return;
-    setBusy(true); setMsg(null);
-    try { setNewKey((await api.remote.newKey()).key); setCopied(false); await status.reload(); }
-    catch (e) { setMsg({ tone: 'down', text: errorMessage(e) }); }
-    finally { setBusy(false); }
-  }
 
   async function save(next: RemoteSettings) {
     setRules(next); setMsg(null);
@@ -39,10 +28,6 @@ export function RemoteSettingsPage() {
       const r = await api.remote.saveSettings(next);
       setMsg(r.warning ? { tone: 'warn', text: r.warning } : { tone: 'ok', text: 'Regras salvas.' });
     } catch (e) { setMsg({ tone: 'down', text: errorMessage(e) }); await status.reload(); }
-  }
-
-  async function copy(text: string) {
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* sem permissão: o texto está visível */ }
   }
 
   const s = status.data;
@@ -53,16 +38,13 @@ export function RemoteSettingsPage() {
     <div className="page">
       <PageHeader title="Acesso remoto" subtitle="Conectar na tela dos computadores pelo navegador, com criptografia AES-256." />
       <EmptyState icon="lock" title="O acesso remoto ainda não foi instalado neste servidor">
-        <p>No servidor do Ativos TI, rode como administrador o <b>install-meshcentral.ps1</b> (pasta <b>remoto</b> do AtivosTI-Servidor.zip).
-          Ele instala o serviço de acesso remoto e liga esta tela. Passo a passo no guia <b>12 · Acesso remoto</b>.</p>
+        <p>No servidor do Ativos TI, como administrador, rode o instalador de sempre com a opção <b>-AcessoRemoto</b>:{' '}
+          <code>{'powershell -ExecutionPolicy Bypass -File .\\install-iis.ps1 -AcessoRemoto'}</code> (dentro da pasta onde você extraiu o AtivosTI-Servidor.zip).
+          Depois, a GPO de <Link to="/configuracoes/computadores">Computadores</Link> instala o agente nos PCs. Passo a passo no guia <b>12 · Acesso remoto</b>.</p>
         {s.problem && <p className="muted small">Situação: {s.problem}</p>}
       </EmptyState>
     </div>
   );
-
-  const keyText = newKey ?? 'atr_COLE-A-CHAVE-AQUI';
-  const gpo = `-NoProfile -ExecutionPolicy Bypass -File \\\\servidor\\AtivosTI\\remoto\\install-remoto.ps1 -ServerUrl ${s.serverUrl} -Key ${keyText}`;
-  const one = `powershell -ExecutionPolicy Bypass -File .\\install-remoto.ps1 -ServerUrl ${s.serverUrl} -Key ${keyText}`;
 
   return (
     <div className="page">
@@ -77,25 +59,10 @@ export function RemoteSettingsPage() {
       </div>
 
       <div className="panel updates-card">
-        <h3 className="section-title">1. Instalar nos computadores (GPO)</h3>
-        <p className="help">O instalador <b>pergunta ao Ativos TI</b> se o computador está cadastrado em Equipamentos (pelo IP ou pelo nome).
-          Se não estiver, ele não instala nada. Assim, só máquinas cadastradas recebem o agente <b>"Ativos TI - Acesso remoto"</b>.</p>
-        {s.configured && !newKey && <p>Chave atual: <code>{s.keyPrefix}…</code> criada {s.keyCreatedAt ? fmtDateTime(s.keyCreatedAt) : ''}. Por segurança ela não é mostrada de novo.</p>}
-        {newKey && (
-          <div className="alert alert-ok" role="status">
-            <Icon name="key" size={16} />
-            <div className="collector-key">
-              <span>Copie agora — ela aparece só esta vez:</span>
-              <code>{newKey}</code>
-              <button className="btn btn-secondary btn-sm" onClick={() => copy(newKey)}><Icon name="copy" size={14} /> {copied ? 'Copiada' : 'Copiar'}</button>
-            </div>
-          </div>
-        )}
-        <button className="btn btn-primary" onClick={generate} disabled={busy}><Icon name="key" size={15} /> {busy ? 'Gerando…' : s.configured ? 'Trocar chave' : 'Gerar chave'}</button>
-        <p style={{ marginTop: 16 }}><b>GPO</b> (Configuração do Computador → Políticas → Configurações do Windows → Scripts → Inicialização, aba <b>Scripts</b>): script <code>powershell.exe</code> com os parâmetros</p>
-        <pre className="code-block">{gpo}</pre>
-        <p><b>Em um computador</b> (PowerShell como administrador, na pasta <b>remoto</b> do AtivosTI-Agente.zip):</p>
-        <pre className="code-block">{one}</pre>
+        <h3 className="section-title">1. Instalar nos computadores</h3>
+        <p className="help">A chave e a GPO ficam em <Link to="/configuracoes/computadores"><b>Configurações → Computadores (GPO)</b></Link>: a mesma GPO instala o coletor e o
+          acesso remoto. Só computadores <b>cadastrados em Equipamentos</b> recebem o agente "Ativos TI - Acesso remoto".</p>
+        {s.configured && <p className="muted small">Chave em uso: <code>{s.keyPrefix}…</code> criada {s.keyCreatedAt ? fmtDateTime(s.keyCreatedAt) : ''}.</p>}
         <p className="muted small">Os computadores e os técnicos precisam abrir <b>{s.meshUrl}</b> (porta do serviço de acesso remoto).</p>
       </div>
 

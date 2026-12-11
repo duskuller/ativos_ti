@@ -198,6 +198,12 @@ export interface InventoryView {
 export interface UnlinkedMachine { id: string; hostname: string; domain: string | null; ips: string[]; os: string | null; pending: number; collectedAt: string }
 export interface CollectorStatus { configured: boolean; keyPrefix: string | null; keyCreatedAt: string | null; serverUrl: string; machines: number; last24h: number; unlinked: number }
 
+/** Configurações → Computadores (GPO): chave única do coletor + acesso remoto. */
+export interface PcStatus {
+  configured: boolean; keyPrefix: string | null; keyCreatedAt: string | null; serverUrl: string; oldKeys: boolean;
+  computers: number; collecting: number; collectorUnlinked: number; remoteEnabled: boolean; remoteInstalled: number; remoteOnline: number;
+}
+
 // ---- Operadoras ----
 export interface ProviderDto {
   id: string; name: string; supportPhone: string | null; supportEmail: string | null; contractNumber: string | null;

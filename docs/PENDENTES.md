@@ -1,6 +1,11 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.8 (2026-12-11)
+## Última versão gerada: 1.1.9 (2026-12-11)
+1.1.9 = 1.1.8 + instalação simplificada pedida pelo dono ("uma forma mais simples e única"):
+- Servidor: `install-iis.ps1 -AcessoRemoto` instala o MeshCentral junto (nome = site); depois atualiza sozinho a cada versão.
+- PCs: uma chave `atp_` (Configurações → Computadores (GPO)), um script `computadores\instalar-pc.ps1` (coletor + acesso
+  remoto) e uma GPO. Chaves antigas `atc_`/`atr_` valem até gerar a nova. Guia 13.
+
 1.1.8 = 1.1.7 + correção do erro 500.30 ao atualizar (servidor do dono, 1.1.2 → 1.1.7): a coluna Tenants.MeshGroupId
 já existia sem a migração registrada. As migrações ColetorAtualizacoes/AcessoRemoto agora são "IF NOT EXISTS"
 (teste MigrationUpgradeTests) e o install-iis.ps1 mostra o erro do Windows quando o site não sobe.
@@ -18,8 +23,8 @@ Conteúdo acumulado desde a 1.1.5:
 
 ## A conferir no ambiente do dono (ainda não testado em Windows real)
 - Coletor de atualizações: testar em 1–2 PCs antes de ligar a GPO.
-- Acesso remoto: `install-meshcentral.ps1` no servidor Windows (Node.js + serviço) e `install-remoto.ps1` em 1–2 PCs
-  antes da GPO. Testado ponta a ponta só no Linux (servidor MeshCentral real + agente Linux).
+- Acesso remoto: `install-iis.ps1 -AcessoRemoto` no servidor Windows (Node.js + serviço) e `instalar-pc.ps1
+  -ColetarAgora` em 1–2 PCs antes da GPO. Testado ponta a ponta só no Linux (servidor MeshCentral real + agente Linux).
 
 ## Próxima versão
 (nada pendente)

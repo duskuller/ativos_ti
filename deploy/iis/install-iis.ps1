@@ -81,7 +81,14 @@ param(
     # Para o "Default Web Site" se ele estiver usando a mesma porta/nome
     [switch]$StopDefaultWebSite,
     # Nao tenta instalar recursos do IIS
-    [switch]$SkipFeatures
+    [switch]$SkipFeatures,
+
+    # Instala/atualiza junto o acesso remoto (MeshCentral, pasta remoto\ do pacote). So precisa na 1a vez:
+    # depois de instalado, cada atualizacao do Ativos TI atualiza o acesso remoto tambem.
+    [switch]$AcessoRemoto,
+    # Nome (com ponto) que os PCs usam para chegar no acesso remoto. Padrao: o nome do site (ex.: ativosti.empresa.com.br).
+    [string]$NomeAcessoRemoto = '',
+    [string]$CaminhoAcessoRemoto = 'C:\AtivosTI\remoto'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -457,6 +464,42 @@ for ($i = 1; $i -le 12; $i++) {
     Start-Sleep -Seconds 5
 }
 
+# ---------------------------------------------------------------- acesso remoto (opcional)
+$meshConfig = Join-Path $CaminhoAcessoRemoto 'meshcentral-data\config.json'
+$meshJaInstalado = Test-Path $meshConfig
+$remotoOk = $null
+if ($healthy -and ($AcessoRemoto -or $meshJaInstalado)) {
+    Step 'Acesso remoto (MeshCentral)'
+    $meshScript = Join-Path $InstallPath 'remoto\install-meshcentral.ps1'
+    $nome = $NomeAcessoRemoto
+    if (-not $nome -and $meshJaInstalado) {
+        try { $nome = (Get-Content $meshConfig -Raw | ConvertFrom-Json).settings.cert } catch { }
+    }
+    if (-not $nome) { $nome = $HostName }
+    if (-not (Test-Path $meshScript)) {
+        Warn "Nao encontrei $meshScript (pacote antigo?). Acesso remoto nao foi instalado."
+        $remotoOk = $false
+    } elseif (-not $nome -or $nome.IndexOf('.') -lt 0) {
+        Warn 'O acesso remoto precisa de um nome completo (com ponto) ou IP que os PCs alcancem.'
+        Warn 'Rode de novo com: -AcessoRemoto -NomeAcessoRemoto ativosti.suaempresa.com.br'
+        $remotoOk = $false
+    } else {
+        Info "Nome usado pelos PCs: $nome (porta 4430). Precisa de internet para baixar o Node.js e o MeshCentral."
+        $meshArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $meshScript, '-NomeServidor', $nome,
+            '-AtivosTIPath', $InstallPath, '-AppPoolName', $AppPoolName, '-Caminho', $CaminhoAcessoRemoto)
+        if ($CertificateThumbprint) { $meshArgs += @('-CertificateThumbprint', $CertificateThumbprint) }
+        & powershell.exe @meshArgs
+        $remotoOk = ($LASTEXITCODE -eq 0)
+        if ($remotoOk) { Ok 'Acesso remoto instalado/atualizado' }
+        else { Warn 'O acesso remoto NAO foi instalado (veja as mensagens acima). O resto do Ativos TI segue funcionando.' }
+        # O script do acesso remoto reinicia o pool: espera o site voltar.
+        for ($i = 1; $i -le 12; $i++) {
+            if ((Test-Url "http://localhost:$Port/healthz" $HostName) -eq 200) { break }
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
 Write-Host ''
 if ($healthy) {
     Write-Host '==================================================' -ForegroundColor Green
@@ -467,6 +510,8 @@ if ($healthy) {
     Write-Host '  Login: o e-mail/senha de administrador informados na instalacao' -ForegroundColor Green
     Write-Host '  (no primeiro login o Ativos TI pede para trocar a senha)' -ForegroundColor Green
     Write-Host '  Proximo passo: instalar o agente (docs/instalacao/03-instalar-agente.md)' -ForegroundColor Green
+    if ($remotoOk -eq $true) { Write-Host '  Acesso remoto: ligado (porta 4430).' -ForegroundColor Green }
+    Write-Host '  Computadores (SO, atualizacoes e acesso remoto): Configuracoes > Computadores (GPO).' -ForegroundColor Green
     Write-Host '==================================================' -ForegroundColor Green
     if ($semAtualizar) {
         Write-Host ''

@@ -1,5 +1,4 @@
-// Configurações → Coletor de atualizações: chave do coletor, como instalar nos PCs e máquinas sem cadastro.
-import { useState } from 'react';
+// Configurações → Coletor de atualizações: números e máquinas sem cadastro. Chave/GPO: Configurações → Computadores.
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '../api';
 import { Icon } from '../components/Icon';
@@ -12,41 +11,17 @@ export function CollectorSettingsPage() {
   const now = useNow(60_000);
   const status = useAsync(() => api.collector.get());
   const unlinked = useAsync(() => api.collector.unlinked());
-  const [newKey, setNewKey] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  async function generate() {
-    if (status.data?.configured && !confirm('Trocar a chave do coletor? Os computadores com a chave antiga param de enviar até você reinstalar o coletor neles com a chave nova.')) return;
-    setBusy(true); setError(null);
-    try {
-      const r = await api.collector.newKey();
-      setNewKey(r.key); setCopied(false);
-      await status.reload();
-    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
-  }
-
   async function removeMachine(id: string, host: string) {
     if (!confirm(`Remover "${host}" da lista? Se o coletor continuar instalado nela, ela volta na próxima coleta.`)) return;
     try { await api.collector.removeMachine(id); await unlinked.reload(); await status.reload(); } catch (e) { alert(errorMessage(e)); }
   }
 
   const s = status.data;
-  const url = s?.serverUrl ?? 'http://ativosti.suaempresa.local';
-  const keyText = newKey ?? 'atc_COLE-A-CHAVE-AQUI';
-  const command = `powershell -ExecutionPolicy Bypass -File .\\install-coletor.ps1 -ServerUrl ${url} -Key ${keyText} -ColetarAgora`;
-
-  async function copy(text: string) {
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* sem permissão: o texto está visível para copiar */ }
-  }
-
   return (
     <div className="page">
       <PageHeader title="Coletor de atualizações"
         subtitle="Mostra a versão do Windows e as atualizações pendentes (Windows, Office, drivers e programas) de cada computador, nas colunas SO e Atualizações de Equipamentos." />
       {status.error && <ErrorBox error={status.error} onRetry={status.reload} />}
-      {error && <ErrorBox error={error} />}
       {status.loading && !s && <Loading />}
 
       {s && (
@@ -58,41 +33,10 @@ export function CollectorSettingsPage() {
       )}
 
       <div className="panel updates-card">
-        <h3 className="section-title">1. Chave do coletor</h3>
-        <p className="help">A chave vai em todos os computadores. Ela é <b>diferente da chave do agente</b> e só serve para enviar SO e atualizações.</p>
-        {s?.configured && !newKey && (
-          <p>Chave atual: <code>{s.keyPrefix}…</code> criada {s.keyCreatedAt ? fmtDateTime(s.keyCreatedAt) : ''}. Por segurança ela não é mostrada de novo.</p>
-        )}
-        {newKey && (
-          <div className="alert alert-ok" role="status">
-            <Icon name="key" size={16} />
-            <div className="collector-key">
-              <span>Copie agora — ela aparece só esta vez:</span>
-              <code>{newKey}</code>
-              <button className="btn btn-secondary btn-sm" onClick={() => copy(newKey)}><Icon name="copy" size={14} /> {copied ? 'Copiada' : 'Copiar'}</button>
-            </div>
-          </div>
-        )}
-        <button className="btn btn-primary" onClick={generate} disabled={busy || !s}>
-          <Icon name="key" size={15} /> {busy ? 'Gerando…' : s?.configured ? 'Trocar chave' : 'Gerar chave'}
-        </button>
-      </div>
-
-      <div className="panel updates-card">
-        <h3 className="section-title">2. Instalar nos computadores</h3>
-        <p className="help">Os arquivos estão na pasta <b>coletor</b> do <b>AtivosTI-Agente.zip</b>. O coletor roda 1x por dia (entre 12h e 14h) e 15 minutos depois de ligar, sem atrapalhar o usuário.</p>
-        <p><b>Em um computador</b> (PowerShell como administrador, dentro da pasta coletor):</p>
-        <pre className="code-block">{command}</pre>
-        <p><b>Em todos de uma vez (GPO do domínio)</b>:</p>
-        <ol className="help-list">
-          <li>Copie a pasta <b>coletor</b> para um compartilhamento com leitura para <b>Computadores do domínio</b> (ex.: <code>\\servidor\AtivosTI\coletor</code>).</li>
-          <li>No <b>Gerenciamento de Política de Grupo</b>, crie uma GPO ligada à OU dos computadores.</li>
-          <li>Em <b>Configuração do Computador → Políticas → Configurações do Windows → Scripts → Inicialização</b>, aba <b>Scripts</b>, adicione o script <code>powershell.exe</code> com os parâmetros:
-            <pre className="code-block">{`-NoProfile -ExecutionPolicy Bypass -File \\\\servidor\\AtivosTI\\coletor\\install-coletor.ps1 -ServerUrl ${url} -Key ${keyText}`}</pre>
-          </li>
-          <li>Na próxima vez que cada computador ligar, o coletor é instalado e a máquina aparece aqui em até 15 minutos.</li>
-        </ol>
-        <p className="muted small">Os computadores precisam abrir <b>{url}</b>. O coletor também liga o <b>Microsoft Update</b> no Windows (para listar atualizações do Office). Para remover: <code>uninstall-coletor.ps1</code>.</p>
+        <h3 className="section-title">Instalar nos computadores</h3>
+        <p className="help">A chave e a GPO ficam em <Link to="/configuracoes/computadores"><b>Configurações → Computadores (GPO)</b></Link>: uma chave e uma GPO
+          instalam o coletor e o acesso remoto juntos. O coletor roda 1x por dia (entre 12h e 14h) e 15 minutos depois de ligar, sem atrapalhar o usuário.</p>
+        {s?.configured && <p className="muted small">Chave em uso: <code>{s.keyPrefix}…</code> criada {s.keyCreatedAt ? fmtDateTime(s.keyCreatedAt) : ''}.</p>}
       </div>
 
       <div className="panel updates-card">

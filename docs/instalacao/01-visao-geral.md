@@ -121,6 +121,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 8. [SLA de incidentes (prazos, relatório mensal para a diretoria)](10-sla.md)
 9. [Coletor de atualizações (SO e atualizações pendentes dos PCs)](11-coletor-atualizacoes.md)
 10. [Acesso remoto (conectar na tela dos computadores, instalação por GPO)](12-acesso-remoto.md)
+11. [Computadores: SO, atualizações e acesso remoto com uma GPO só](13-computadores-gpo.md)
 
 Se algo der errado: [Solução de problemas](07-solucao-de-problemas.md).
 Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VPS/SaaS](08-migrar-para-vps-saas.md).

@@ -26,8 +26,16 @@ desde que ele alcance o servidor na porta **4430**.
 
 ## 1. Instalar no servidor (uma vez)
 
-No **mesmo servidor do Ativos TI** (IIS), com o PowerShell **como administrador**, na pasta `remoto` que vem dentro do
-**AtivosTI-Servidor.zip**:
+O jeito simples: rode o instalador do Ativos TI com **`-AcessoRemoto`** (guia **13 · Computadores**, passo 1):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-iis.ps1 -AcessoRemoto
+```
+
+Ele instala o MeshCentral junto, usando o nome do site, e nas próximas atualizações atualiza o acesso remoto sozinho.
+
+Para opções avançadas, rode o script do acesso remoto direto, na pasta `remoto` do **AtivosTI-Servidor.zip**
+(como administrador):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-meshcentral.ps1 -NomeServidor ativosti.suaempresa.local
@@ -51,44 +59,20 @@ sozinho). Rodar de novo = **atualizar** (mantém os computadores já instalados)
 Essas duas regras (conectar sem ninguém logado e tempo de inatividade) **só mudam rodando o script de novo**; na tela do
 Ativos TI elas aparecem como "definidas na instalação".
 
-## 2. Gerar a chave
+## 2. Instalar nos computadores
 
-No Ativos TI: **Configurações → Acesso remoto → Gerar chave**. Copie a chave (começa com `atr_`) — ela aparece **uma vez
-só**. Ela só serve para instalar o agente de acesso remoto; não dá acesso a nenhuma tela.
+Siga o guia **13 · Computadores**: uma chave (`atp_`, em **Configurações → Computadores (GPO)**), o script
+`instalar-pc.ps1` e uma GPO — a mesma que instala o coletor de SO/atualizações.
 
-## 3. Instalar nos computadores
+O instalador **pergunta ao Ativos TI** se o computador está cadastrado (pelo nome ou pelo IP). Se não estiver, **não
+instala** o acesso remoto e só anota no log `C:\ProgramData\AtivosTI\Remoto\install.log`. Cadastre o PC em
+Equipamentos e ele instala na próxima vez que ligar. Em até 1 minuto depois de instalado, o PC aparece como **Online** na
+coluna **Acesso remoto** de Equipamentos.
 
-O instalador fica na pasta **remoto** do **AtivosTI-Agente.zip**. Ele **pergunta ao Ativos TI** se o computador está
-cadastrado (pelo nome ou pelo IP). Se não estiver, **não instala nada** e só anota no log
-`C:\ProgramData\AtivosTI\Remoto\install.log`. Cadastre o PC em Equipamentos e ele instala na próxima vez que ligar.
+Instalações antigas (pasta **remoto**, `install-remoto.ps1`, chave `atr_`) continuam funcionando até você gerar a chave
+nova em Computadores (GPO). Para remover de um PC: `desinstalar-pc.ps1` (ou `uninstall-remoto.ps1`).
 
-### Em todos de uma vez (GPO do domínio)
-
-1. Copie a pasta **remoto** para um compartilhamento que os computadores consigam ler — por exemplo
-   `\\servidor\AtivosTI\remoto`. Permissão de **leitura** para **Computadores do domínio** (*Domain Computers*).
-2. No **Gerenciamento de Política de Grupo**, crie uma GPO e ligue-a à OU dos computadores.
-3. Edite: **Configuração do Computador → Políticas → Configurações do Windows → Scripts (Inicialização/Desligamento)
-   → Inicialização → aba Scripts → Adicionar**:
-   - **Nome do script:** `powershell.exe`
-   - **Parâmetros:**
-     `-NoProfile -ExecutionPolicy Bypass -File \\servidor\AtivosTI\remoto\install-remoto.ps1 -ServerUrl http://ativosti.suaempresa.local -Key atr_SUA_CHAVE`
-4. Ao **ligar**, cada computador cadastrado recebe o serviço **Ativos TI - Acesso remoto**. Em até 1 minuto ele aparece
-   como **Online** na coluna **Acesso remoto** de Equipamentos.
-
-A tela **Configurações → Acesso remoto** mostra o comando já com o endereço certo.
-
-### Em um computador só
-
-PowerShell **como administrador**, na pasta `remoto`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install-remoto.ps1 -ServerUrl http://ativosti.suaempresa.local -Key atr_SUA_CHAVE
-```
-
-Para remover de um PC: `uninstall-remoto.ps1` (mesma pasta). Para tirar a GPO de uso, basta desligá-la — o agente
-continua instalado até rodar o `uninstall-remoto.ps1`.
-
-## 4. Usar
+## 3. Usar
 
 **Equipamentos** → coluna **Acesso remoto**:
 
@@ -124,8 +108,8 @@ Se houver firewall entre as filiais e o servidor, libere a **4430** de entrada n
 
 ## Problemas comuns
 
-- **Coluna "Acesso remoto" não aparece**: o serviço não foi instalado no servidor (passo 1) ou o usuário não é
-  administrador.
+- **Coluna "Acesso remoto" não aparece**: o acesso remoto não foi instalado no servidor (rode `install-iis.ps1
+  -AcessoRemoto`) ou o usuário não é administrador.
 - **"Acesso remoto indisponível: o serviço de acesso remoto do servidor não respondeu"**: no servidor, confira o serviço
   **Ativos TI - Acesso remoto (servidor)** em *services.msc* (Iniciar). Os registros do serviço ficam na pasta `daemon` dentro de `C:\AtivosTI\remoto\node_modules\meshcentral`.
 - **PC cadastrado mas "Agente remoto não instalado"**: veja `C:\ProgramData\AtivosTI\Remoto\install.log` no PC. "não cadastrado" = o nome

@@ -89,6 +89,10 @@ Copy-Item (Join-Path $repo 'deploy/coletor/*.ps1') (Join-Path $outAgent 'coletor
 New-Item -ItemType Directory -Force -Path (Join-Path $outServer 'remoto'), (Join-Path $outAgent 'remoto') | Out-Null
 Copy-Item (Join-Path $repo 'deploy/remoto/*-meshcentral.ps1') (Join-Path $outServer 'remoto') -Force
 Copy-Item (Join-Path $repo 'deploy/remoto/*-remoto.ps1') (Join-Path $outAgent 'remoto') -Force
+# Pasta unica para a GPO dos computadores: coletor + acesso remoto (instalar-pc.ps1).
+$outPcs = Join-Path $outAgent 'computadores'
+New-Item -ItemType Directory -Force -Path $outPcs | Out-Null
+Copy-Item (Join-Path $repo 'deploy/computadores/*.ps1'), (Join-Path $repo 'deploy/coletor/*.ps1'), (Join-Path $repo 'deploy/remoto/*-remoto.ps1') $outPcs -Force
 
 Step 'Compactando'
 $zipServer = Join-Path $out 'AtivosTI-Servidor.zip'

@@ -209,6 +209,7 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapAgentApi();
 app.MapInventory();
+app.MapPcs();
 app.MapRemote();
 if (remoteOptions.Enabled && !remoteOptions.IsUsable(out var remoteProblem))
     app.Logger.LogWarning("Acesso remoto desligado: {Problema}", remoteProblem);

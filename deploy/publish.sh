@@ -58,6 +58,8 @@ mkdir -p "$OUT_AGENT/coletor" && cp "$REPO"/deploy/coletor/*.ps1 "$OUT_AGENT/col
 # Acesso remoto: servidor (MeshCentral) no zip do servidor; instalador dos PCs (GPO) no zip do agente.
 mkdir -p "$OUT_SERVER/remoto" && cp "$REPO"/deploy/remoto/*-meshcentral.ps1 "$OUT_SERVER/remoto/"
 mkdir -p "$OUT_AGENT/remoto" && cp "$REPO"/deploy/remoto/*-remoto.ps1 "$OUT_AGENT/remoto/"
+# Pasta unica para a GPO dos computadores: coletor + acesso remoto (instalar-pc.ps1).
+mkdir -p "$OUT_AGENT/computadores" && cp "$REPO"/deploy/computadores/*.ps1 "$REPO"/deploy/coletor/*.ps1 "$REPO"/deploy/remoto/*-remoto.ps1 "$OUT_AGENT/computadores/"
 
 if [[ "$HAS_ZIP" == "1" ]]; then
   step "Compactando"
