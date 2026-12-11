@@ -36,7 +36,7 @@ function Log([string]$m) {
     Write-Host $line
     try {
         if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 1MB) { Remove-Item $logFile -Force }
-        Add-Content -Path $logFile -Value $line -Encoding ASCII
+        Add-Content -Path $logFile -Value $line -Encoding ASCII -ErrorAction SilentlyContinue
     } catch { }
 }
 
@@ -76,6 +76,13 @@ try {
     $ServerUrl = "$ServerUrl".Trim().TrimEnd('/')
     $Key = "$Key".Trim()
     Log "==== Ativos TI nos computadores ($env:COMPUTERNAME) ===="
+    # Na GPO (inicializacao) roda como SYSTEM; na mao precisa do PowerShell "Executar como administrador".
+    $ehAdmin = $true
+    try { $ehAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
+    if (-not $ehAdmin) {
+        Log 'ERRO: este PowerShell NAO esta como administrador. Feche, clique com o botao direito no PowerShell > "Executar como administrador" e rode o comando de novo.'
+        exit 0
+    }
     Unblock-Scripts
     if (-not $ServerUrl -or -not $Key) { Log 'ERRO: informe -ServerUrl e -Key (Configuracoes > Computadores no Ativos TI).'; exit 0 }
     if ($Key -notmatch '^atp_[0-9a-f]{48}$') { Log 'ATENCAO: a chave nao comeca com atp_. Use a chave de Configuracoes > Computadores (GPO).' }
