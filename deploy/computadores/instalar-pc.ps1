@@ -48,6 +48,14 @@ function Find-Script([string]$name, [string]$folder) {
     return $null
 }
 
+# Arquivos extraidos de um zip baixado ficam marcados como "da internet"; com politica RemoteSigned da empresa (GPO)
+# o -ExecutionPolicy Bypass e ignorado e os scripts filhos nao rodam. Tira a marca (sem erro em compartilhamento so leitura).
+function Unblock-Scripts {
+    foreach ($d in @($PSScriptRoot, (Join-Path (Split-Path $PSScriptRoot -Parent) 'coletor'), (Join-Path (Split-Path $PSScriptRoot -Parent) 'remoto'))) {
+        if (Test-Path $d) { Get-ChildItem -Path $d -Filter *.ps1 -ErrorAction SilentlyContinue | ForEach-Object { try { Unblock-File $_.FullName -ErrorAction Stop } catch { } } }
+    }
+}
+
 function Run-Part([string]$titulo, [string]$script, [string[]]$extra) {
     if (-not $script) { Log "$titulo : script nao encontrado ao lado do instalar-pc.ps1 (copie a pasta 'computadores' inteira)."; return }
     Log "$titulo : iniciando..."
@@ -68,6 +76,7 @@ try {
     $ServerUrl = "$ServerUrl".Trim().TrimEnd('/')
     $Key = "$Key".Trim()
     Log "==== Ativos TI nos computadores ($env:COMPUTERNAME) ===="
+    Unblock-Scripts
     if (-not $ServerUrl -or -not $Key) { Log 'ERRO: informe -ServerUrl e -Key (Configuracoes > Computadores no Ativos TI).'; exit 0 }
     if ($Key -notmatch '^atp_[0-9a-f]{48}$') { Log 'ATENCAO: a chave nao comeca com atp_. Use a chave de Configuracoes > Computadores (GPO).' }
 

@@ -1,6 +1,11 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.10 (2026-12-11)
+## Última versão gerada: 1.1.11 (2026-12-11)
+1.1.11 = 1.1.10 + teste do dono num PC: política de execução da empresa (GPO) bloqueia scripts extraídos de zip baixado
+("não está assinado digitalmente", mesmo com -ExecutionPolicy Bypass). Comando de teste da tela agora começa com
+`Get-ChildItem | Unblock-File;` e tem botão Copiar comando; instalar-pc.ps1 e install-coletor.ps1 desbloqueiam os
+scripts que usam/copiam; guia 13 manda desbloquear o zip antes de extrair.
+
 1.1.10 = 1.1.9 + correções do primeiro uso no servidor do dono:
 - `install-meshcentral.ps1`: Node.js 22.23.5 (MeshCentral 1.3.2 exige >= 22.21.1; o servidor tinha 22.12.0 e é
   atualizado por cima) e pasta do Node no PATH (erro "'node' não é reconhecido" ao criar o serviço).

@@ -39,10 +39,10 @@ acesso a nenhuma tela.
 
 1. Copie a pasta **computadores** do **AtivosTI-Agente.zip** para o computador.
 2. PowerShell **como administrador**, dentro dessa pasta (troque endereço e chave — a tela **Computadores (GPO)** mostra o
-   comando pronto, com o endereço certo):
+   comando pronto, com o endereço certo, e o botão **Copiar comando**). Cole tudo **numa linha só**:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\instalar-pc.ps1 -ServerUrl https://ativosti.suaempresa.com.br -Key atp_SUA_CHAVE -ColetarAgora
+Get-ChildItem | Unblock-File; powershell -ExecutionPolicy Bypass -File .\instalar-pc.ps1 -ServerUrl https://ativosti.suaempresa.com.br -Key atp_SUA_CHAVE -ColetarAgora
 ```
 
 Em alguns minutos o computador mostra **SO** e **Atualizações** em Equipamentos e, se estiver cadastrado e o acesso remoto
@@ -50,7 +50,10 @@ estiver ligado, o botão **Conectar**. O que aconteceu fica no log `C:\ProgramDa
 
 ## Passo 4 · Em todos de uma vez (uma GPO)
 
-1. Copie a pasta **computadores** para um compartilhamento que os computadores consigam ler — por exemplo
+1. **Desbloqueie o zip antes de extrair**: botão direito no **AtivosTI-Agente.zip → Propriedades → marque Desbloquear →
+   OK**. Sem isso, os arquivos ficam marcados como "baixados da internet" e, se a empresa tiver política de execução de
+   scripts por GPO, o Windows não deixa rodar ("não está assinado digitalmente").
+   Depois copie a pasta **computadores** para um compartilhamento que os computadores consigam ler — por exemplo
    `\\servidor\AtivosTI\computadores`. Permissão de **leitura** para **Computadores do domínio** (*Domain Computers*).
 2. No **Gerenciamento de Política de Grupo**, crie uma GPO e ligue-a à OU dos computadores.
 3. Edite: **Configuração do Computador → Políticas → Configurações do Windows → Scripts (Inicialização/Desligamento)
@@ -64,6 +67,15 @@ estiver ligado, o botão **Conectar**. O que aconteceu fica no log `C:\ProgramDa
 Se você já tinha as GPOs antigas (pastas `coletor` e `remoto`), pode **desligá-las** depois de criar esta.
 
 Opções do `instalar-pc.ps1`: `-SemColetor` (só acesso remoto), `-SemAcessoRemoto` (só coletor), `-ColetarAgora`.
+
+## Problemas comuns
+
+- **"instalar-pc.ps1 não pode ser carregado... não está assinado digitalmente"**: os arquivos vieram de um zip baixado e a
+  política da empresa só aceita script "local". Rode antes, na pasta: `Get-ChildItem | Unblock-File` (o comando da tela já
+  faz isso) — ou desbloqueie o zip antes de extrair. Se continuar, rode `Get-ExecutionPolicy -List`: com **AllSigned** a
+  empresa só aceita scripts assinados.
+- **"-ColetarAgora não é reconhecido"**: o comando foi colado em duas linhas. Use o botão **Copiar comando** e cole numa
+  linha só.
 
 ## Remover de um computador
 

@@ -33,7 +33,8 @@ export function ComputersPage() {
 
   const keyText = newKey ?? 'atp_COLE-A-CHAVE-AQUI';
   const gpo = `-NoProfile -ExecutionPolicy Bypass -File \\\\servidor\\AtivosTI\\computadores\\instalar-pc.ps1 -ServerUrl ${s.serverUrl} -Key ${keyText}`;
-  const one = `powershell -ExecutionPolicy Bypass -File .\\instalar-pc.ps1 -ServerUrl ${s.serverUrl} -Key ${keyText} -ColetarAgora`;
+  // Unblock-File: arquivos extraidos de zip baixado ficam bloqueados e a politica da empresa (GPO) pode ignorar o -ExecutionPolicy.
+  const one = `Get-ChildItem | Unblock-File; powershell -ExecutionPolicy Bypass -File .\\instalar-pc.ps1 -ServerUrl ${s.serverUrl} -Key ${keyText} -ColetarAgora`;
 
   return (
     <div className="page">
@@ -73,7 +74,7 @@ export function ComputersPage() {
       <div className="panel updates-card">
         <h3 className="section-title">2. Uma GPO para todos os computadores</h3>
         <ol className="help-list">
-          <li>Copie a pasta <b>computadores</b> do <b>AtivosTI-Agente.zip</b> para um compartilhamento com leitura para <b>Computadores do domínio</b> (ex.: <code>\\servidor\AtivosTI\computadores</code>).</li>
+          <li>Antes de extrair, <b>desbloqueie o AtivosTI-Agente.zip</b> (botão direito → Propriedades → marque <b>Desbloquear</b> → OK). Depois copie a pasta <b>computadores</b> para um compartilhamento com leitura para <b>Computadores do domínio</b> (ex.: <code>\\servidor\AtivosTI\computadores</code>).</li>
           <li>No <b>Gerenciamento de Política de Grupo</b>, crie uma GPO ligada à OU dos computadores.</li>
           <li>Em <b>Configuração do Computador → Políticas → Configurações do Windows → Scripts → Inicialização</b>, aba <b>Scripts</b>, adicione o script <code>powershell.exe</code> com os parâmetros:
             <pre className="code-block">{gpo}</pre>
@@ -83,6 +84,8 @@ export function ComputersPage() {
         </ol>
         <p><b>Testar em um computador antes</b> (PowerShell como administrador, dentro da pasta <b>computadores</b>):</p>
         <pre className="code-block">{one}</pre>
+        <button className="btn btn-secondary btn-sm" onClick={() => copy('one', one)}><Icon name="copy" size={14} /> {copied === 'one' ? 'Copiado' : 'Copiar comando'}</button>
+        {!newKey && <p className="muted small">Troque <code>atp_COLE-A-CHAVE-AQUI</code> pela chave (ela só aparece logo depois de gerar). Cole tudo numa linha só.</p>}
         <p className="muted small">Log no computador: <code>C:\ProgramData\AtivosTI\instalar-pc.log</code>. Para remover: <code>desinstalar-pc.ps1</code>.
           Os computadores precisam abrir <b>{s.serverUrl}</b>{s.remoteEnabled ? <> e a porta <b>4430</b> do servidor</> : null}.</p>
       </div>

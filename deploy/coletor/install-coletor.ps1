@@ -70,6 +70,8 @@ if ($Key -notmatch '^at[cp]_[0-9a-f]{48}$') { Warn 'A chave nao parece uma chave
 Step "Copiando o coletor para $InstallPath"
 New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
 Copy-Item $scriptSrc (Join-Path $InstallPath 'coletor-atualizacoes.ps1') -Force
+# Tira a marca de 'baixado da internet' (vem junto na copia): com politica RemoteSigned da empresa a tarefa nao rodaria.
+try { Unblock-File (Join-Path $InstallPath 'coletor-atualizacoes.ps1') -ErrorAction Stop } catch { }
 $json = [ordered]@{ serverUrl = $ServerUrl; key = $Key } | ConvertTo-Json
 [IO.File]::WriteAllText($configPath, $json, (New-Object Text.UTF8Encoding($false)))
 # So SYSTEM e Administradores leem a pasta (a chave fica no config.json).
