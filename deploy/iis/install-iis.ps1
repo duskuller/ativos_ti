@@ -477,5 +477,16 @@ if ($healthy) {
     Write-Host ' O site nao respondeu 200 em /healthz.' -ForegroundColor Red
     Write-Host ' Veja docs/instalacao/07-solucao-de-problemas.md (erros 500.30 / 502.5).' -ForegroundColor Red
     Write-Host ' Dica: Visualizador de Eventos > Logs do Windows > Aplicativo (origem "IIS AspNetCore Module V2").' -ForegroundColor Red
+    # Mostra o erro real (o ASP.NET Core grava a saida do inicio que falhou no log Aplicativo).
+    try {
+        $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Stop |
+            Where-Object { $_.ProviderName -like '*AspNetCore*' -and $_.Message -match 'exception|Exception|erro' } | Select-Object -First 1
+        if ($ev) {
+            Write-Host ''
+            Write-Host ' Erro registrado pelo Windows (mande este texto para o suporte):' -ForegroundColor Red
+            $linhas = ($ev.Message -split "`r?`n") | Where-Object { $_ -notmatch '^\s+at ' } | Select-Object -First 25
+            $linhas | ForEach-Object { Write-Host "   $_" -ForegroundColor Red }
+        }
+    } catch { }
     exit 2
 }

@@ -11,131 +11,70 @@ namespace NetMap.Server.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "MeshGroupId",
-                table: "Tenants",
-                type: "character varying(100)",
-                maxLength: 100,
-                nullable: true);
+            // Acesso remoto.
+            // "IF NOT EXISTS": a 1a instalacao real (1.1.2 -> 1.1.7) achou parte disto ja criada e o servidor
+            // nao subia (500.30). Mesmo resultado final; so nao quebra quando algo ja existe.
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""MeshGroupId"" character varying(100);
 
-            migrationBuilder.AddColumn<DateTimeOffset>(
-                name: "RemoteKeyCreatedAt",
-                table: "Tenants",
-                type: "timestamp with time zone",
-                nullable: true);
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""RemoteKeyCreatedAt"" timestamp with time zone;
 
-            migrationBuilder.AddColumn<string>(
-                name: "RemoteKeyHash",
-                table: "Tenants",
-                type: "text",
-                nullable: true);
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""RemoteKeyHash"" text;
 
-            migrationBuilder.AddColumn<string>(
-                name: "RemoteKeyPrefix",
-                table: "Tenants",
-                type: "text",
-                nullable: true);
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""RemoteKeyPrefix"" text;
 
-            migrationBuilder.CreateTable(
-                name: "RemoteNodes",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
-                    MeshNodeId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    DeviceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Hostname = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    Ips = table.Column<string[]>(type: "text[]", nullable: false),
-                    Online = table.Column<bool>(type: "boolean", nullable: false),
-                    LoggedUser = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
-                    DesktopSessions = table.Column<int>(type: "integer", nullable: false),
-                    LastSeenAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RemoteNodes", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_RemoteNodes_Devices_DeviceId",
-                        column: x => x.DeviceId,
-                        principalTable: "Devices",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
-                });
+CREATE TABLE IF NOT EXISTS ""RemoteNodes"" (
+    ""Id"" uuid NOT NULL,
+    ""TenantId"" uuid NOT NULL,
+    ""MeshNodeId"" character varying(100) NOT NULL,
+    ""DeviceId"" uuid,
+    ""Hostname"" character varying(64) NOT NULL,
+    ""Ips"" text[] NOT NULL,
+    ""Online"" boolean NOT NULL,
+    ""LoggedUser"" character varying(120),
+    ""DesktopSessions"" integer NOT NULL,
+    ""LastSeenAt"" timestamp with time zone,
+    ""UpdatedAt"" timestamp with time zone NOT NULL,
+    CONSTRAINT ""PK_RemoteNodes"" PRIMARY KEY (""Id""),
+    CONSTRAINT ""FK_RemoteNodes_Devices_DeviceId"" FOREIGN KEY (""DeviceId"") REFERENCES ""Devices"" (""Id"") ON DELETE SET NULL
+);
 
-            migrationBuilder.CreateTable(
-                name: "RemoteSessions",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DeviceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    DeviceName = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
-                    MeshNodeId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    UserName = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
-                    PcUser = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
-                    StartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    EndedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    Result = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RemoteSessions", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_RemoteSessions_Devices_DeviceId",
-                        column: x => x.DeviceId,
-                        principalTable: "Devices",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
-                });
+CREATE TABLE IF NOT EXISTS ""RemoteSessions"" (
+    ""Id"" uuid NOT NULL,
+    ""TenantId"" uuid NOT NULL,
+    ""DeviceId"" uuid,
+    ""DeviceName"" character varying(120) NOT NULL,
+    ""MeshNodeId"" character varying(100),
+    ""UserId"" uuid NOT NULL,
+    ""UserName"" character varying(120) NOT NULL,
+    ""PcUser"" character varying(120),
+    ""StartedAt"" timestamp with time zone NOT NULL,
+    ""EndedAt"" timestamp with time zone,
+    ""Result"" character varying(20) NOT NULL,
+    CONSTRAINT ""PK_RemoteSessions"" PRIMARY KEY (""Id""),
+    CONSTRAINT ""FK_RemoteSessions_Devices_DeviceId"" FOREIGN KEY (""DeviceId"") REFERENCES ""Devices"" (""Id"") ON DELETE SET NULL
+);
 
-            migrationBuilder.CreateTable(
-                name: "RemoteSettings",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
-                    PromptUser = table.Column<bool>(type: "boolean", nullable: false),
-                    AllowFiles = table.Column<bool>(type: "boolean", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RemoteSettings", x => x.Id);
-                });
+CREATE TABLE IF NOT EXISTS ""RemoteSettings"" (
+    ""Id"" uuid NOT NULL,
+    ""TenantId"" uuid NOT NULL,
+    ""PromptUser"" boolean NOT NULL,
+    ""AllowFiles"" boolean NOT NULL,
+    CONSTRAINT ""PK_RemoteSettings"" PRIMARY KEY (""Id"")
+);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Tenants_RemoteKeyHash",
-                table: "Tenants",
-                column: "RemoteKeyHash",
-                unique: true);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Tenants_RemoteKeyHash"" ON ""Tenants"" (""RemoteKeyHash"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_RemoteNodes_DeviceId",
-                table: "RemoteNodes",
-                column: "DeviceId");
+CREATE INDEX IF NOT EXISTS ""IX_RemoteNodes_DeviceId"" ON ""RemoteNodes"" (""DeviceId"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_RemoteNodes_TenantId_MeshNodeId",
-                table: "RemoteNodes",
-                columns: new[] { "TenantId", "MeshNodeId" },
-                unique: true);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RemoteNodes_TenantId_MeshNodeId"" ON ""RemoteNodes"" (""TenantId"", ""MeshNodeId"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_RemoteSessions_DeviceId",
-                table: "RemoteSessions",
-                column: "DeviceId");
+CREATE INDEX IF NOT EXISTS ""IX_RemoteSessions_DeviceId"" ON ""RemoteSessions"" (""DeviceId"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_RemoteSessions_TenantId_StartedAt",
-                table: "RemoteSessions",
-                columns: new[] { "TenantId", "StartedAt" });
+CREATE INDEX IF NOT EXISTS ""IX_RemoteSessions_TenantId_StartedAt"" ON ""RemoteSessions"" (""TenantId"", ""StartedAt"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_RemoteSettings_TenantId",
-                table: "RemoteSettings",
-                column: "TenantId",
-                unique: true);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_RemoteSettings_TenantId"" ON ""RemoteSettings"" (""TenantId"");
+");
         }
 
         /// <inheritdoc />

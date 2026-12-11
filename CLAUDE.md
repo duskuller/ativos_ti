@@ -53,6 +53,10 @@ cd web && npm run dev                          # http://localhost:5173, proxies 
 - Migrations are applied automatically at startup. To add one:
   `dotnet ef migrations add <Nome> --project src/NetMap.Server --output-dir Data/Migrations`
   (install the tool with `dotnet tool install -g dotnet-ef` if needed). Never edit an applied migration.
+  Field upgrades skip versions (owner went 1.1.2 → 1.1.7) and a real install hit a half-applied state (column existed,
+  migration not recorded → 500.30). For new migrations that only add things, write `Up` as idempotent SQL
+  (`ADD COLUMN IF NOT EXISTS`, `CREATE TABLE/INDEX IF NOT EXISTS`; see `20261210190127_AcessoRemoto`) and keep
+  `MigrationUpgradeTests` passing.
 - Run the agent locally: set `Agent:ServerUrl`/`Agent:Key` (env `Agent__ServerUrl`, `Agent__Key`) and
   `dotnet run --project src/NetMap.Agent`.
 

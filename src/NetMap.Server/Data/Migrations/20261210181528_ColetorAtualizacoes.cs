@@ -11,73 +11,44 @@ namespace NetMap.Server.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<DateTimeOffset>(
-                name: "CollectorKeyCreatedAt",
-                table: "Tenants",
-                type: "timestamp with time zone",
-                nullable: true);
+            // Coletor de atualizacoes.
+            // "IF NOT EXISTS": a 1a instalacao real (1.1.2 -> 1.1.7) achou parte disto ja criada e o servidor
+            // nao subia (500.30). Mesmo resultado final; so nao quebra quando algo ja existe.
+            migrationBuilder.Sql(@"
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""CollectorKeyCreatedAt"" timestamp with time zone;
 
-            migrationBuilder.AddColumn<string>(
-                name: "CollectorKeyHash",
-                table: "Tenants",
-                type: "text",
-                nullable: true);
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""CollectorKeyHash"" text;
 
-            migrationBuilder.AddColumn<string>(
-                name: "CollectorKeyPrefix",
-                table: "Tenants",
-                type: "text",
-                nullable: true);
+ALTER TABLE ""Tenants"" ADD COLUMN IF NOT EXISTS ""CollectorKeyPrefix"" text;
 
-            migrationBuilder.CreateTable(
-                name: "MachineInventories",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DeviceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Hostname = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    Domain = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
-                    Ips = table.Column<string[]>(type: "text[]", nullable: false),
-                    OsLabel = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
-                    OsBuild = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: true),
-                    PendingCount = table.Column<int>(type: "integer", nullable: false),
-                    SecurityCount = table.Column<int>(type: "integer", nullable: false),
-                    AppCount = table.Column<int>(type: "integer", nullable: false),
-                    AppsAvailable = table.Column<bool>(type: "boolean", nullable: false),
-                    RebootPending = table.Column<bool>(type: "boolean", nullable: false),
-                    HasErrors = table.Column<bool>(type: "boolean", nullable: false),
-                    CollectorVersion = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                    CollectedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    DataJson = table.Column<string>(type: "jsonb", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_MachineInventories", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_MachineInventories_Devices_DeviceId",
-                        column: x => x.DeviceId,
-                        principalTable: "Devices",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
-                });
+CREATE TABLE IF NOT EXISTS ""MachineInventories"" (
+    ""Id"" uuid NOT NULL,
+    ""TenantId"" uuid NOT NULL,
+    ""DeviceId"" uuid,
+    ""Hostname"" character varying(64) NOT NULL,
+    ""Domain"" character varying(128),
+    ""Ips"" text[] NOT NULL,
+    ""OsLabel"" character varying(120),
+    ""OsBuild"" character varying(40),
+    ""PendingCount"" integer NOT NULL,
+    ""SecurityCount"" integer NOT NULL,
+    ""AppCount"" integer NOT NULL,
+    ""AppsAvailable"" boolean NOT NULL,
+    ""RebootPending"" boolean NOT NULL,
+    ""HasErrors"" boolean NOT NULL,
+    ""CollectorVersion"" character varying(20),
+    ""CollectedAt"" timestamp with time zone NOT NULL,
+    ""DataJson"" jsonb NOT NULL,
+    CONSTRAINT ""PK_MachineInventories"" PRIMARY KEY (""Id""),
+    CONSTRAINT ""FK_MachineInventories_Devices_DeviceId"" FOREIGN KEY (""DeviceId"") REFERENCES ""Devices"" (""Id"") ON DELETE SET NULL
+);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Tenants_CollectorKeyHash",
-                table: "Tenants",
-                column: "CollectorKeyHash",
-                unique: true);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_Tenants_CollectorKeyHash"" ON ""Tenants"" (""CollectorKeyHash"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_MachineInventories_DeviceId",
-                table: "MachineInventories",
-                column: "DeviceId");
+CREATE INDEX IF NOT EXISTS ""IX_MachineInventories_DeviceId"" ON ""MachineInventories"" (""DeviceId"");
 
-            migrationBuilder.CreateIndex(
-                name: "IX_MachineInventories_TenantId_Hostname",
-                table: "MachineInventories",
-                columns: new[] { "TenantId", "Hostname" },
-                unique: true);
+CREATE UNIQUE INDEX IF NOT EXISTS ""IX_MachineInventories_TenantId_Hostname"" ON ""MachineInventories"" (""TenantId"", ""Hostname"");
+");
         }
 
         /// <inheritdoc />

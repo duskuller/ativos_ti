@@ -1,6 +1,10 @@
 # Pendências combinadas com o dono
 
-## Última versão gerada: 1.1.7 (2026-12-10)
+## Última versão gerada: 1.1.8 (2026-12-11)
+1.1.8 = 1.1.7 + correção do erro 500.30 ao atualizar (servidor do dono, 1.1.2 → 1.1.7): a coluna Tenants.MeshGroupId
+já existia sem a migração registrada. As migrações ColetorAtualizacoes/AcessoRemoto agora são "IF NOT EXISTS"
+(teste MigrationUpgradeTests) e o install-iis.ps1 mostra o erro do Windows quando o site não sobe.
+
 1.1.7 = tudo da 1.1.6 + correção "atualizei e continua a tela antiga": o servidor manda o navegador sempre conferir a
 página principal (index.html no-cache, /assets imutáveis) e o `install-iis.ps1` mostra a versão instalada e avisa em
 vermelho quando não copiou nada (rodado de dentro de C:\AtivosTI\server ou sem o pacote). A 1.1.6 foi entregue ao dono
