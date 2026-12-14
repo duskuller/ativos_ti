@@ -118,6 +118,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<RemoteNode>().Property(x => x.MeshNodeId).HasMaxLength(100);
         b.Entity<RemoteNode>().Property(x => x.Hostname).HasMaxLength(64);
         b.Entity<RemoteNode>().Property(x => x.LoggedUser).HasMaxLength(120);
+        b.Entity<RemoteNode>().Property(x => x.LastLoggedUser).HasMaxLength(120);
         b.Entity<RemoteSession>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<RemoteSession>().HasIndex(x => new { x.TenantId, x.StartedAt });
         b.Entity<RemoteSession>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.SetNull);

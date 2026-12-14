@@ -598,6 +598,13 @@ namespace NetMap.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<DateTimeOffset?>("LastLoggedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastLoggedUser")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
 

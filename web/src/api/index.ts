@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, RemoteSettings, RemoteSessionView, RemoteNodeView,
+  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
 export * from './types';
@@ -154,6 +154,12 @@ export const api = {
       request<ZabbixImportResult>('/api/zabbix/import', { method: 'POST', body }),
   },
 
+  reports: {
+    computers: () => request<ComputerReportRow[]>('/api/reports/computers'),
+    devices: (from: string, to: string) => request<PeriodReport<DeviceReportRow>>(`/api/reports/devices?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    links: (from: string, to: string) => request<PeriodReport<LinkReportRow>>(`/api/reports/links?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    outages: (from: string, to: string) => request<PeriodReport<OutageReportRow>>(`/api/reports/outages?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  },
   sla: {
     report: (from: string, to: string) =>
       request<SlaReport>(`/api/sla/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

@@ -8,7 +8,7 @@ namespace NetMap.Server.Services;
 
 /// <summary>Detalhe guardado em <see cref="MachineInventory.DataJson"/> (o que a página de atualizações mostra).</summary>
 public sealed record InventoryDetail(OsInfo? Os, List<PendingUpdate> Updates, List<AppUpdate>? Apps, string? OfficeVersion,
-    string? OfficeChannel, DateTimeOffset? LastUpdateInstalledAt, List<string>? Errors);
+    string? OfficeChannel, DateTimeOffset? LastUpdateInstalledAt, List<string>? Errors, LogonInfo? LastLogon = null);
 
 /// <summary>Recebe o envio do coletor de cada PC, guarda a última coleta e liga a máquina ao equipamento cadastrado.</summary>
 public static partial class InventoryService
@@ -45,7 +45,9 @@ public static partial class InventoryService
             .Select(a => new AppUpdate(Cut(a.Name, 150)!, Cut(a.Id, 150), Cut(a.CurrentVersion, 60), Cut(a.AvailableVersion, 60)))
             .OrderBy(a => a.Name).ToList(),
         Cut(r.OfficeVersion, 40), Cut(r.OfficeChannel, 60), r.LastUpdateInstalledAt,
-        r.Errors?.Take(20).Select(e => Cut(e, 300)!).Where(e => e.Length > 0).ToList() is { Count: > 0 } errs ? errs : null);
+        r.Errors?.Take(20).Select(e => Cut(e, 300)!).Where(e => e.Length > 0).ToList() is { Count: > 0 } errs ? errs : null,
+        r.LastLogon is { } l && (!string.IsNullOrWhiteSpace(l.User) || !string.IsNullOrWhiteSpace(l.CurrentUser))
+            ? new LogonInfo(Cut(l.User, 120), l.At, Cut(l.CurrentUser, 120)) : null);
 
     /// <summary>Grava a coleta (substitui a anterior da mesma máquina) e vincula ao equipamento.</summary>
     public static async Task<MachineInventory> IngestAsync(AppDb db, Guid tenantId, InventoryReport r, DateTimeOffset now, CancellationToken ct)

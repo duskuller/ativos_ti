@@ -20,7 +20,12 @@ public sealed record InventoryReport(
     DateTimeOffset? LastUpdateInstalledAt = null,
     string? CollectorVersion = null,
     /// <summary>Partes da coleta que falharam (ex.: "Windows Update: 0x8024402C").</summary>
-    List<string>? Errors = null);
+    List<string>? Errors = null,
+    /// <summary>Último usuário que usou o computador (coletor 1.1.0+).</summary>
+    LogonInfo? LastLogon = null);
+
+/// <summary>User/At = perfil usado por último (Win32_UserProfile.LastUseTime); CurrentUser = logado no console agora.</summary>
+public sealed record LogonInfo(string? User = null, DateTimeOffset? At = null, string? CurrentUser = null);
 
 public sealed record OsInfo(string? Caption = null, string? Version = null, string? Build = null,
     string? DisplayVersion = null, string? Architecture = null, DateTimeOffset? LastBootAt = null);

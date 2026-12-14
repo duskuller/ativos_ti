@@ -21,6 +21,7 @@ import { SlaPage } from './pages/SlaPage';
 import { ProvidersPage } from './pages/ProvidersPage';
 import { CollectorSettingsPage } from './pages/CollectorSettingsPage';
 import { ComputersPage } from './pages/ComputersPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { RemoteSettingsPage } from './pages/RemoteSettingsPage';
 import { DeviceUpdatesPage } from './pages/DeviceUpdatesPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
@@ -40,6 +41,7 @@ export function App() {
         <Route path="/servidores" element={<RequireAdmin><ServersPage /></RequireAdmin>} />
         <Route path="/sla" element={<SlaPage />} />
         <Route path="/historico" element={<RequireAdmin><HistoryPage /></RequireAdmin>} />
+        <Route path="/relatorios" element={<RequireAdmin><ReportsPage /></RequireAdmin>} />
         <Route path="/cadastro/importar-zabbix" element={<RequireAdmin><ZabbixImportPage /></RequireAdmin>} />
         <Route path="/cadastro/avisos" element={<RequireAdmin><ChannelsPage /></RequireAdmin>} />
         <Route path="/cadastro/agentes" element={<RequireAdmin><AgentsPage /></RequireAdmin>} />

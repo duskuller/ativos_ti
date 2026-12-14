@@ -398,3 +398,33 @@ export interface RemoteSessionView {
   pcUser: string | null; result: RemoteSessionResult;
 }
 export interface RemoteNodeView { id: string; hostname: string; ips: string[]; online: boolean; loggedUser: string | null; lastSeenAt: string | null }
+
+// ---------------- Relatórios (menu Relatórios, admin) ----------------
+
+export interface ComputerReportRow {
+  deviceId: string | null; name: string; siteName: string | null; sector: string | null; ip: string | null;
+  category: DeviceCategory | null; registered: boolean; status: DeviceStatus | null; mayBeOff: boolean;
+  osLabel: string | null; osBuild: string | null; osUnsupported: boolean; lastBootAt: string | null; daysSinceBoot: number | null;
+  pending: number | null; security: number | null; rebootPending: boolean | null; lastUpdateInstalledAt: string | null;
+  lastLogonUser: string | null; lastLogonAt: string | null; currentUser: string | null; lastOnlineAt: string | null;
+  daysOffline: number | null; collectedAt: string | null; collectorStale: boolean; remoteInstalled: boolean; remoteOnline: boolean;
+}
+
+export interface DeviceReportRow {
+  id: string; name: string; siteName: string; sector: string | null; ip: string; category: DeviceCategory; isCritical: boolean;
+  enabled: boolean; mayBeOff: boolean; isLink: boolean; status: DeviceStatus; since: string | null; lastOnlineAt: string | null;
+  availabilityPercent: number | null; outages: number; downMinutes: number; longestMinutes: number;
+}
+
+export interface LinkReportRow {
+  id: string; name: string; siteName: string; provider: string | null; role: LinkRole; circuitId: string | null;
+  bandwidthMbps: number | null; ip: string; enabled: boolean; status: DeviceStatus; since: string | null;
+  availabilityPercent: number | null; outages: number; downMinutes: number; longestMinutes: number; avgRepairMinutes: number | null;
+}
+
+export interface OutageReportRow {
+  id: number; deviceId: string; deviceName: string; siteName: string; category: DeviceCategory; isLink: boolean; mayBeOff: boolean;
+  status: DeviceStatus; reason: string | null; startedAt: string; endedAt: string | null; durationMinutes: number;
+}
+
+export interface PeriodReport<T> { from: string; to: string; unmonitoredHours: number; rows: T[]; truncated: boolean }

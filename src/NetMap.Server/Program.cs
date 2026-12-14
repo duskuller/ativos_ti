@@ -100,6 +100,7 @@ services.AddScoped<DashboardBuilder>();
 services.AddScoped<IngestionService>();
 services.AddScoped<SlaTracker>();
 services.AddScoped<SlaReportBuilder>();
+services.AddScoped<ReportBuilder>();
 services.AddSingleton<StatusBroadcaster>();
 services.AddSingleton<NotificationQueue>();
 services.AddSingleton<INotificationSender, EmailSender>();
@@ -210,6 +211,7 @@ app.MapAuth();
 app.MapAgentApi();
 app.MapInventory();
 app.MapPcs();
+app.MapReports();
 app.MapRemote();
 if (remoteOptions.Enabled && !remoteOptions.IsUsable(out var remoteProblem))
     app.Logger.LogWarning("Acesso remoto desligado: {Problema}", remoteProblem);

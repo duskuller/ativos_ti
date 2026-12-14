@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ColetorVersao = '1.0.0'
+$ColetorVersao = '1.1.0'
 $MicrosoftUpdateId = '7971f918-a847-4430-9279-4a52d1efe18d'
 $script:Erros = New-Object System.Collections.Generic.List[string]
 $script:Log = New-Object System.Collections.Generic.List[string]
@@ -49,6 +49,24 @@ function Get-OsInfo {
         architecture   = "$($os.OSArchitecture)"
         lastBootAt     = ConvertTo-IsoDate $os.LastBootUpTime
     }
+}
+
+# ---------- Último logon ----------
+# Perfil usado por último (LastUseTime) + quem está logado no console agora. Contas de sistema não contam.
+function Get-LastLogon {
+    $atual = $null
+    try { $atual = (Get-CimInstance Win32_ComputerSystem).UserName } catch { }
+    $perfil = Get-CimInstance Win32_UserProfile -Filter 'Special=False' -ErrorAction Stop |
+        Where-Object { $_.LastUseTime -and $_.SID -like 'S-1-5-21-*' } |
+        Sort-Object LastUseTime -Descending | Select-Object -First 1
+    $usuario = $null; $quando = $null
+    if ($perfil) {
+        try { $usuario = (New-Object System.Security.Principal.SecurityIdentifier($perfil.SID)).Translate([System.Security.Principal.NTAccount]).Value }
+        catch { $usuario = Split-Path $perfil.LocalPath -Leaf }
+        $quando = ConvertTo-IsoDate $perfil.LastUseTime
+    }
+    if (-not $usuario -and -not $atual) { return $null }
+    return [ordered]@{ user = $usuario; at = $quando; currentUser = $atual }
 }
 
 function Get-Ipv4List {
@@ -222,6 +240,7 @@ try {
     $reboot = $null; try { $reboot = Test-RebootPending } catch { }
     $office = $null; try { $office = Get-OfficeC2R } catch { Add-Erro 'Office' $_ }
     $apps = $null; try { $apps = Get-AppUpdates } catch { Add-Erro 'Programas (winget)' $_ }
+    $logon = $null; try { $logon = Get-LastLogon } catch { Add-Erro 'Último logon' $_ }
 
     # Listas atribuídas direto (não por "if" nem saída de função): o PowerShell transforma lista de 1 item em item solto.
     $updates = $null; if ($wu) { $updates = [object[]]$wu.updates }
@@ -239,6 +258,7 @@ try {
         lastUpdateInstalledAt = if ($wu) { $wu.lastInstalled } else { $null }
         collectorVersion      = $ColetorVersao
         errors                = $errosLista
+        lastLogon             = $logon
     }
     $resp = Send-Report $cfg $relatorio
     Write-Log ("Enviado: {0} atualizações, {1} programas. Vinculado a um equipamento: {2}." -f `

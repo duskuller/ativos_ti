@@ -113,6 +113,7 @@ public sealed class RemoteService(IMeshClient mesh, RemoteOptions options)
             row.LoggedUser = n.LoggedUser is { Length: > 120 } lu ? lu[..120] : n.LoggedUser;
             row.DesktopSessions = n.DesktopUsers.Length;
             if (n.Online) row.LastSeenAt = now;
+            if (n.Online && !string.IsNullOrWhiteSpace(row.LoggedUser)) { row.LastLoggedUser = row.LoggedUser; row.LastLoggedAt = now; }
             row.UpdatedAt = now;
             row.DeviceId = InventoryService.Match(devices, row.Hostname, null, n.Ips)
                 ?? (row.DeviceId is { } keep && devices.Any(d => d.Id == keep) ? keep : null);

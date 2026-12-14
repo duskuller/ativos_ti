@@ -80,6 +80,28 @@ public partial class RemoteTests
     }
 
     [Fact]
+    public async Task Sync_GuardaUltimoUsuarioMesmoDepoisDeSair()
+    {
+        if (fx.ConnectionString is null) return;
+        var (t, _, _) = await SeedAsync("LogonA", "10.21.0.30");
+        var mesh = new FakeMeshClient();
+        var svc = new RemoteService(mesh, Opt());
+        using var s = Scope(t);
+        var db = s.ServiceProvider.GetRequiredService<AppDb>();
+        await svc.EnrollAsync(db, t, new EnrollRequest("PC-LOG-01", null, ["10.21.0.30"]), default);
+        var g = mesh.Groups[0];
+        mesh.Nodes[g].Add(new MeshNode("node//n$9", "PC-LOG-01", null, ["10.21.0.30"], true, "EMPRESA\\jose", []));
+        await svc.SyncAsync(db, t, Now, default);
+        mesh.Nodes[g][0] = mesh.Nodes[g][0] with { LoggedUser = null };
+        await svc.SyncAsync(db, t, Now.AddHours(2), default);
+
+        var n = await db.RemoteNodes.SingleAsync(x => x.MeshNodeId == "node//n$9");
+        Assert.Null(n.LoggedUser);
+        Assert.Equal("EMPRESA\\jose", n.LastLoggedUser);
+        Assert.Equal(Now, n.LastLoggedAt);
+    }
+
+    [Fact]
     public async Task StartSession_GeraCookieUnicoPorCliqueERegistraHistorico()
     {
         if (fx.ConnectionString is null) return;

@@ -12,6 +12,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/servidores', label: 'Servidores', icon: 'server' },
   { to: '/sla', label: 'SLA', icon: 'clock', viewer: true },
   { to: '/historico', label: 'Histórico', icon: 'history' },
+  { to: '/relatorios', label: 'Relatórios', icon: 'printer' },
   { to: '/cadastro/importar-zabbix', label: 'Importar do Zabbix', icon: 'download' },
   { to: '/cadastro/avisos', label: 'Avisos', icon: 'bell' },
   { to: '/cadastro/agentes', label: 'Agentes', icon: 'activity' },

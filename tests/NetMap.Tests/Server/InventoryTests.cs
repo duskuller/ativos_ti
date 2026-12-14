@@ -124,4 +124,14 @@ public class InventoryTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         }
         _ = devB;
     }
+
+    [Fact]
+    public void ToDetail_keeps_last_logon_and_drops_empty_one()
+    {
+        var at = new DateTimeOffset(2026, 12, 9, 20, 0, 0, TimeSpan.Zero);
+        var d = InventoryService.ToDetail(new InventoryReport("PC-1", LastLogon: new LogonInfo("EMPRESA\\ana", at, "EMPRESA\\ana")));
+        Assert.Equal(new LogonInfo("EMPRESA\\ana", at, "EMPRESA\\ana"), d.LastLogon);
+        Assert.Null(InventoryService.ToDetail(new InventoryReport("PC-1", LastLogon: new LogonInfo(" ", at))).LastLogon);
+        Assert.Null(InventoryService.ToDetail(new InventoryReport("PC-1")).LastLogon);
+    }
 }

@@ -443,6 +443,9 @@ public class RemoteNode : ITenantOwned
     public string[] Ips { get; set; } = [];
     public bool Online { get; set; }
     public string? LoggedUser { get; set; }
+    /// <summary>Último usuário visto logado (fica mesmo depois de sair) e quando foi visto pela última vez.</summary>
+    public string? LastLoggedUser { get; set; }
+    public DateTimeOffset? LastLoggedAt { get; set; }
     /// <summary>Sessões de tela abertas agora (pelo MeshCentral).</summary>
     public int DesktopSessions { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
