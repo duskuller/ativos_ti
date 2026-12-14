@@ -262,6 +262,25 @@ public class DeviceState : ITenantOwned
     public DateTimeOffset LastUpdate { get; set; }
     /// <summary>JSON com detalhes SNMP (alertas de impressora, toner, diagnóstico de porta).</summary>
     public string? DetailsJson { get; set; }
+    // Última leitura SNMP de sistema (switches, antenas...): fica gravada mesmo se o equipamento cair
+    // ou se os próximos envios vierem sem ela (a leitura é de hora em hora).
+    public string? SysDescription { get; set; }
+    public string? SysModel { get; set; }
+    public string? Firmware { get; set; }
+    public DateTimeOffset? BootAt { get; set; }
+    public DateTimeOffset? SysInfoAt { get; set; }
+}
+
+/// <summary>Versão de firmware recomendada para um modelo (Relatórios → Rede).</summary>
+public class FirmwareBaseline : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    /// <summary>Trecho do modelo ou da descrição SNMP (ex.: "C2960X", "UAP-AC-Pro", "RouterOS").</summary>
+    public string Match { get; set; } = "";
+    public string Recommended { get; set; } = "";
+    public string? Notes { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>Histórico de quedas/problemas.</summary>

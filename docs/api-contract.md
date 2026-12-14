@@ -181,6 +181,15 @@ Admin:
   `PeriodReport<T> { from; to; unmonitoredHours; rows: T[]; truncated }`. Disponibilidade sem o tempo de monitoramento parado;
   `null` = não medido ("pode ficar desligado", desativado ou sem dados). Ocorrências: quedas e lentidões, mais recentes primeiro, até 5000.
 
+- `GET /api/reports/network` → `NetworkReportRow[]` (aba Rede: links, firewalls, switches, antenas, rádios, nobreaks, storage, PABX,
+  gravadores e qualquer outro não-computador com leitura de sistema): `{ id; name; siteName; sector; ip; category; enabled; status;
+  snmpEnabled; description; model; firmware; bootAt; daysSinceBoot; sysInfoAt; noSnmpData; recommended; baselineMatch;
+  firmwareCheck: NoBaseline|Unknown|UpToDate|Outdated|Newer }`. `noSnmpData` = SNMP ativo sem leitura nas últimas 24 h.
+  Versão recomendada = regra cujo `match` aparece no modelo ou na descrição (a mais longa vence); "6.6.77.15382" com recomendada
+  "6.6.77" = em dia. "Sem reiniciar" na tela = 90+ dias.
+- Versões recomendadas: `GET /api/firmware` → `{id, match, recommended, notes, updatedAt}[]`; `POST /api/firmware`,
+  `PUT /api/firmware/{id}` `{match, recommended, notes?}` → item | `400 {error}` | `409` (modelo repetido); `DELETE /api/firmware/{id}` → `204`.
+
 ## Computadores (Configurações → Computadores (GPO)) — Admin
 Uma chave só para o coletor e o acesso remoto: `atp_` + 48 hex, gravada (mesmo hash) em `Tenant.CollectorKeyHash` e
 `Tenant.RemoteKeyHash`, então vale em `X-Collector-Key` e em `X-Remote-Key`. Gerar invalida as chaves antigas `atc_`/`atr_`.
@@ -292,6 +301,15 @@ Nobreak (tipo `Ups`, SNMP ativo): na bateria ou bateria baixa → **Down** ("Nob
 carga abaixo do mínimo → **Degraded**. Sensor (tipo `TemperatureSensor`, SNMP + OID): ≥ crítico → **Down**, ≥ atenção → **Degraded**.
 Leituras em `DeviceDetails.power` (`{onBattery, batteryStatus, chargePercent, minutesRemaining, secondsOnBattery}`) e `DeviceDetails.temperatureC`.
 Storage/NAS pode usar o mesmo "Configurar" dos servidores (serviços e disco).
+
+## Modelo, firmware e reinicialização (SNMP de sistema)
+`AgentConfig.systemInfoIntervalSeconds` (opcional; servidor manda `Monitoring:SystemInfoIntervalSeconds`, padrão 3600, mínimo 300).
+O agente 1.1.13+ lê, de qualquer equipamento com SNMP ativo e respondendo, nesse intervalo: `sysDescr`, tempo ligado (o maior entre
+`sysUpTime`, `hrSystemUptime` e `snmpEngineTime`) e ENTITY-MIB (`entPhysicalModelName`/`entPhysicalSoftwareRev`, primeiro informado).
+Envia em `DeviceDetails.system = { description; model; firmware; bootAt }` (`bootAt` = agora − tempo ligado; muda só se mexer mais
+de 5 min). Agente antigo ou servidor antigo: campo ausente, nada muda. O servidor grava em `DeviceStates.SysDescription/SysModel/
+Firmware/BootAt/SysInfoAt` e mantém a última leitura (equipamento fora ou envios sem `system`); sem `firmware`, tira a versão da
+descrição (`FirmwareRules.ExtractVersion`).
 
 ## O que monitorar (Configurações)
 - `GET /api/groups` →

@@ -34,6 +34,15 @@ public sealed record OutageReportRow(
     long Id, Guid DeviceId, string DeviceName, string SiteName, DeviceCategory Category, bool IsLink, bool MayBeOff,
     DeviceStatus Status, string? Reason, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, double DurationMinutes);
 
+/// <summary>
+/// Equipamento de rede (switch, antena, roteador...): o que o SNMP informou por último (modelo, firmware, quando ligou)
+/// e a comparação com a versão recomendada cadastrada. NoSnmpData = SNMP ligado mas sem leitura nas últimas 24 h.
+/// </summary>
+public sealed record NetworkReportRow(
+    Guid Id, string Name, string SiteName, string? Sector, string Ip, DeviceCategory Category, bool Enabled, DeviceStatus Status,
+    bool SnmpEnabled, string? Description, string? Model, string? Firmware, DateTimeOffset? BootAt, int? DaysSinceBoot,
+    DateTimeOffset? SysInfoAt, bool NoSnmpData, string? Recommended, string? BaselineMatch, FirmwareCheck FirmwareCheck);
+
 /// <summary>Relatório de um período (datas no fuso da empresa, "até" inclusivo). Truncated = lista cortada no limite.</summary>
 public sealed record PeriodReport<T>(DateOnly From, DateOnly To, double UnmonitoredHours, IReadOnlyList<T> Rows, bool Truncated = false);
 
@@ -42,6 +51,37 @@ public sealed class ReportBuilder(AppDb db)
 {
     public const int MaxOutageRows = 5000;
     private static readonly DeviceCategory[] ComputerCategories = [DeviceCategory.Desktop, DeviceCategory.Notebook, DeviceCategory.Server];
+
+    /// <summary>Categorias da aba Rede (outros equipamentos entram se já mandaram leitura SNMP de sistema).</summary>
+    public static readonly DeviceCategory[] NetworkCategories =
+    [
+        DeviceCategory.Link, DeviceCategory.Firewall, DeviceCategory.Switch, DeviceCategory.AccessPoint, DeviceCategory.Radio,
+        DeviceCategory.Ups, DeviceCategory.Storage, DeviceCategory.Pbx, DeviceCategory.Recorder,
+    ];
+    public static readonly TimeSpan SysInfoStaleAfter = TimeSpan.FromHours(24);
+
+    // ------------------------------------------------------------------ rede (firmware / reinicialização)
+
+    public async Task<IReadOnlyList<NetworkReportRow>> NetworkAsync(Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        now = now.ToUniversalTime();
+        var devices = await db.Devices.AsNoTracking().Include(d => d.Site).Include(d => d.State)
+            .Where(d => d.TenantId == tenantId && (NetworkCategories.Contains(d.Category)
+                || (!ComputerCategories.Contains(d.Category) && d.State != null && d.State.SysInfoAt != null)))
+            .ToListAsync(ct);
+        var rules = (await db.FirmwareBaselines.AsNoTracking().Where(f => f.TenantId == tenantId).ToListAsync(ct))
+            .Select(f => new FirmwareBaselineRule(f.Match, f.Recommended)).ToList();
+        return devices.Select(d =>
+        {
+            var st = d.State;
+            var rule = FirmwareRules.Find(rules, st?.SysModel, st?.SysDescription);
+            int? days = st?.BootAt is { } b && b <= now ? (int)(now - b).TotalDays : null;
+            var noData = d.SnmpEnabled && d.Enabled && (st?.SysInfoAt is not { } at || now - at > SysInfoStaleAfter);
+            return new NetworkReportRow(d.Id, d.Name, d.Site?.Name ?? "", d.Sector, d.Ip, d.Category, d.Enabled,
+                st?.Status ?? DeviceStatus.Unknown, d.SnmpEnabled, st?.SysDescription, st?.SysModel, st?.Firmware, st?.BootAt, days,
+                st?.SysInfoAt, noData, rule?.Recommended, rule?.Match, FirmwareRules.Evaluate(st?.Firmware, rule));
+        }).OrderBy(r => r.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
 
     // ------------------------------------------------------------------ computadores
 

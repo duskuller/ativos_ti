@@ -43,3 +43,8 @@
   .reports-kpis .kpi-box .kpi-value { font-size: 16px; }
   .reports-kpis .kpi-box .small { font-size: 8.5px !important; }
 }
+
+/* Aba Rede */
+.tag-ok { background: var(--ok-tile); color: var(--ok-ink); }
+.reports-page .row-actions { white-space: nowrap; text-align: right; }
+.reports-page .btn-link.small { padding: 0; font-size: 12px; }

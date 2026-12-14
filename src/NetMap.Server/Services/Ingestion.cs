@@ -58,6 +58,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             state.LastUpdate = now;
             state.DetailsJson = r.Details is null ? null : JsonSerializer.Serialize(r.Details, JsonDefaults.Options);
             if (old != r.Status) state.Since = r.Since;
+            if (r.Details?.System is { } sys) ApplySystemInfo(state, sys, now);
 
             if (old != r.Status) changes.Add((device, old, r.Status, r.Reason, oldSince));
         }
@@ -218,6 +219,22 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         else if (degradeCleared)
             notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DeviceUp, siteName,
                 "Problema resolvido", $"{label} – por {Format.Duration(duration)}.", now, d.Id.ToString(), d.SiteId, AlertLevel.Warning));
+    }
+
+    /// <summary>Grava a leitura SNMP de sistema (modelo, firmware, quando ligou), cortando textos e datas absurdas.</summary>
+    public static void ApplySystemInfo(DeviceState state, DeviceSystemInfo sys, DateTimeOffset now)
+    {
+        static string? Cut(string? v, int max)
+        {
+            if (string.IsNullOrWhiteSpace(v)) return null;
+            v = v.Trim();
+            return v.Length <= max ? v : v[..max];
+        }
+        state.SysDescription = Cut(sys.Description, 300);
+        state.SysModel = Cut(sys.Model, 120);
+        state.Firmware = Cut(sys.Firmware ?? FirmwareRules.ExtractVersion(sys.Description), 120);
+        state.BootAt = sys.BootAt is { } b && b <= now.AddMinutes(10) && b.Year >= 2000 ? b.ToUniversalTime() : null;
+        state.SysInfoAt = now;
     }
 }
 

@@ -46,6 +46,9 @@ Conteúdo acumulado desde a 1.1.5:
   ligado), Equipamentos, Links (por operadora) e Ocorrências; filtros, Excel/CSV e impressão A4. Leiaute validado pelo dono.
 - **Coletor 1.2.0**: último logon, discos (aviso "Disco quase cheio" 90%/85%), proteção (antivírus, firewall, BitLocker) e
   ficha de hardware; página do computador ganhou os painéis Hardware, Discos e Proteção.
+- **Relatórios → Rede** (pedido do dono: "antenas e switches sem reiniciar e que precisam de atualização"): agente 1.1.13
+  lê por SNMP, de hora em hora, modelo, firmware e tempo ligado; aba Rede com "sem reiniciar 90+ dias", "firmware
+  desatualizado" e cadastro de **Versões recomendadas** por modelo. Precisa atualizar o agente também.
 - PDF e vídeo de apresentação novos com todas as telas (pedido do dono).
 
 ## Ideias propostas ao dono (para depois)

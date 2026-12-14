@@ -105,7 +105,8 @@ public static class AgentEndpoints
                 m.GetValue("DegradedLossPercent", 20.0),
                 m.GetValue("DegradedLatencyMs", 300),
                 list,
-                scans.Count > 0 ? scans : null));
+                scans.Count > 0 ? scans : null,
+                SystemInfoIntervalSeconds: Math.Max(300, m.GetValue("SystemInfoIntervalSeconds", 3600))));
         });
 
         g.MapPost("/scans/{id:guid}", async (Guid id, ScanReport report, AppDb db, HttpContext http) =>

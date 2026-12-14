@@ -34,6 +34,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<MonitoringGap> MonitoringGaps => Set<MonitoringGap>();
     public DbSet<CategoryLabel> CategoryLabels => Set<CategoryLabel>();
     public DbSet<LinkProvider> LinkProviders => Set<LinkProvider>();
+    public DbSet<FirmwareBaseline> FirmwareBaselines => Set<FirmwareBaseline>();
     public DbSet<MachineInventory> MachineInventories => Set<MachineInventory>();
     public DbSet<RemoteSettings> RemoteSettings => Set<RemoteSettings>();
     public DbSet<RemoteNode> RemoteNodes => Set<RemoteNode>();
@@ -85,6 +86,14 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<MonitoringGap>().HasIndex(x => new { x.TenantId, x.StartedAt });
         b.Entity<Site>().Property(s => s.LinkProvider).HasMaxLength(60);
         // Operadoras e links da filial.
+        b.Entity<FirmwareBaseline>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<FirmwareBaseline>().HasIndex(x => new { x.TenantId, x.Match }).IsUnique();
+        b.Entity<FirmwareBaseline>().Property(x => x.Match).HasMaxLength(120);
+        b.Entity<FirmwareBaseline>().Property(x => x.Recommended).HasMaxLength(120);
+        b.Entity<FirmwareBaseline>().Property(x => x.Notes).HasMaxLength(500);
+        b.Entity<DeviceState>().Property(x => x.SysDescription).HasMaxLength(300);
+        b.Entity<DeviceState>().Property(x => x.SysModel).HasMaxLength(120);
+        b.Entity<DeviceState>().Property(x => x.Firmware).HasMaxLength(120);
         b.Entity<LinkProvider>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
         b.Entity<LinkProvider>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
         b.Entity<LinkProvider>().Property(x => x.Name).HasMaxLength(60);

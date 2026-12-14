@@ -168,4 +168,61 @@ public class ReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         var dev = await RunAsync(x => x.DevicesAsync(a.Tenant, Dec1, Dec10, Now, default));
         Assert.All(dev.Rows, r => Assert.NotEqual(b.Link, r.Id));
     }
+
+    [Fact]
+    public async Task Network_report_keeps_snmp_system_info_and_compares_firmware()
+    {
+        if (fx.ConnectionString is null) return;
+        var w = await SeedAsync();
+        var sw = new Device { TenantId = w.Tenant, SiteId = w.Site, Name = "SW-Core", Ip = "10.9.0.2", Category = DeviceCategory.Switch, SnmpEnabled = true };
+        var ap = new Device { TenantId = w.Tenant, SiteId = w.Site, Name = "Antena", Ip = "10.9.0.3", Category = DeviceCategory.Radio, SnmpEnabled = true };
+        await AddAsync(sw, ap,
+            new DeviceState { DeviceId = ap.Id, TenantId = w.Tenant, Status = DeviceStatus.Up, Since = Now, LastUpdate = Now },
+            new FirmwareBaseline { TenantId = w.Tenant, Match = "C2960X", Recommended = "15.2(7)E8", UpdatedAt = Now },
+            new FirmwareBaseline { TenantId = w.Tenant, Match = "RouterOS", Recommended = "6.49.10", UpdatedAt = Now });
+
+        // O agente manda a leitura de sistema; depois um envio sem ela (ou o equipamento cai) não apaga o que foi lido.
+        using (var scope = fx.Services!.CreateScope())
+        {
+            var ing = scope.ServiceProvider.GetRequiredService<IngestionService>();
+            var sys = new DeviceSystemInfo("Cisco IOS Software, C2960X Software, Version 15.2(4)E10, RELEASE", "WS-C2960X-24TS-L", null,
+                Now.AddDays(-120));
+            await ing.IngestAsync(w.Tenant, [new DeviceReading(sw.Id, DeviceStatus.Up, null, 1, 0, Now.AddDays(-1), new DeviceDetails(System: sys))]);
+            await ing.IngestAsync(w.Tenant, [new DeviceReading(sw.Id, DeviceStatus.Down, "Sem resposta", null, 100, Now, null)]);
+        }
+
+        var rows = await RunAsync(b => b.NetworkAsync(w.Tenant, Now, default));
+        var s = rows.Single(r => r.Id == sw.Id);
+        Assert.Equal("WS-C2960X-24TS-L", s.Model);
+        Assert.Equal("15.2(4)E10", s.Firmware);           // tirado da descrição
+        Assert.Equal(120, s.DaysSinceBoot);
+        Assert.Equal(DeviceStatus.Down, s.Status);
+        Assert.Equal("15.2(7)E8", s.Recommended);
+        Assert.Equal(FirmwareCheck.Outdated, s.FirmwareCheck);
+        Assert.False(s.NoSnmpData);
+        var a = rows.Single(r => r.Id == ap.Id);
+        Assert.True(a.NoSnmpData);                           // SNMP ligado mas nada lido ainda
+        Assert.Equal(FirmwareCheck.NoBaseline, a.FirmwareCheck);
+        Assert.Contains(rows, r => r.Id == w.Link);          // links entram na aba Rede
+        Assert.DoesNotContain(rows, r => r.Id == w.Pc || r.Id == w.Printer);
+
+        // Outra empresa não vê nem usa as versões recomendadas desta.
+        var other = await SeedAsync();
+        Assert.DoesNotContain(await RunAsync(b => b.NetworkAsync(other.Tenant, Now, default)), r => r.Id == sw.Id);
+    }
+
+    [Fact]
+    public void System_info_is_trimmed_and_absurd_boot_dates_are_dropped()
+    {
+        var st = new DeviceState();
+        IngestionService.ApplySystemInfo(st, new DeviceSystemInfo("  RouterOS RB4011 v6.48.6  ", null, null, Now.AddDays(3)), Now);
+        Assert.Equal("RouterOS RB4011 v6.48.6", st.SysDescription);
+        Assert.Equal("6.48.6", st.Firmware);
+        Assert.Null(st.BootAt);
+        Assert.Equal(Now, st.SysInfoAt);
+        IngestionService.ApplySystemInfo(st, new DeviceSystemInfo(new string('x', 400), "M", "1.0", Now.AddHours(-2)), Now);
+        Assert.Equal(300, st.SysDescription!.Length);
+        Assert.Equal("1.0", st.Firmware);
+        Assert.Equal(Now.AddHours(-2), st.BootAt);
+    }
 }

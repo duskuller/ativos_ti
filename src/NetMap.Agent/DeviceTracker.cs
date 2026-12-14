@@ -44,6 +44,12 @@ public sealed class DeviceTracker
     private int _sensorFailures;
     private int _sensorBusy;
 
+    private DeviceSystemInfo? _system;
+    private int _systemBusy;
+
+    /// <summary>Diferença máxima entre duas leituras do horário de ligar para considerar o mesmo boot (relógio/atraso do SNMP).</summary>
+    public static readonly TimeSpan BootJitter = TimeSpan.FromMinutes(5);
+
     /// <summary>Leituras de sensor (nobreak/temperatura) seguidas sem resposta até descartar a última leitura boa.</summary>
     public const int SensorFailuresToDrop = 2;
 
@@ -90,6 +96,9 @@ public sealed class DeviceTracker
     public DateTimeOffset? LastResourcePoll { get; set; }
 
     public DateTimeOffset? LastSensorPoll { get; set; }
+    public DateTimeOffset? LastSystemPoll { get; set; }
+    public bool TryBeginSystemPoll() => Interlocked.CompareExchange(ref _systemBusy, 1, 0) == 0;
+    public void EndSystemPoll() => Volatile.Write(ref _systemBusy, 0);
     public bool TryBeginSensorPoll() => Interlocked.CompareExchange(ref _sensorBusy, 1, 0) == 0;
     public void EndSensorPoll() => Volatile.Write(ref _sensorBusy, 0);
 
@@ -126,6 +135,7 @@ public sealed class DeviceTracker
                 ClearResources();
             if (device.Sensor != Device.Sensor || device.Snmp != Device.Snmp)
                 ClearSensor();
+            if (device.Snmp is null || device.Snmp != Device.Snmp) { _system = null; LastSystemPoll = null; }
 
             if (device.Uplink != Device.Uplink) { _portDiagnosis = null; LastPortDiagnosis = null; }
             if (device.Snmp != Device.Snmp || device.Category != Device.Category) { _printer = null; LastPrinterPoll = null; }
@@ -171,6 +181,7 @@ public sealed class DeviceTracker
                 LastPrinterPoll = null; // voltou: lê a impressora na próxima oportunidade
                 LastResourcePoll = null;
                 LastSensorPoll = null;
+                LastSystemPoll = null; // voltou: lê de novo (pode ter reiniciado)
             }
             Recompute(now);
             return changed && _hysteresis.IsUp == false;
@@ -216,6 +227,26 @@ public sealed class DeviceTracker
         {
             if (_resources is null || ++_resourceFailures < ResourceFailuresToDrop) return;
             ClearResources();
+            Recompute(now);
+        }
+    }
+
+    /// <summary>
+    /// Nova leitura de sistema (descrição, modelo, firmware, tempo ligado). O horário de ligar = agora − tempo ligado;
+    /// se ficar a menos de <see cref="BootJitter"/> do anterior, mantém o anterior (não gera envio à toa).
+    /// Falha de leitura não apaga a última boa: firmware e reinicialização mudam raramente.
+    /// </summary>
+    public void SetSystemInfo(SystemReading r, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_hysteresis.IsUp != true || Device.Snmp is null) return;
+            DateTimeOffset? boot = r.UptimeSeconds is { } up ? now - TimeSpan.FromSeconds(up) : null;
+            if (boot is { } b && _system?.BootAt is { } old && (b - old).Duration() < BootJitter) boot = old;
+            boot = boot is { } bb ? new DateTimeOffset(bb.Ticks - bb.Ticks % TimeSpan.TicksPerSecond, bb.Offset) : null;
+            var info = new DeviceSystemInfo(r.Description, r.Model, r.Firmware, boot);
+            if (info.Description is null && info.Model is null && info.Firmware is null && info.BootAt is null) return;
+            _system = info;
             Recompute(now);
         }
     }
@@ -438,14 +469,15 @@ public sealed class DeviceTracker
         var services = ServiceList();
         var hasPrinter = _printer is not null && (_printer.Alerts.Count > 0 || _printer.Supplies.Count > 0);
         var sensor = _sensor.Reading;
-        if (!hasPrinter && services.Count == 0 && _resources is null && sensor is null) return null;
+        if (!hasPrinter && services.Count == 0 && _resources is null && sensor is null && _system is null) return null;
         return new DeviceDetails(
             PrinterAlerts: hasPrinter && _printer!.Alerts.Count > 0 ? _printer.Alerts : null,
             Supplies: hasPrinter && _printer!.Supplies.Count > 0 ? _printer.Supplies : null,
             Services: services.Count > 0 ? services : null,
             Resources: _resources,
             Power: sensor?.Power,
-            TemperatureC: sensor?.TemperatureC);
+            TemperatureC: sensor?.TemperatureC,
+            System: _system);
     }
 
     /// <summary>O que, nos detalhes, justifica um envio. Latência de serviço e % de recursos ficam de fora
@@ -457,7 +489,8 @@ public sealed class DeviceTracker
           string.Join(";", (d.Services ?? []).Select(s => $"{s.Name}:{s.Port}={(s.Up ? 1 : 0)}")) + "|" +
           (d.Resources is null ? "" : "r") + "|" +
           (d.Power is { } p ? $"{p.OnBattery}:{p.BatteryStatus}" : "") + "|" +
-          (d.TemperatureC is null ? "" : "t");
+          (d.TemperatureC is null ? "" : "t") + "|" +
+          (d.System is { } sy ? $"{sy.Firmware}:{sy.Model}:{sy.BootAt?.ToUnixTimeSeconds()}:{sy.Description?.Length}" : "");
 
     /// <summary>Cria histerese com novos limites já no estado atual.</summary>
     private static Hysteresis Seed(AgentConfig c, bool? isUp)

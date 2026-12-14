@@ -1,12 +1,12 @@
-// Menu Relatórios (admin): computadores, equipamentos, links e ocorrências — com filtros, Excel/CSV e impressão.
+// Menu Relatórios (admin): computadores, rede (firmware/reinicialização), equipamentos, links e ocorrências — com filtros, Excel/CSV e impressão.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  api, type ComputerReportRow, type DeviceReportRow, type DiskInfo, type HardwareInfo, type DeviceStatus, type LinkReportRow, type OutageReportRow,
+  api, errorMessage, type ComputerReportRow, type FirmwareBaseline, type FirmwareCheck, type NetworkReportRow, type DeviceReportRow, type DiskInfo, type HardwareInfo, type DeviceStatus, type LinkReportRow, type OutageReportRow,
 } from '../api';
 import { ExportMenu } from '../components/ExportMenu';
 import { Icon } from '../components/Icon';
 import { StatusBadge } from '../components/StatusBadge';
-import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui';
+import { Drawer, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
 import { exportSheets, yesNo, type Sheet } from '../lib/exportFile';
 import { fmtDateTime } from '../lib/format';
 import { CATEGORY_LABELS, DEVICE_STATUS_LABELS, LINK_ROLE_LABELS } from '../lib/labels';
@@ -14,9 +14,10 @@ import { fmtMinutes, fmtPct, isoDate, PERIODS, periodLabel, periodRange, type Pe
 import { useAsync } from '../lib/useAsync';
 import '../styles/reports.css';
 
-type Tab = 'computadores' | 'equipamentos' | 'links' | 'ocorrencias';
-const TABS: { key: Tab; label: string; icon: 'server' | 'cpu' | 'wifi' | 'history' }[] = [
+type Tab = 'computadores' | 'rede' | 'equipamentos' | 'links' | 'ocorrencias';
+const TABS: { key: Tab; label: string; icon: 'server' | 'cpu' | 'wifi' | 'history' | 'network' }[] = [
   { key: 'computadores', label: 'Computadores', icon: 'server' },
+  { key: 'rede', label: 'Rede', icon: 'network' },
   { key: 'equipamentos', label: 'Equipamentos', icon: 'cpu' },
   { key: 'links', label: 'Links', icon: 'wifi' },
   { key: 'ocorrencias', label: 'Ocorrências', icon: 'history' },
@@ -38,9 +39,10 @@ export function ReportsPage() {
   const invalid = !range.from || !range.to ? 'Informe as duas datas do período.'
     : range.from > range.to ? 'A data inicial é depois da data final.'
     : range.from > today ? 'A data inicial é no futuro.' : null;
-  const needsPeriod = tab !== 'computadores';
+  const needsPeriod = tab !== 'computadores' && tab !== 'rede';
 
   const computers = useAsync(() => api.reports.computers(), []);
+  const network = useAsync(() => (tab === 'rede' ? api.reports.network() : Promise.resolve(null)), [tab]);
   // Guarda de qual aba veio o resultado: ao trocar de aba, o dado antigo não pode ser desenhado na aba nova.
   const periodAsync = useAsync<{ tab: Tab; report: unknown } | null>(() => {
     if (!needsPeriod) return Promise.resolve(null);
@@ -59,10 +61,11 @@ export function ReportsPage() {
   const sites = useMemo(() => {
     const all = new Set<string>();
     (computers.data ?? []).forEach((r) => r.siteName && all.add(r.siteName));
+    (network.data ?? []).forEach((r) => r.siteName && all.add(r.siteName));
     const rows = (periodData.data as { rows?: { siteName: string }[] } | null)?.rows ?? [];
     rows.forEach((r) => r.siteName && all.add(r.siteName));
     return [...all].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [computers.data, periodData.data]);
+  }, [computers.data, network.data, periodData.data]);
 
   const match = (siteName: string | null, ...texts: (string | null | undefined)[]) =>
     (!site || siteName === site) && (!search.trim() || texts.some((t) => t?.toLowerCase().includes(search.trim().toLowerCase())));
@@ -74,7 +77,7 @@ export function ReportsPage() {
   return (
     <div className="page reports-page">
       <PageHeader title="Relatórios"
-        subtitle="Computadores, equipamentos, links e quedas — filtre, exporte para Excel ou imprima."
+        subtitle="Computadores, rede, equipamentos, links e quedas — filtre, exporte para Excel ou imprima."
         actions={<>
           <ExportMenu disabled={!sheet || sheet.rows.length === 0} options={[
             { label: 'Excel (.xlsx)', hint: 'O que está na tela, com os filtros aplicados', run: () => sheet && exportSheets(exportName, [sheet], 'xlsx') },
@@ -134,6 +137,12 @@ export function ReportsPage() {
         computers.error ? <ErrorBox error={computers.error} onRetry={computers.reload} />
           : !computers.data ? <Loading />
           : <Computers rows={computers.data.filter((r) => match(r.siteName, r.name, r.ip, r.lastLogonUser, r.currentUser, r.osLabel, r.sector))} onSheet={setSheet} />
+      )}
+      {tab === 'rede' && (
+        network.error ? <ErrorBox error={network.error} onRetry={network.reload} />
+          : !network.data ? <Loading />
+          : <Network rows={network.data.filter((r) => match(r.siteName, r.name, r.ip, r.sector, r.model, r.firmware, r.description))}
+              onSheet={setSheet} onChanged={network.reload} />
       )}
       {needsPeriod && (
         periodData.error ? <ErrorBox error={periodData.error} onRetry={invalid ? undefined : periodData.reload} />
@@ -302,6 +311,165 @@ function Computers({ rows, onSheet }: { rows: ComputerReportRow[]; onSheet: (s: 
       )}
       <p className="muted small reports-note">Disco: o mais cheio de cada computador (alerta com 90% ou mais). Proteção: antivírus ligado e atualizado e firewall ligado; BitLocker aparece à parte. Último logon: o usuário mais recente visto pelo coletor (perfil usado por último) ou pelo acesso remoto. Última vez ligado: agora, se responde ao agente; senão, quando parou de responder (ou o último envio do coletor/acesso remoto, o que for mais recente).</p>
     </>
+  );
+}
+
+// ------------------------------------------------------------------ rede (switches, antenas...)
+
+const LONG_UPTIME_DAYS = 90; // igual a FirmwareRules.LongUptimeDays
+const FIRMWARE_LABELS: Record<FirmwareCheck, string> = {
+  NoBaseline: 'Sem versão recomendada', Unknown: 'Versão não informada', UpToDate: 'Em dia', Outdated: 'Desatualizado', Newer: 'Mais nova que a recomendada',
+};
+
+type NetFilter = 'todos' | 'reiniciar90' | 'desatualizado' | 'semLeitura' | 'semRecomendada';
+const NET_FILTERS: Record<NetFilter, (r: NetworkReportRow) => boolean> = {
+  todos: () => true,
+  reiniciar90: (r) => (r.daysSinceBoot ?? 0) >= LONG_UPTIME_DAYS,
+  desatualizado: (r) => r.firmwareCheck === 'Outdated',
+  semLeitura: (r) => r.enabled && (!r.snmpEnabled || r.noSnmpData),
+  semRecomendada: (r) => r.firmwareCheck === 'NoBaseline' && !!(r.model || r.firmware),
+};
+
+function FirmwareTag({ r }: { r: NetworkReportRow }) {
+  const c = r.firmwareCheck;
+  if (c === 'NoBaseline') return null;
+  const cls = c === 'Outdated' ? 'tag tag-critical' : c === 'UpToDate' ? 'tag tag-ok' : 'tag tag-muted';
+  const title = r.recommended ? `Recomendada: ${r.recommended} (regra "${r.baselineMatch}")` : undefined;
+  return <span className={cls} title={title}>{c === 'Outdated' ? `atualizar p/ ${r.recommended}` : FIRMWARE_LABELS[c]}</span>;
+}
+
+function Network({ rows, onSheet, onChanged }: { rows: NetworkReportRow[]; onSheet: (s: Sheet) => void; onChanged: () => void }) {
+  const [f, setF] = useState<NetFilter>('todos');
+  const [baselines, setBaselines] = useState<{ prefill?: { match: string; recommended: string } } | null>(null);
+  const count = (k: NetFilter) => rows.filter(NET_FILTERS[k]).length;
+  const toggle = (k: NetFilter) => setF((cur) => (cur === k ? 'todos' : k));
+  const shown = rows.filter(NET_FILTERS[f]);
+  useSheet(onSheet, () => ({
+    name: 'Rede',
+    headers: ['Equipamento', 'Filial', 'Setor', 'IP', 'Tipo', 'Status', 'Modelo', 'Firmware', 'Versão recomendada', 'Situação do firmware',
+      'Última reinicialização', 'Dias sem reiniciar', 'SNMP', 'Última leitura SNMP', 'Descrição (SNMP)'],
+    rows: shown.map((r) => [r.name, r.siteName, r.sector, r.ip, CATEGORY_LABELS[r.category] ?? r.category, statusText(r.status),
+      r.model, r.firmware, r.recommended, FIRMWARE_LABELS[r.firmwareCheck], fmtDateTime(r.bootAt), r.daysSinceBoot,
+      r.snmpEnabled ? 'Ligado' : 'Desligado', fmtDateTime(r.sysInfoAt), r.description]),
+  }), [shown]);
+
+  return (
+    <>
+      <div className="reports-kpis">
+        <Kpi label="Equipamentos de rede" value={rows.length} hint="links, switches, antenas, firewalls…" active={f === 'todos'} onClick={() => setF('todos')} />
+        <Kpi label={`Sem reiniciar há ${LONG_UPTIME_DAYS}+ dias`} value={count('reiniciar90')} tone={count('reiniciar90') ? 'warn' : undefined} active={f === 'reiniciar90'} onClick={() => toggle('reiniciar90')} />
+        <Kpi label="Firmware desatualizado" value={count('desatualizado')} tone={count('desatualizado') ? 'down' : undefined} hint="abaixo da versão recomendada" active={f === 'desatualizado'} onClick={() => toggle('desatualizado')} />
+        <Kpi label="Sem versão recomendada" value={count('semRecomendada')} hint="cadastre para comparar" active={f === 'semRecomendada'} onClick={() => toggle('semRecomendada')} />
+        <Kpi label="Sem leitura SNMP" value={count('semLeitura')} hint="SNMP desligado ou sem resposta" active={f === 'semLeitura'} onClick={() => toggle('semLeitura')} />
+      </div>
+      <div className="reports-subfilters">
+        <button className="btn btn-secondary btn-sm" onClick={() => setBaselines({})}><Icon name="settings" size={14} /> Versões recomendadas</button>
+      </div>
+      {shown.length === 0 ? <Empty>Nenhum equipamento de rede com esse filtro.</Empty> : (
+        <div className="table-wrap">
+          <table className="table cards-sm reports-table">
+            <thead><tr><th>Equipamento</th><th>Modelo</th><th>Firmware</th><th>Última reinicialização</th><th>Status</th></tr></thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <span className="strong">{r.name}</span>
+                    <div className="muted small">{[CATEGORY_LABELS[r.category] ?? r.category, r.siteName, r.sector, r.ip].filter(Boolean).join(' · ')}</div>
+                  </td>
+                  <td data-label="Modelo">
+                    {r.model ?? (r.description ? <span className="small" title={r.description}>{r.description.length > 60 ? r.description.slice(0, 60) + '…' : r.description}</span> : <span className="muted">—</span>)}
+                  </td>
+                  <td data-label="Firmware">
+                    {r.firmware ?? <span className="muted">—</span>} <FirmwareTag r={r} />
+                    {r.firmwareCheck === 'NoBaseline' && (r.model || r.firmware) && (
+                      <div><button className="btn-link small" onClick={() => setBaselines({ prefill: { match: r.model ?? '', recommended: r.firmware ?? '' } })}>definir recomendada</button></div>
+                    )}
+                  </td>
+                  <td data-label="Reinicialização">
+                    {r.bootAt ? <><span className={(r.daysSinceBoot ?? 0) >= LONG_UPTIME_DAYS ? 'tone-text-warn strong' : ''}>há {days(r.daysSinceBoot)}</span><div className="muted small">{fmtDateTime(r.bootAt)}</div></>
+                      : <span className="muted">—</span>}
+                  </td>
+                  <td data-label="Status">
+                    <StatusBadge status={r.status} />
+                    {!r.snmpEnabled ? <div className="muted small">SNMP desligado no cadastro</div>
+                      : r.noSnmpData ? <div className="small tone-text-warn">sem resposta SNMP</div>
+                      : <div className="muted small">lido {fmtDateTime(r.sysInfoAt)}</div>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted small reports-note">O agente lê por SNMP, de hora em hora, o modelo, a versão do firmware e há quanto tempo o equipamento está ligado (precisa do SNMP ligado no cadastro e no equipamento, e do agente 1.1.13 ou mais novo). Em "Versões recomendadas" você diz qual versão cada modelo deve ter; quem estiver abaixo aparece como desatualizado.</p>
+      {baselines && <FirmwareDrawer prefill={baselines.prefill} onClose={() => setBaselines(null)} onChanged={onChanged} />}
+    </>
+  );
+}
+
+function FirmwareDrawer({ prefill, onClose, onChanged }: { prefill?: { match: string; recommended: string }; onClose: () => void; onChanged: () => void }) {
+  const list = useAsync(() => api.firmware.list(), []);
+  const [form, setForm] = useState<{ id?: string; match: string; recommended: string; notes: string } | null>(
+    prefill ? { match: prefill.match, recommended: prefill.recommended, notes: '' } : null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!form) return;
+    setSaving(true); setError(null);
+    try {
+      const input = { match: form.match, recommended: form.recommended, notes: form.notes || null };
+      if (form.id) await api.firmware.update(form.id, input); else await api.firmware.create(input);
+      setForm(null); list.reload(); onChanged();
+    } catch (e) { setError(errorMessage(e)); } finally { setSaving(false); }
+  }
+  async function remove(b: FirmwareBaseline) {
+    if (!window.confirm(`Excluir a versão recomendada de "${b.match}"?`)) return;
+    setError(null);
+    try { await api.firmware.remove(b.id); list.reload(); onChanged(); } catch (e) { setError(errorMessage(e)); }
+  }
+
+  return (
+    <Drawer title="Versões recomendadas de firmware" onClose={onClose} error={error} footer={form ? <>
+      <button className="btn btn-secondary" onClick={() => setForm(null)}>Cancelar</button>
+      <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
+    </> : <>
+      <button className="btn btn-secondary" onClick={onClose}>Fechar</button>
+      <button className="btn btn-primary" onClick={() => setForm({ match: '', recommended: '', notes: '' })}><Icon name="plus" size={15} /> Nova versão</button>
+    </>}>
+      {form ? (
+        <>
+          <Field label="Modelo (ou parte do nome) *" help='Comparado com o modelo e a descrição que o equipamento informa. Ex.: "C2960X", "UAP-AC-Pro", "RouterOS".'>
+            <input value={form.match} onChange={(e) => setForm({ ...form, match: e.target.value })} maxLength={120} autoFocus />
+          </Field>
+          <Field label="Versão recomendada *" help="Quem tiver versão menor aparece como desatualizado. Ex.: 15.2(7)E8 ou 6.49.10.">
+            <input value={form.recommended} onChange={(e) => setForm({ ...form, recommended: e.target.value })} maxLength={120} />
+          </Field>
+          <Field label="Observação">
+            <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={500} placeholder="Ex.: corrige falha de segurança" />
+          </Field>
+        </>
+      ) : list.error ? <ErrorBox error={list.error} onRetry={list.reload} />
+        : !list.data ? <Loading />
+        : list.data.length === 0 ? <EmptyState icon="info" title="Nenhuma versão cadastrada">Cadastre a versão de firmware que cada modelo deve ter para o relatório mostrar quem está desatualizado.</EmptyState>
+        : (
+          <table className="table">
+            <thead><tr><th>Modelo</th><th>Versão</th><th /></tr></thead>
+            <tbody>
+              {list.data.map((b) => (
+                <tr key={b.id}>
+                  <td><span className="strong">{b.match}</span>{b.notes && <div className="muted small">{b.notes}</div>}</td>
+                  <td>{b.recommended}</td>
+                  <td className="row-actions">
+                    <button className="icon-btn" aria-label="Editar" onClick={() => setForm({ id: b.id, match: b.match, recommended: b.recommended, notes: b.notes ?? '' })}><Icon name="edit" size={15} /></button>
+                    <button className="icon-btn" aria-label="Excluir" onClick={() => remove(b)}><Icon name="trash" size={15} /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </Drawer>
   );
 }
 

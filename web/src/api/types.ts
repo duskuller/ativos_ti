@@ -442,4 +442,13 @@ export interface OutageReportRow {
   status: DeviceStatus; reason: string | null; startedAt: string; endedAt: string | null; durationMinutes: number;
 }
 
+export type FirmwareCheck = 'NoBaseline' | 'Unknown' | 'UpToDate' | 'Outdated' | 'Newer';
+export interface NetworkReportRow {
+  id: string; name: string; siteName: string; sector: string | null; ip: string; category: DeviceCategory; enabled: boolean;
+  status: DeviceStatus; snmpEnabled: boolean; description: string | null; model: string | null; firmware: string | null;
+  bootAt: string | null; daysSinceBoot: number | null; sysInfoAt: string | null; noSnmpData: boolean;
+  recommended: string | null; baselineMatch: string | null; firmwareCheck: FirmwareCheck;
+}
+export interface FirmwareBaseline { id: string; match: string; recommended: string; notes: string | null; updatedAt: string }
+export interface FirmwareInput { match: string; recommended: string; notes?: string | null }
 export interface PeriodReport<T> { from: string; to: string; unmonitoredHours: number; rows: T[]; truncated: boolean }

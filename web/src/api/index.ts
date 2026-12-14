@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, RemoteSettings, RemoteSessionView, RemoteNodeView,
+  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
 export * from './types';
@@ -154,8 +154,15 @@ export const api = {
       request<ZabbixImportResult>('/api/zabbix/import', { method: 'POST', body }),
   },
 
+  firmware: {
+    list: () => request<FirmwareBaseline[]>('/api/firmware'),
+    create: (input: FirmwareInput) => request<FirmwareBaseline>('/api/firmware', { method: 'POST', body: input }),
+    update: (id: string, input: FirmwareInput) => request<FirmwareBaseline>(`/api/firmware/${id}`, { method: 'PUT', body: input }),
+    remove: (id: string) => request<void>(`/api/firmware/${id}`, { method: 'DELETE' }),
+  },
   reports: {
     computers: () => request<ComputerReportRow[]>('/api/reports/computers'),
+    network: () => request<NetworkReportRow[]>('/api/reports/network'),
     devices: (from: string, to: string) => request<PeriodReport<DeviceReportRow>>(`/api/reports/devices?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     links: (from: string, to: string) => request<PeriodReport<LinkReportRow>>(`/api/reports/links?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     outages: (from: string, to: string) => request<PeriodReport<OutageReportRow>>(`/api/reports/outages?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),

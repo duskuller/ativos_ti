@@ -13,7 +13,9 @@ public sealed record AgentConfig(
     int DegradedLatencyMs,
     IReadOnlyList<AgentDevice> Devices,
     /// <summary>Varreduras de rede pedidas na tela (campo opcional: agentes antigos ignoram).</summary>
-    IReadOnlyList<ScanRequest>? Scans = null);
+    IReadOnlyList<ScanRequest>? Scans = null,
+    /// <summary>De quanto em quanto tempo ler por SNMP o tempo ligado e o firmware (1.1.13+; null = não ler).</summary>
+    int? SystemInfoIntervalSeconds = null);
 
 /// <summary>Pedido de varredura: uma faixa (CIDR, ex.: 10.2.1.0/24) ou um único IP.</summary>
 public sealed record ScanRequest(Guid Id, string Target, IReadOnlyList<int> Ports, SnmpSettings? Snmp);
@@ -93,7 +95,16 @@ public sealed record DeviceDetails(
     IReadOnlyList<ServiceStatus>? Services = null,
     ResourceUsage? Resources = null,
     PowerStatus? Power = null,
-    double? TemperatureC = null);
+    double? TemperatureC = null,
+    /// <summary>Descrição, modelo, firmware e última reinicialização lidos por SNMP (agente 1.1.13+).</summary>
+    DeviceSystemInfo? System = null);
+
+/// <summary>
+/// SNMP de sistema: sysDescr, modelo e firmware (ENTITY-MIB, quando existe) e quando o equipamento ligou
+/// (agora − o maior entre sysUpTime, hrSystemUptime e snmpEngineTime).
+/// </summary>
+public sealed record DeviceSystemInfo(string? Description = null, string? Model = null, string? Firmware = null,
+    DateTimeOffset? BootAt = null);
 
 /// <summary>Nobreak (UPS-MIB): na bateria, estado da bateria, carga (%) e autonomia (min).</summary>
 public sealed record PowerStatus(bool OnBattery, string BatteryStatus, int? ChargePercent, int? MinutesRemaining, int? SecondsOnBattery);

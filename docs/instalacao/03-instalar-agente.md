@@ -145,7 +145,7 @@ O agente testa tudo **a partir do servidor onde está instalado**. Para o equipa
 | De → Para | Protocolo / porta | Para quê |
 |---|---|---|
 | Servidor do agente → todos os equipamentos | **ICMP** (ping: *echo request* e a resposta *echo reply*) | Teste principal (está no ar?). |
-| Servidor do agente → impressoras e switches com SNMP | **UDP 161** (ou a porta SNMP cadastrada) | Estado de impressoras e diagnóstico de porta do switch. |
+| Servidor do agente → equipamentos com SNMP | **UDP 161** (ou a porta SNMP cadastrada) | Estado de impressoras, diagnóstico de porta do switch e, de hora em hora, modelo/firmware/última reinicialização (Relatórios → Rede). |
 | Servidor do agente → equipamentos com porta cadastrada | **TCP** nas portas cadastradas (ex.: `9100` impressora, `5060` telefone IP, `22` switch, `443` firewall/AP, `554` câmera) | Alternativa quando o ping é bloqueado. |
 | Servidor do agente → servidor Ativos TI | **TCP 443** (HTTPS) ou 80 | Enviar os resultados. Se for o mesmo servidor, nada a fazer. |
 
@@ -169,6 +169,14 @@ No **Firewall do Windows** do servidor do agente, saídas e respostas normalment
   tempo** e voltam sozinhos minutos depois.
 - [ ] **SNMP**: use a mesma *community* do Zabbix (pode reaproveitar). Versão **v2c** é o padrão; equipamentos
   muito antigos podem precisar **v1**. SNMP **v3 ainda não é suportado** pelo Ativos TI.
+
+### Firmware e última reinicialização (Relatórios → Rede)
+
+Com o **SNMP ligado no cadastro** do equipamento (switch, antena, roteador, firewall, nobreak...) e liberado para o IP do
+agente, o agente (versão 1.1.13 ou mais nova) lê **uma vez por hora** o modelo, a versão do firmware e há quanto tempo o
+equipamento está ligado. Em **Relatórios → Rede** aparecem quem está **sem reiniciar há 90+ dias** e, depois de cadastrar em
+**Versões recomendadas** qual versão cada modelo deve ter, quem está com **firmware desatualizado**. Para ler com outro
+intervalo, use `Monitoring:SystemInfoIntervalSeconds` no servidor (padrão `3600`, mínimo `300`).
 
 ### Ping a cada 5 segundos sobrecarrega alguma coisa?
 

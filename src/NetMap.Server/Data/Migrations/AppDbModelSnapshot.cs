@@ -283,8 +283,15 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("BootAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DetailsJson")
                         .HasColumnType("text");
+
+                    b.Property<string>("Firmware")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<DateTimeOffset>("LastUpdate")
                         .HasColumnType("timestamp with time zone");
@@ -303,6 +310,17 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SysDescription")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("SysInfoAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SysModel")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -359,6 +377,40 @@ namespace NetMap.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("DirectorySettings");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.FirmwareBaseline", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Match")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Recommended")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Match")
+                        .IsUnique();
+
+                    b.ToTable("FirmwareBaselines");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.LinkProvider", b =>

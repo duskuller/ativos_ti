@@ -30,6 +30,7 @@ public sealed class MonitorEngine
     private readonly ITcpChecker _tcp;
     private readonly IResourceProbe _resourceProbe;
     private readonly ISensorProbe _sensorProbe;
+    private readonly ISystemInfoProbe? _systemProbe;
     private readonly SemaphoreSlim _serviceGate = new(MaxParallelServiceChecks);
     private readonly AgentOptions _options;
     private readonly TimeProvider _time;
@@ -46,8 +47,9 @@ public sealed class MonitorEngine
 
     public MonitorEngine(IReachabilityChecker checker, IPrinterProbe printerProbe, IPortDiagnoser portDiagnoser,
         ITcpChecker tcp, IResourceProbe resourceProbe, ISensorProbe sensorProbe,
-        IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log)
+        IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log, ISystemInfoProbe? systemProbe = null)
     {
+        _systemProbe = systemProbe;
         _sensorProbe = sensorProbe;
         _tcp = tcp;
         _resourceProbe = resourceProbe;
@@ -227,6 +229,15 @@ public sealed class MonitorEngine
                 Track(PollSensorAsync(t, ct));
             }
 
+            if (_systemProbe is not null && config.SystemInfoIntervalSeconds is int sysEvery && sysEvery > 0
+                && d.Snmp is not null && t.IsReachable
+                && (t.LastSystemPoll is null || now - t.LastSystemPoll >= TimeSpan.FromSeconds(Math.Max(300, sysEvery)))
+                && t.TryBeginSystemPoll())
+            {
+                t.LastSystemPoll = now;
+                Track(PollSystemAsync(t, ct));
+            }
+
             if (d.Uplink is not null && t.IsDown
                 && (t.LastPortDiagnosis is null || now - t.LastPortDiagnosis >= portEvery)
                 && t.TryBeginPortDiagnosis())
@@ -303,6 +314,28 @@ public sealed class MonitorEngine
                 _log.LogWarning("Leitura do sensor de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
         }
         finally { t.EndSensorPoll(); }
+    }
+
+    private async Task PollSystemAsync(DeviceTracker t, CancellationToken ct)
+    {
+        try
+        {
+            await _snmpGate.WaitAsync(ct);
+            try
+            {
+                var reading = await _systemProbe!.ReadAsync(t.Device, ct);
+                t.SetSystemInfo(reading, _time.GetUtcNow());
+            }
+            finally { _snmpGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            // Sem SNMP (comunidade errada, desligado no equipamento): só não tem firmware/reinicialização.
+            if (_throttle.ShouldLog("system:" + t.Device.Id))
+                _log.LogInformation("Leitura de firmware/tempo ligado de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
+        }
+        finally { t.EndSystemPoll(); }
     }
 
     private async Task DiagnosePortAsync(DeviceTracker t, UplinkPort uplink, CancellationToken ct)
