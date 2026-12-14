@@ -56,7 +56,10 @@ public class ReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         TenantId = w.Tenant, DeviceId = device, Hostname = host, OsLabel = os, PendingCount = pending, SecurityCount = security,
         RebootPending = true, CollectedAt = Local(2026, 12, 10, 9),
         DataJson = JsonSerializer.Serialize(new InventoryDetail(new OsInfo("Windows 10 Pro", LastBootAt: boot), [], null, null, null,
-            Local(2026, 12, 1, 3), null, logon), JsonDefaults.Options),
+            Local(2026, 12, 1, 3), null, logon,
+            [new DiskInfo("C:", null, 100, 5), new DiskInfo("D:", null, 500, 400)],
+            new SecurityInfo("Microsoft Defender", true, false, FirewallEnabled: true, BitLockerOn: false),
+            new HardwareInfo("Dell Inc.", "OptiPlex 7090", "SN1", 16)), JsonDefaults.Options),
     };
 
     [Fact]
@@ -89,6 +92,10 @@ public class ReportTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(Now, pc.LastOnlineAt);
         Assert.Equal(0, pc.DaysOffline);
         Assert.True(pc.RemoteOnline);
+        Assert.Equal(("C:", 95.0, 5.0, 1), (pc.FullestDrive, pc.FullestUsedPercent, pc.FullestFreeGb, pc.DisksFull));
+        Assert.Equal(["Proteção em tempo real desligada"], pc.ProtectionIssues);
+        Assert.False(pc.BitLockerOn);
+        Assert.Equal("OptiPlex 7090", pc.Hardware!.Model);
 
         var note = rows.Single(r => r.Name == "NOTE-01");
         Assert.Equal(Local(2026, 12, 8, 18), note.LastOnlineAt); // fora desde 08/12 18h

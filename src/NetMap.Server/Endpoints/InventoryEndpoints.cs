@@ -28,7 +28,7 @@ public static class InventoryEndpoints
     public static void MapInventory(this WebApplication app)
     {
         // ---------- Envio do coletor (sem login; chave no cabeçalho) ----------
-        app.MapPost(ReportPath, async (HttpContext http, AppDb db, CancellationToken ct) =>
+        app.MapPost(ReportPath, async (HttpContext http, AppDb db, NotificationQueue notifications, CancellationToken ct) =>
         {
             var key = http.Request.Headers["X-Collector-Key"].ToString();
             if (string.IsNullOrWhiteSpace(key) || key.Length > 200) return Results.Unauthorized();
@@ -46,7 +46,7 @@ public static class InventoryEndpoints
             if (report is null) return Results.BadRequest(new { error = "Envio vazio." });
             if (InventoryService.ValidateHost(report.Hostname) is { } err) return Results.BadRequest(new { error = err });
 
-            var row = await InventoryService.IngestAsync(db, tenantId.Value, report, DateTimeOffset.UtcNow, ct);
+            var row = await InventoryService.IngestAsync(db, tenantId.Value, report, DateTimeOffset.UtcNow, ct, notifications);
             return Results.Ok(new { linked = row.DeviceId is not null, pending = row.PendingCount });
         }).RequireRateLimiting("collector");
 

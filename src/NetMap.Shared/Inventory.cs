@@ -22,7 +22,26 @@ public sealed record InventoryReport(
     /// <summary>Partes da coleta que falharam (ex.: "Windows Update: 0x8024402C").</summary>
     List<string>? Errors = null,
     /// <summary>Último usuário que usou o computador (coletor 1.1.0+).</summary>
-    LogonInfo? LastLogon = null);
+    LogonInfo? LastLogon = null,
+    /// <summary>Discos locais (coletor 1.2.0+).</summary>
+    List<DiskInfo>? Disks = null,
+    /// <summary>Antivírus, firewall e BitLocker (coletor 1.2.0+).</summary>
+    SecurityInfo? Security = null,
+    /// <summary>Ficha de hardware (coletor 1.2.0+).</summary>
+    HardwareInfo? Hardware = null);
+
+/// <summary>Disco local: letra (ex.: "C:"), rótulo, tamanho e espaço livre em GB.</summary>
+public sealed record DiskInfo(string Drive, string? Label = null, double? SizeGb = null, double? FreeGb = null);
+
+/// <summary>Proteção do PC. Null = não foi possível saber (não conta como problema).</summary>
+public sealed record SecurityInfo(
+    string? AntivirusName = null, bool? AntivirusEnabled = null, bool? RealTimeProtection = null,
+    bool? SignaturesUpToDate = null, DateTimeOffset? SignaturesUpdatedAt = null,
+    bool? FirewallEnabled = null, List<string>? FirewallOffProfiles = null,
+    bool? BitLockerOn = null, string? BitLockerStatus = null);
+
+public sealed record HardwareInfo(string? Manufacturer = null, string? Model = null, string? SerialNumber = null,
+    double? MemoryGb = null, string? Cpu = null, DateTimeOffset? OsInstalledAt = null, string? BiosVersion = null);
 
 /// <summary>User/At = perfil usado por último (Win32_UserProfile.LastUseTime); CurrentUser = logado no console agora.</summary>
 public sealed record LogonInfo(string? User = null, DateTimeOffset? At = null, string? CurrentUser = null);

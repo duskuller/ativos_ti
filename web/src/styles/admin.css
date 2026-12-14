@@ -514,6 +514,18 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--blue); fle
 .kpi-box .kpi-value { font-size: 28px; font-weight: 700; margin: 4px 0 2px; }
 .kpi-box .kpi-value.small-value { font-size: 17px; }
 .updates-card { padding: 16px; margin-bottom: 14px; }
+.disk-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; width: 90px; margin: 4px 0 3px; }
+.disk-bar.wide { width: 100%; height: 8px; }
+.disk-bar span { display: block; height: 100%; }
+.machine-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.machine-grid .updates-card { margin-bottom: 0; }
+.machine-grid .section-title { margin-top: 0; }
+.machine-grid + .updates-card { margin-top: 14px; }
+.machine-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
+.machine-dl dt { color: var(--muted); }
+.machine-dl dd { margin: 0; overflow-wrap: anywhere; }
+.machine-disk { margin-bottom: 10px; }
+.machine-disk .right { float: right; }
 .updates-group { margin-top: 12px; }
 .updates-group h4 { margin: 8px 0; font-size: 14px; }
 .updates-note { display: flex; gap: 6px; align-items: flex-start; margin-top: 12px; }

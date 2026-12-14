@@ -134,4 +134,60 @@ public class InventoryTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Null(InventoryService.ToDetail(new InventoryReport("PC-1", LastLogon: new LogonInfo(" ", at))).LastLogon);
         Assert.Null(InventoryService.ToDetail(new InventoryReport("PC-1")).LastLogon);
     }
+
+    [Fact]
+    public void ToDetail_keeps_disks_security_and_hardware_and_drops_junk()
+    {
+        var d = InventoryService.ToDetail(new InventoryReport("PC-1",
+            Disks: [new DiskInfo("c:", "Sistema", 237.4, 20.12), new DiskInfo(" ", null, 1, 1), new DiskInfo("C:", null, 1, 1),
+                    new DiskInfo("D:", null, double.NaN, -5)],
+            Security: new SecurityInfo("Microsoft Defender", true, true, FirewallOffProfiles: [" ", "Public"]),
+            Hardware: new HardwareInfo("Dell Inc.", "OptiPlex 7090", "ABC123", 15.8, new string('x', 400))));
+        Assert.Equal([new DiskInfo("C:", "Sistema", 237.4, 20.1), new DiskInfo("D:")], d.Disks);
+        Assert.Equal(["Public"], d.Security!.FirewallOffProfiles);
+        Assert.Equal(150, d.Hardware!.Cpu!.Length);
+        Assert.Null(InventoryService.ToDetail(new InventoryReport("PC-1", Disks: [])).Disks);
+    }
+
+    [Fact]
+    public async Task Disk_full_alerts_once_and_again_when_back_to_normal()
+    {
+        if (fx.ConnectionString is null) return;
+        Guid t;
+        using (var s = Scope(null))
+        {
+            var db = s.ServiceProvider.GetRequiredService<AppDb>();
+            var tenant = new Tenant { Name = "Disco" };
+            var site = new Site { TenantId = tenant.Id, Name = "Filial Disco" };
+            db.AddRange(tenant, site, new Device { TenantId = tenant.Id, SiteId = site.Id, Name = "PC Disco", Ip = "10.9.9.9", Category = DeviceCategory.Desktop });
+            await db.SaveChangesAsync();
+            t = tenant.Id;
+        }
+        using var sc = Scope(t);
+        var adb = sc.ServiceProvider.GetRequiredService<AppDb>();
+        var queue = new NotificationQueue();
+        async Task<List<NotifyEvent>> Send(double? usedC, int day)
+        {
+            var disks = usedC is { } u ? new List<DiskInfo> { new("C:", null, 100, 100 - u), new("D:", null, 100, 80) } : null;
+            await InventoryService.IngestAsync(adb, t, new InventoryReport("PC-DISCO", Ips: ["10.9.9.9"], Disks: disks), Now.AddDays(day), default, queue);
+            var list = new List<NotifyEvent>();
+            while (queue.Reader.TryRead(out var e)) list.Add(e);
+            return list;
+        }
+
+        Assert.Empty(await Send(80, 0));
+        var full = Assert.Single(await Send(93, 1));
+        Assert.Equal(NotifyKind.DiskFull, full.Kind);
+        Assert.Equal("Filial Disco", full.SiteName);
+        Assert.Contains("PC Disco", full.Title);
+        Assert.Contains("93% usado", full.Detail);
+        Assert.Equal(AlertLevel.Warning, full.Level);
+        Assert.Empty(await Send(95, 2));    // continua cheio: sem novo aviso
+        Assert.Empty(await Send(null, 3));  // coletor antigo, sem discos: não mexe
+        Assert.Empty(await Send(87, 4));    // entre 85% e 90%: ainda em alerta
+        var ok = Assert.Single(await Send(70, 5));
+        Assert.Equal(NotifyKind.DiskOk, ok.Kind);
+        Assert.False(ok.IsBad);
+        Assert.Equal(full.Subject, ok.Subject);
+    }
 }

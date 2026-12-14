@@ -144,21 +144,42 @@ InventoryReport { hostname /* obrigatório, ^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$ */
   os?: { caption?; version?; build?; displayVersion?; architecture?; lastBootAt? };
   updates?: { title; kb?; categories?: string[]; severity?; isDriver?: boolean; sizeMb?; releasedAt? }[] /* até 1000 */;
   apps?: { name; id?; currentVersion?; availableVersion? }[] | null /* winget; null = indisponível; até 1000 */;
-  rebootPending?; officeVersion?; officeChannel?; lastUpdateInstalledAt?; collectorVersion?; errors?: string[] }
+  rebootPending?; officeVersion?; officeChannel?; lastUpdateInstalledAt?; collectorVersion?; errors?: string[];
+  lastLogon?: { user?; at?; currentUser? }            /* coletor 1.1.0+: perfil usado por último + logado agora */;
+  disks?: { drive; label?; sizeGb?; freeGb? }[]        /* coletor 1.2.0+: discos locais, até 26 */;
+  security?: { antivirusName?; antivirusEnabled?; realTimeProtection?; signaturesUpToDate?; signaturesUpdatedAt?;
+               firewallEnabled?; firewallOffProfiles?: string[]; bitLockerOn?; bitLockerStatus? } /* 1.2.0+; null = não sabe */;
+  hardware?: { manufacturer?; model?; serialNumber?; memoryGb?; cpu?; osInstalledAt?; biosVersion? } /* 1.2.0+ */ }
 ```
+**Disco quase cheio** (`MachineHealth`): disco com 90%+ usado entra em alerta e gera aviso `DiskFull` (nível **Atenção**,
+assunto `disk:{HOST}:{letra}`); só volta (`DiskOk`) abaixo de 85%. O estado fica em `detail.disksAlerted`; coleta sem `disks`
+(coletor antigo) não mexe nele. **Proteção com problema** = antivírus desligado, tempo real desligado, vacinas desatualizadas
+(`signaturesUpToDate=false` ou mais de 3 dias) ou firewall desligado; BitLocker aparece à parte.
 Cada relatório substitui o anterior do mesmo hostname (normalizado: maiúsculo, sem domínio). Vínculo com o equipamento: 1º pelo
 **IP**, 2º pelo endereço cadastrado igual ao hostname, 3º pelo **nome** do equipamento; sem nenhum, mantém o vínculo anterior
 se o equipamento ainda existe. O servidor classifica (`InventoryRules.Classify`): `UpdateKind` = `Security | Critical | Office |
 Driver | Feature | Definition | Other`.
 Admin:
 - `GET /api/devices/{id}/inventory` → `InventoryView { id; deviceId; deviceName; siteName; hostname; domain; ips; summary: InventorySummary;
-  detail: { os; updates: PendingUpdate[]; apps; officeVersion; officeChannel; lastUpdateInstalledAt; errors }; collectorVersion }`;
+  detail: { os; updates: PendingUpdate[]; apps; officeVersion; officeChannel; lastUpdateInstalledAt; errors; lastLogon; disks; security;
+  hardware; disksAlerted }; collectorVersion }`;
   404 "Este equipamento ainda não enviou dados do coletor."
   `PendingUpdate { title; kb; kind: UpdateKind; isSecurity; severity; sizeMb; releasedAt; categories }`
 - `GET /api/inventory/unlinked` → `{ id; hostname; domain; ips; os; pending; collectedAt }[]` (PCs sem equipamento correspondente)
 - `DELETE /api/inventory/{id}` (some da lista; volta na próxima coleta se o coletor continuar instalado)
 - `GET /api/collector` → `{ configured; keyPrefix; keyCreatedAt; serverUrl; machines; last24h; unlinked }`
 - `POST /api/collector/key` → `{ key }` (`atc_` + 48 hex; mostrada uma vez; trocar invalida a anterior) — legado; a tela usa `/api/pcs/key`
+
+## Relatórios (menu Relatórios) — Admin
+- `GET /api/reports/computers` → `ComputerReportRow[]` (desktops, notebooks e servidores cadastrados + PCs do coletor sem cadastro):
+  `{ deviceId; name; siteName; sector; ip; category; registered; status; mayBeOff; osLabel; osBuild; osUnsupported; lastBootAt;
+  daysSinceBoot; pending; security; rebootPending; lastUpdateInstalledAt; lastLogonUser; lastLogonAt; currentUser; lastOnlineAt;
+  daysOffline; collectedAt; collectorStale; remoteInstalled; remoteOnline; disks; fullestDrive; fullestUsedPercent; fullestFreeGb;
+  disksFull; antivirusName; protectionIssues: string[]|null; bitLockerOn; firewallEnabled; hardware }`.
+  Último logon = mais recente entre o coletor e o último usuário visto pelo acesso remoto (`RemoteNodes.LastLoggedUser/At`).
+- `GET /api/reports/devices?from&to`, `/links?from&to`, `/outages?from&to` (datas `AAAA-MM-DD`, mesmas regras do SLA) →
+  `PeriodReport<T> { from; to; unmonitoredHours; rows: T[]; truncated }`. Disponibilidade sem o tempo de monitoramento parado;
+  `null` = não medido ("pode ficar desligado", desativado ou sem dados). Ocorrências: quedas e lentidões, mais recentes primeiro, até 5000.
 
 ## Computadores (Configurações → Computadores (GPO)) — Admin
 Uma chave só para o coletor e o acesso remoto: `atp_` + 48 hex, gravada (mesmo hash) em `Tenant.CollectorKeyHash` e

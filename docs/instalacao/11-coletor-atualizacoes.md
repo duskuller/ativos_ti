@@ -6,7 +6,14 @@ manda para o Ativos TI:
 - a **versão do Windows** (ex.: *Windows 11 Pro 23H2*, build) — coluna **SO** em **Equipamentos**;
 - as **atualizações pendentes** do Windows Update: segurança, críticas, **drivers**, **Office** e outras — coluna **Atualizações**;
 - os **programas desatualizados** (Chrome, 7-Zip, Adobe Reader...), quando o Windows tem o **winget**;
-- se o computador está **esperando reiniciar** para terminar uma atualização.
+- se o computador está **esperando reiniciar** para terminar uma atualização;
+- o **último logon** (quem usou o computador por último);
+- o **espaço dos discos** — com 90% ou mais usado, o Ativos TI manda um aviso **"Disco quase cheio"** (nível *Atenção*);
+- a **proteção**: antivírus ligado e com vacinas em dia, firewall ligado e BitLocker;
+- a **ficha de hardware**: fabricante, modelo, nº de série, processador, memória e data de instalação do Windows.
+
+Disco, proteção e hardware vêm no coletor **1.2.0** (Ativos TI 1.1.13). Para os PCs receberem, copie os arquivos novos da
+pasta `computadores` do zip do agente para a pasta compartilhada da GPO: cada PC se atualiza sozinho ao ligar.
 
 Clicando no número de pendentes, abre a página com a lista completa daquele computador (dá para exportar em Excel/CSV).
 
@@ -52,6 +59,17 @@ precisa falar com o **Windows Update** da Microsoft na internet. O instalador li
 | **—** | O computador nunca enviou (coletor não instalado). |
 
 As **definições do antivírus** (Defender) aparecem na página, mas não entram na contagem: o Windows instala sozinho.
+
+## Disco, proteção e hardware
+
+Aparecem na página do computador (clique no número de pendentes) e em **Relatórios → Computadores**, que tem os filtros
+**Disco quase cheio** e **Proteção com problema**.
+
+- **Disco quase cheio**: o aviso sai uma vez quando o disco passa de 90% e outra quando volta para menos de 85%
+  ("Disco normalizado"). Para receber, marque o nível **Atenção** no canal em **Avisos**.
+- **Proteção com problema**: antivírus desligado, proteção em tempo real desligada, vacinas com mais de 3 dias ou
+  firewall desligado. Com outro antivírus (não o Defender) o Windows informa o nome e se ele está ligado e atualizado.
+- **BitLocker** aparece à parte (nem toda empresa usa). Em Windows Home ou servidores sem o recurso fica *Não informado*.
 
 ## Problemas comuns
 

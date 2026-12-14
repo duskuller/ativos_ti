@@ -193,7 +193,8 @@ export interface OsInfo { caption: string | null; version: string | null; build:
 export interface InventoryView {
   id: string; deviceId: string | null; deviceName: string | null; siteName: string | null; hostname: string; domain: string | null;
   ips: string[]; summary: InventorySummary; collectorVersion: string | null;
-  detail: { os: OsInfo | null; updates: PendingUpdate[]; apps: AppUpdate[] | null; officeVersion: string | null; officeChannel: string | null; lastUpdateInstalledAt: string | null; errors: string[] | null };
+  detail: { os: OsInfo | null; updates: PendingUpdate[]; apps: AppUpdate[] | null; officeVersion: string | null; officeChannel: string | null; lastUpdateInstalledAt: string | null; errors: string[] | null;
+    disks?: DiskInfo[] | null; security?: SecurityInfo | null; hardware?: HardwareInfo | null };
 }
 export interface UnlinkedMachine { id: string; hostname: string; domain: string | null; ips: string[]; os: string | null; pending: number; collectedAt: string }
 export interface CollectorStatus { configured: boolean; keyPrefix: string | null; keyCreatedAt: string | null; serverUrl: string; machines: number; last24h: number; unlinked: number }
@@ -408,6 +409,20 @@ export interface ComputerReportRow {
   pending: number | null; security: number | null; rebootPending: boolean | null; lastUpdateInstalledAt: string | null;
   lastLogonUser: string | null; lastLogonAt: string | null; currentUser: string | null; lastOnlineAt: string | null;
   daysOffline: number | null; collectedAt: string | null; collectorStale: boolean; remoteInstalled: boolean; remoteOnline: boolean;
+  disks: DiskInfo[] | null; fullestDrive: string | null; fullestUsedPercent: number | null; fullestFreeGb: number | null;
+  disksFull: number; antivirusName: string | null; protectionIssues: string[] | null; bitLockerOn: boolean | null;
+  firewallEnabled: boolean | null; hardware: HardwareInfo | null;
+}
+
+export interface DiskInfo { drive: string; label: string | null; sizeGb: number | null; freeGb: number | null }
+export interface SecurityInfo {
+  antivirusName: string | null; antivirusEnabled: boolean | null; realTimeProtection: boolean | null;
+  signaturesUpToDate: boolean | null; signaturesUpdatedAt: string | null; firewallEnabled: boolean | null;
+  firewallOffProfiles: string[] | null; bitLockerOn: boolean | null; bitLockerStatus: string | null;
+}
+export interface HardwareInfo {
+  manufacturer: string | null; model: string | null; serialNumber: string | null; memoryGb: number | null;
+  cpu: string | null; osInstalledAt: string | null; biosVersion: string | null;
 }
 
 export interface DeviceReportRow {

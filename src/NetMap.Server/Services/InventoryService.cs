@@ -8,7 +8,10 @@ namespace NetMap.Server.Services;
 
 /// <summary>Detalhe guardado em <see cref="MachineInventory.DataJson"/> (o que a página de atualizações mostra).</summary>
 public sealed record InventoryDetail(OsInfo? Os, List<PendingUpdate> Updates, List<AppUpdate>? Apps, string? OfficeVersion,
-    string? OfficeChannel, DateTimeOffset? LastUpdateInstalledAt, List<string>? Errors, LogonInfo? LastLogon = null);
+    string? OfficeChannel, DateTimeOffset? LastUpdateInstalledAt, List<string>? Errors, LogonInfo? LastLogon = null,
+    List<DiskInfo>? Disks = null, SecurityInfo? Security = null, HardwareInfo? Hardware = null,
+    /// <summary>Discos que já geraram aviso de "quase cheio" (estado do servidor, não vem do PC).</summary>
+    List<string>? DisksAlerted = null);
 
 /// <summary>Recebe o envio do coletor de cada PC, guarda a última coleta e liga a máquina ao equipamento cadastrado.</summary>
 public static partial class InventoryService
@@ -47,10 +50,24 @@ public static partial class InventoryService
         Cut(r.OfficeVersion, 40), Cut(r.OfficeChannel, 60), r.LastUpdateInstalledAt,
         r.Errors?.Take(20).Select(e => Cut(e, 300)!).Where(e => e.Length > 0).ToList() is { Count: > 0 } errs ? errs : null,
         r.LastLogon is { } l && (!string.IsNullOrWhiteSpace(l.User) || !string.IsNullOrWhiteSpace(l.CurrentUser))
-            ? new LogonInfo(Cut(l.User, 120), l.At, Cut(l.CurrentUser, 120)) : null);
+            ? new LogonInfo(Cut(l.User, 120), l.At, Cut(l.CurrentUser, 120)) : null,
+        r.Disks?.Where(d => !string.IsNullOrWhiteSpace(d.Drive)).Take(MaxDisks)
+            .Select(d => new DiskInfo(Cut(d.Drive, 10)!.ToUpperInvariant(), Cut(d.Label, 60), Gb(d.SizeGb), Gb(d.FreeGb)))
+            .DistinctBy(d => d.Drive).OrderBy(d => d.Drive).ToList() is { Count: > 0 } disks ? disks : null,
+        r.Security is { } sec ? new SecurityInfo(Cut(sec.AntivirusName, 120), sec.AntivirusEnabled, sec.RealTimeProtection,
+            sec.SignaturesUpToDate, sec.SignaturesUpdatedAt, sec.FirewallEnabled,
+            sec.FirewallOffProfiles?.Take(5).Select(x => Cut(x, 30)!).Where(x => x.Length > 0).ToList() is { Count: > 0 } off ? off : null,
+            sec.BitLockerOn, Cut(sec.BitLockerStatus, 30)) : null,
+        r.Hardware is { } hw ? new HardwareInfo(Cut(hw.Manufacturer, 80), Cut(hw.Model, 120), Cut(hw.SerialNumber, 80),
+            Gb(hw.MemoryGb), Cut(hw.Cpu, 150), hw.OsInstalledAt, Cut(hw.BiosVersion, 80)) : null);
+
+    public const int MaxDisks = 26;
+
+    private static double? Gb(double? v) => v is { } x && double.IsFinite(x) && x >= 0 && x < 10_000_000 ? Math.Round(x, 1) : null;
 
     /// <summary>Grava a coleta (substitui a anterior da mesma máquina) e vincula ao equipamento.</summary>
-    public static async Task<MachineInventory> IngestAsync(AppDb db, Guid tenantId, InventoryReport r, DateTimeOffset now, CancellationToken ct)
+    public static async Task<MachineInventory> IngestAsync(AppDb db, Guid tenantId, InventoryReport r, DateTimeOffset now, CancellationToken ct,
+        NotificationQueue? notifications = null)
     {
         var host = InventoryRules.NormalizeHost(r.Hostname);
         var detail = ToDetail(r);
@@ -75,6 +92,12 @@ public static partial class InventoryService
         row.HasErrors = detail.Errors is { Count: > 0 };
         row.CollectorVersion = Cut(r.CollectorVersion, 20);
         row.CollectedAt = now;
+
+        // Disco quase cheio: avisa ao entrar em alerta (90%+) e ao voltar (abaixo de 85%), não a cada coleta.
+        // Coletor antigo (sem discos) não mexe no estado anterior.
+        var before = row.DataJson is { Length: > 2 } ? ReadDetail(row).DisksAlerted ?? [] : [];
+        var alerted = detail.Disks is null ? before : MachineHealth.NextAlerted(before, detail.Disks);
+        detail = detail with { DisksAlerted = alerted.Count > 0 ? alerted : null };
         row.DataJson = JsonSerializer.Serialize(detail, JsonDefaults.Options);
 
         var devices = await db.Devices.AsNoTracking().Where(d => d.TenantId == tenantId)
@@ -83,6 +106,35 @@ public static partial class InventoryService
         row.DeviceId = Match(devices, host, row.Domain, ips)
             ?? (row.DeviceId is { } keep && devices.Any(d => d.Id == keep) ? keep : null);
         await db.SaveChangesAsync(ct);
+
+        if (notifications is not null)
+        {
+            var cmp = StringComparer.OrdinalIgnoreCase;
+            var nowFull = alerted.Except(before, cmp).ToList();
+            var back = before.Except(alerted, cmp).ToList();
+            if (nowFull.Count + back.Count > 0)
+            {
+                var dev = row.DeviceId is { } did
+                    ? await db.Devices.AsNoTracking().Include(d => d.Site).FirstOrDefaultAsync(d => d.Id == did, ct) : null;
+                var name = dev?.Name ?? host;
+                var site = dev?.Site?.Name ?? "";
+                foreach (var drive in nowFull)
+                {
+                    var disk = detail.Disks!.First(d => cmp.Equals(d.Drive, drive));
+                    notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DiskFull, site, $"Disco quase cheio – {name}",
+                        $"Disco {drive} com {MachineHealth.UsedPercent(disk):0.#}% usado ({disk.FreeGb:0.#} GB livres de {disk.SizeGb:0.#} GB).",
+                        now, $"disk:{host}:{drive}", dev?.SiteId, AlertLevel.Warning));
+                }
+                foreach (var drive in back)
+                {
+                    var disk = detail.Disks?.FirstOrDefault(d => cmp.Equals(d.Drive, drive));
+                    notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.DiskOk, site, $"Disco normalizado – {name}",
+                        disk is null ? $"Disco {drive} não aparece mais na coleta."
+                            : $"Disco {drive} com {MachineHealth.UsedPercent(disk):0.#}% usado ({disk.FreeGb:0.#} GB livres).",
+                        now, $"disk:{host}:{drive}", dev?.SiteId, AlertLevel.Warning));
+                }
+            }
+        }
         return row;
     }
 

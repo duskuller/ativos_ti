@@ -5,7 +5,9 @@
 .DESCRIPTION
     Coleta a versão do Windows, as atualizações pendentes do Windows Update (inclui drivers e, com o
     Microsoft Update registrado, Office e outros produtos Microsoft), a versão do Office "Clique para
-    Executar" e os programas com versão nova (winget). Envia tudo ao servidor do Ativos TI.
+    Executar", os programas com versão nova (winget), o último logon, o espaço dos discos, a proteção
+    (antivírus, firewall, BitLocker) e a ficha de hardware (modelo, nº de série, memória). Envia tudo ao
+    servidor do Ativos TI.
 
     Instalado por install-coletor.ps1 como a tarefa agendada "Ativos TI - Coletor" (1x por dia + ao ligar).
     Configuração: C:\ProgramData\AtivosTI\Coletor\config.json  { "serverUrl": "...", "key": "atc_..." }
@@ -20,7 +22,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ColetorVersao = '1.1.0'
+$ColetorVersao = '1.2.0'
 $MicrosoftUpdateId = '7971f918-a847-4430-9279-4a52d1efe18d'
 $script:Erros = New-Object System.Collections.Generic.List[string]
 $script:Log = New-Object System.Collections.Generic.List[string]
@@ -67,6 +69,99 @@ function Get-LastLogon {
     }
     if (-not $usuario -and -not $atual) { return $null }
     return [ordered]@{ user = $usuario; at = $quando; currentUser = $atual }
+}
+
+# ---------- Discos (coletor 1.2.0+) ----------
+# Só discos locais (DriveType=3): pendrive e unidade de rede ficam de fora.
+function Get-Disks {
+    $lista = New-Object System.Collections.Generic.List[object]
+    foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3')) {
+        if (-not $d.Size) { continue }
+        $lista.Add([ordered]@{
+            drive  = "$($d.DeviceID)"
+            label  = if ($d.VolumeName) { "$($d.VolumeName)" } else { $null }
+            sizeGb = [math]::Round($d.Size / 1GB, 1)
+            freeGb = [math]::Round($d.FreeSpace / 1GB, 1)
+        })
+    }
+    return ,$lista.ToArray()
+}
+
+# ---------- Proteção: antivírus, firewall e BitLocker (coletor 1.2.0+) ----------
+function Get-Protection {
+    $av = $null; $avOn = $null; $rt = $null; $sigOk = $null; $sigAt = $null
+    # Central de Segurança (só Windows de estação): mostra também antivírus de terceiros.
+    try {
+        $produtos = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop)
+        $ativos = @($produtos | Where-Object { (($_.productState -shr 12) -band 0xF) -eq 1 })
+        $escolhido = if ($ativos.Count -gt 0) { $ativos[0] } elseif ($produtos.Count -gt 0) { $produtos[0] } else { $null }
+        if ($escolhido) {
+            $av = "$($escolhido.displayName)"
+            $avOn = ((($escolhido.productState -shr 12) -band 0xF) -eq 1)
+            $sigOk = ((($escolhido.productState -shr 4) -band 0xF) -eq 0)
+        }
+    } catch { }
+    # Microsoft Defender (estação e servidor). Se outro antivírus é o principal, o Defender fica passivo e não conta.
+    $usaDefender = (-not $av) -or ($av -match 'Defender')
+    if ($usaDefender) {
+        try {
+            $mp = Get-MpComputerStatus -ErrorAction Stop
+            if (-not $av) { $av = 'Microsoft Defender' }
+            $avOn = [bool]$mp.AntivirusEnabled
+            $rt = [bool]$mp.RealTimeProtectionEnabled
+            $sigAt = ConvertTo-IsoDate $mp.AntivirusSignatureLastUpdated
+        } catch { }
+    }
+
+    $fwOn = $null; $fwOff = $null
+    try {
+        $perfis = @(Get-NetFirewallProfile -ErrorAction Stop)
+        $desligados = @($perfis | Where-Object { -not $_.Enabled } | ForEach-Object { "$($_.Name)" })
+        $fwOn = ($perfis.Count -gt 0 -and $desligados.Count -eq 0)
+        if ($desligados.Count -gt 0) { $fwOff = [object[]]$desligados }
+    } catch { }
+
+    # BitLocker do disco do Windows. Sem o recurso (ex.: Windows Home) fica "não informado".
+    $blOn = $null; $blStatus = $null
+    try {
+        $vol = Get-CimInstance -Namespace 'root/cimv2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
+            -Filter ("DriveLetter='{0}'" -f $env:SystemDrive) -ErrorAction Stop
+        if ($vol) {
+            $blOn = ($vol.ProtectionStatus -eq 1)
+            $blStatus = switch ([int]$vol.ProtectionStatus) { 0 { 'Desligado' } 1 { 'Ligado' } default { 'Desconhecido' } }
+        }
+    } catch { }
+
+    return [ordered]@{
+        antivirusName       = $av
+        antivirusEnabled    = $avOn
+        realTimeProtection  = $rt
+        signaturesUpToDate  = $sigOk
+        signaturesUpdatedAt = $sigAt
+        firewallEnabled     = $fwOn
+        firewallOffProfiles = $fwOff
+        bitLockerOn         = $blOn
+        bitLockerStatus     = $blStatus
+    }
+}
+
+# ---------- Ficha de hardware (coletor 1.2.0+) ----------
+function Get-Hardware {
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $bios = $null; try { $bios = Get-CimInstance Win32_BIOS } catch { }
+    $cpu = $null; try { $cpu = @(Get-CimInstance Win32_Processor)[0] } catch { }
+    $os = $null; try { $os = Get-CimInstance Win32_OperatingSystem } catch { }
+    $serie = if ($bios) { "$($bios.SerialNumber)".Trim() } else { $null }
+    if ($serie -match '^(To be filled|Default string|System Serial Number|0+)$') { $serie = $null }
+    return [ordered]@{
+        manufacturer  = "$($cs.Manufacturer)".Trim()
+        model         = "$($cs.Model)".Trim()
+        serialNumber  = $serie
+        memoryGb      = if ($cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { $null }
+        cpu           = if ($cpu) { ("$($cpu.Name)" -replace '\s+', ' ').Trim() } else { $null }
+        osInstalledAt = if ($os) { ConvertTo-IsoDate $os.InstallDate } else { $null }
+        biosVersion   = if ($bios) { "$($bios.SMBIOSBIOSVersion)".Trim() } else { $null }
+    }
 }
 
 function Get-Ipv4List {
@@ -241,6 +336,9 @@ try {
     $office = $null; try { $office = Get-OfficeC2R } catch { Add-Erro 'Office' $_ }
     $apps = $null; try { $apps = Get-AppUpdates } catch { Add-Erro 'Programas (winget)' $_ }
     $logon = $null; try { $logon = Get-LastLogon } catch { Add-Erro 'Último logon' $_ }
+    $discos = $null; try { $discos = Get-Disks } catch { Add-Erro 'Discos' $_ }
+    $protecao = $null; try { $protecao = Get-Protection } catch { Add-Erro 'Proteção' $_ }
+    $hardware = $null; try { $hardware = Get-Hardware } catch { Add-Erro 'Hardware' $_ }
 
     # Listas atribuídas direto (não por "if" nem saída de função): o PowerShell transforma lista de 1 item em item solto.
     $updates = $null; if ($wu) { $updates = [object[]]$wu.updates }
@@ -259,6 +357,9 @@ try {
         collectorVersion      = $ColetorVersao
         errors                = $errosLista
         lastLogon             = $logon
+        disks                 = $discos
+        security              = $protecao
+        hardware              = $hardware
     }
     $resp = Send-Report $cfg $relatorio
     Write-Log ("Enviado: {0} atualizações, {1} programas. Vinculado a um equipamento: {2}." -f `

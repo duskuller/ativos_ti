@@ -41,5 +41,14 @@ Conteúdo acumulado desde a 1.1.5:
 - Acesso remoto: `install-iis.ps1 -AcessoRemoto` no servidor Windows (Node.js + serviço) e `instalar-pc.ps1
   -ColetarAgora` em 1–2 PCs antes da GPO. Testado ponta a ponta só no Linux (servidor MeshCentral real + agente Linux).
 
-## Próxima versão
-(nada pendente)
+## Próxima versão (1.1.13) — pronta no branch, falta gerar os zips
+- **Relatórios** (menu novo, admin): Computadores (último logon, reinicialização, atualizações, disco, proteção, última vez
+  ligado), Equipamentos, Links (por operadora) e Ocorrências; filtros, Excel/CSV e impressão A4. Leiaute validado pelo dono.
+- **Coletor 1.2.0**: último logon, discos (aviso "Disco quase cheio" 90%/85%), proteção (antivírus, firewall, BitLocker) e
+  ficha de hardware; página do computador ganhou os painéis Hardware, Discos e Proteção.
+- PDF e vídeo de apresentação novos com todas as telas (pedido do dono).
+
+## Ideias propostas ao dono (para depois)
+- Resumo semanal por e-mail (PCs sem reiniciar, segurança pendente, quem mais caiu).
+- Alerta de vencimentos (certificados HTTPS, garantia, contratos de link, licenças).
+- Registro de alterações (quem mudou o quê).

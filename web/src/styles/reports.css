@@ -37,7 +37,7 @@
   .reports-page td, .reports-page th, .reports-page .small { font-size: 9.5px !important; }
   .reports-page td, .reports-page th { padding: 5px 7px !important; }
   .reports-page .page-header p { display: none; }
-  .reports-kpis { grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 10px; }
+  .reports-kpis { grid-template-columns: repeat(9, 1fr); gap: 6px; margin-bottom: 10px; }
   .reports-kpis .kpi-box { padding: 7px 9px; border-radius: 6px; }
   .reports-kpis .kpi-box .kpi-label { font-size: 8.5px; }
   .reports-kpis .kpi-box .kpi-value { font-size: 16px; }

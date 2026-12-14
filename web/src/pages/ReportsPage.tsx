@@ -1,7 +1,7 @@
 // Menu Relatórios (admin): computadores, equipamentos, links e ocorrências — com filtros, Excel/CSV e impressão.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  api, type ComputerReportRow, type DeviceReportRow, type DeviceStatus, type LinkReportRow, type OutageReportRow,
+  api, type ComputerReportRow, type DeviceReportRow, type DiskInfo, type HardwareInfo, type DeviceStatus, type LinkReportRow, type OutageReportRow,
 } from '../api';
 import { ExportMenu } from '../components/ExportMenu';
 import { Icon } from '../components/Icon';
@@ -169,7 +169,24 @@ function Empty({ children }: { children: ReactNode }) {
 
 // ------------------------------------------------------------------ computadores
 
-type PcFilter = 'todos' | 'reiniciar30' | 'seguranca' | 'aguardando' | 'offline7' | 'semSuporte' | 'semColetor';
+const fmtGb = (v: number | null | undefined) => v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 })} GB`;
+const pct0 = (v: number | null | undefined) => v == null ? '—' : `${Math.round(v)}%`;
+const onOff = (v: boolean | null | undefined) => v == null ? null : v ? 'Ligado' : 'Desligado';
+function diskText(d: DiskInfo) {
+  const used = d.sizeGb && d.freeGb != null ? Math.round((d.sizeGb - d.freeGb) / d.sizeGb * 100) : null;
+  return `${d.drive} ${used == null ? '' : `${used}% usado, `}${fmtGb(d.freeGb)} livres de ${fmtGb(d.sizeGb)}`;
+}
+function hardwareLine(h: HardwareInfo) {
+  return [[h.manufacturer, h.model].filter(Boolean).join(' '), h.memoryGb ? `${Math.round(h.memoryGb)} GB RAM` : null,
+    h.serialNumber ? `S/N ${h.serialNumber}` : null].filter(Boolean).join(' · ');
+}
+function DiskBar({ used }: { used: number | null }) {
+  const v = Math.max(0, Math.min(100, used ?? 0));
+  const tone = v >= 90 ? 'down' : v >= 80 ? 'warn' : 'ok';
+  return <div className="disk-bar" aria-hidden><span className={`tone-bg-${tone}`} style={{ width: `${v}%` }} /></div>;
+}
+
+type PcFilter = 'todos' | 'reiniciar30' | 'seguranca' | 'aguardando' | 'offline7' | 'semSuporte' | 'disco' | 'protecao' | 'semColetor';
 const PC_FILTERS: Record<PcFilter, (r: ComputerReportRow) => boolean> = {
   todos: () => true,
   reiniciar30: (r) => (r.daysSinceBoot ?? 0) >= 30,
@@ -177,6 +194,8 @@ const PC_FILTERS: Record<PcFilter, (r: ComputerReportRow) => boolean> = {
   aguardando: (r) => r.rebootPending === true,
   offline7: (r) => (r.daysOffline ?? 0) >= 7,
   semSuporte: (r) => r.osUnsupported,
+  disco: (r) => r.disksFull > 0,
+  protecao: (r) => (r.protectionIssues?.length ?? 0) > 0,
   semColetor: (r) => r.collectedAt == null,
 };
 
@@ -191,12 +210,18 @@ function Computers({ rows, onSheet }: { rows: ComputerReportRow[]; onSheet: (s: 
     name: 'Computadores',
     headers: ['Computador', 'Filial', 'Setor', 'IP', 'Cadastrado', 'Status', 'Último logon (usuário)', 'Último logon (data)', 'Logado agora',
       'Sistema operacional', 'Sem suporte da Microsoft', 'Última reinicialização', 'Dias sem reiniciar', 'Atualizações pendentes',
-      'De segurança', 'Aguardando reiniciar', 'Última atualização instalada', 'Última vez ligado', 'Dias sem comunicar', 'Última coleta', 'Acesso remoto'],
+      'De segurança', 'Aguardando reiniciar', 'Última atualização instalada', 'Última vez ligado', 'Dias sem comunicar', 'Última coleta', 'Acesso remoto',
+      'Discos', 'Disco mais cheio', '% usado', 'Livre (GB)', 'Antivírus', 'Problemas de proteção', 'Firewall', 'BitLocker',
+      'Fabricante', 'Modelo', 'Nº de série', 'Memória (GB)', 'Processador', 'Windows instalado em'],
     rows: shown.map((r) => [r.name, r.siteName, r.sector, r.ip, yesNo(r.registered), statusText(r.status, r.mayBeOff), r.lastLogonUser,
       fmtDateTime(r.lastLogonAt), r.currentUser, r.osLabel, yesNo(r.osUnsupported), fmtDateTime(r.lastBootAt), r.daysSinceBoot,
       r.pending, r.security, r.rebootPending == null ? null : yesNo(r.rebootPending), fmtDay(r.lastUpdateInstalledAt),
       fmtDateTime(r.lastOnlineAt), r.daysOffline, fmtDateTime(r.collectedAt),
-      r.remoteInstalled ? (r.remoteOnline ? 'Online' : 'Offline') : 'Não instalado']),
+      r.remoteInstalled ? (r.remoteOnline ? 'Online' : 'Offline') : 'Não instalado',
+      r.disks?.map(diskText).join(' · ') ?? null, r.fullestDrive, r.fullestUsedPercent, r.fullestFreeGb, r.antivirusName,
+      r.protectionIssues?.join('; ') ?? null, onOff(r.firewallEnabled), onOff(r.bitLockerOn),
+      r.hardware?.manufacturer ?? null, r.hardware?.model ?? null, r.hardware?.serialNumber ?? null, r.hardware?.memoryGb ?? null,
+      r.hardware?.cpu ?? null, fmtDay(r.hardware?.osInstalledAt ?? null)]),
   }), [shown]);
 
   return (
@@ -208,19 +233,21 @@ function Computers({ rows, onSheet }: { rows: ComputerReportRow[]; onSheet: (s: 
         <Kpi label="Aguardando reiniciar" value={count('aguardando')} tone={count('aguardando') ? 'warn' : undefined} active={f === 'aguardando'} onClick={() => toggle('aguardando')} />
         <Kpi label="Sem comunicar há 7+ dias" value={count('offline7')} tone={count('offline7') ? 'warn' : undefined} active={f === 'offline7'} onClick={() => toggle('offline7')} />
         <Kpi label="Windows sem suporte" value={count('semSuporte')} tone={count('semSuporte') ? 'down' : undefined} hint="ex.: Windows 10" active={f === 'semSuporte'} onClick={() => toggle('semSuporte')} />
+        <Kpi label="Disco quase cheio" value={count('disco')} tone={count('disco') ? 'down' : undefined} hint="90% ou mais usado" active={f === 'disco'} onClick={() => toggle('disco')} />
+        <Kpi label="Proteção com problema" value={count('protecao')} tone={count('protecao') ? 'down' : undefined} hint="antivírus ou firewall" active={f === 'protecao'} onClick={() => toggle('protecao')} />
         <Kpi label="Sem coletor" value={count('semColetor')} hint="sem SO/atualizações" active={f === 'semColetor'} onClick={() => toggle('semColetor')} />
       </div>
       {shown.length === 0 ? <Empty>Nenhum computador com esse filtro.</Empty> : (
         <div className="table-wrap">
           <table className="table cards-sm reports-table">
             <thead><tr>
-              <th>Computador</th><th>Último logon</th><th>Sistema</th><th>Última reinicialização</th><th>Atualizações</th><th>Última vez ligado</th><th>Acesso remoto</th>
+              <th>Computador</th><th>Último logon</th><th>Sistema</th><th>Última reinicialização</th><th>Atualizações</th><th>Disco</th><th>Proteção</th><th>Última vez ligado</th>
             </tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={(r.deviceId ?? '') + r.name}>
                   <td>
-                    <span className="strong">{r.name}</span>{!r.registered && <span className="tag tag-muted" title="Envia dados do coletor, mas não está cadastrado em Equipamentos">sem cadastro</span>}
+                    <span className="strong" title={r.hardware ? hardwareLine(r.hardware) : undefined}>{r.name}</span>{!r.registered && <span className="tag tag-muted" title="Envia dados do coletor, mas não está cadastrado em Equipamentos">sem cadastro</span>}
                     <div className="muted small">{[r.siteName, r.sector, r.ip].filter(Boolean).join(' · ') || '—'}</div>
                   </td>
                   <td data-label="Último logon">
@@ -241,19 +268,39 @@ function Computers({ rows, onSheet }: { rows: ComputerReportRow[]; onSheet: (s: 
                     )}
                     {r.rebootPending && <div className="small tone-text-warn">aguardando reiniciar</div>}
                   </td>
+                  <td data-label="Disco">
+                    {r.fullestDrive == null ? <span className="muted">—</span> : (
+                      <div title={r.disks?.map(diskText).join('\n')}>
+                        <DiskBar used={r.fullestUsedPercent} />
+                        <div className={`small ${r.disksFull ? 'tone-text-down strong' : 'muted'}`}>
+                          {r.fullestDrive} {pct0(r.fullestUsedPercent)}<br />{fmtGb(r.fullestFreeGb)} livres
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                  <td data-label="Proteção">
+                    {r.collectedAt == null || (r.antivirusName == null && r.firewallEnabled == null && r.bitLockerOn == null) ? <span className="muted">—</span> : (
+                      <>
+                        {r.protectionIssues?.length
+                          ? r.protectionIssues.map((p) => <div key={p} className="small tone-text-down strong">{p}</div>)
+                          : <span className="tone-text-ok" title={r.antivirusName ?? undefined}>OK</span>}
+                        {r.bitLockerOn === false && <div className="muted small">sem BitLocker</div>}
+                      </>
+                    )}
+                  </td>
                   <td data-label="Última vez ligado">
                     {r.daysOffline === 0 ? <span className="tone-text-ok">Ligado agora</span>
                       : r.lastOnlineAt ? <><span className={(r.daysOffline ?? 0) >= 7 ? 'tone-text-down strong' : ''}>há {days(r.daysOffline)}</span><div className="muted small">{fmtDateTime(r.lastOnlineAt)}</div></>
                       : <span className="muted">—</span>}
+                    {r.remoteInstalled && <div className="muted small">acesso remoto {r.remoteOnline ? 'online' : 'offline'}</div>}
                   </td>
-                  <td data-label="Acesso remoto">{r.remoteInstalled ? (r.remoteOnline ? <span className="tone-text-ok">Online</span> : 'Offline') : <span className="muted">Não instalado</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="muted small reports-note">Último logon: o usuário mais recente visto pelo coletor (perfil usado por último) ou pelo acesso remoto. Última vez ligado: agora, se responde ao agente; senão, quando parou de responder (ou o último envio do coletor/acesso remoto, o que for mais recente).</p>
+      <p className="muted small reports-note">Disco: o mais cheio de cada computador (alerta com 90% ou mais). Proteção: antivírus ligado e atualizado e firewall ligado; BitLocker aparece à parte. Último logon: o usuário mais recente visto pelo coletor (perfil usado por último) ou pelo acesso remoto. Última vez ligado: agora, se responde ao agente; senão, quando parou de responder (ou o último envio do coletor/acesso remoto, o que for mais recente).</p>
     </>
   );
 }

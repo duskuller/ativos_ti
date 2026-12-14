@@ -14,7 +14,10 @@ public sealed record ComputerReportRow(
     DeviceStatus? Status, bool MayBeOff, string? OsLabel, string? OsBuild, bool OsUnsupported, DateTimeOffset? LastBootAt,
     int? DaysSinceBoot, int? Pending, int? Security, bool? RebootPending, DateTimeOffset? LastUpdateInstalledAt,
     string? LastLogonUser, DateTimeOffset? LastLogonAt, string? CurrentUser, DateTimeOffset? LastOnlineAt,
-    int? DaysOffline, DateTimeOffset? CollectedAt, bool CollectorStale, bool RemoteInstalled, bool RemoteOnline);
+    int? DaysOffline, DateTimeOffset? CollectedAt, bool CollectorStale, bool RemoteInstalled, bool RemoteOnline,
+    List<DiskInfo>? Disks = null, string? FullestDrive = null, double? FullestUsedPercent = null, double? FullestFreeGb = null,
+    int DisksFull = 0, string? AntivirusName = null, List<string>? ProtectionIssues = null, bool? BitLockerOn = null,
+    bool? FirewallEnabled = null, HardwareInfo? Hardware = null);
 
 /// <summary>Equipamento no período. AvailabilityPercent null = não medido (pausado, pode ficar desligado ou sem dados).</summary>
 public sealed record DeviceReportRow(
@@ -78,13 +81,18 @@ public sealed class ReportBuilder(AppDb db)
         var lastOnline = ReportRules.LastOnline(d?.State?.Status, d?.State?.Since, now, m?.CollectedAt, n?.LastSeenAt,
             n is { Online: true } ? now : null);
         var answering = d?.State?.Status is DeviceStatus.Up or DeviceStatus.Degraded || n?.Online == true;
+        var fullest = MachineHealth.Fullest(detail?.Disks);
         return new ComputerReportRow(
             d?.Id, d?.Name ?? m!.Hostname, d?.Site?.Name, d?.Sector, d?.Ip ?? m?.Ips.FirstOrDefault(), d?.Category, d is not null,
             d?.State?.Status, d?.MayBeOff ?? false, m?.OsLabel, m?.OsBuild, ReportRules.OsUnsupported(m?.OsLabel), boot,
             ReportRules.DaysSince(boot, now), m?.PendingCount, m?.SecurityCount, m?.RebootPending,
             detail?.LastUpdateInstalledAt, logon?.User, logon?.At, current, lastOnline,
             answering ? 0 : ReportRules.DaysSince(lastOnline, now), m?.CollectedAt,
-            m is not null && InventoryRules.IsStale(m.CollectedAt, now), n is not null, n?.Online == true);
+            m is not null && InventoryRules.IsStale(m.CollectedAt, now), n is not null, n?.Online == true,
+            detail?.Disks, fullest?.Drive, fullest is null ? null : MachineHealth.UsedPercent(fullest), fullest?.FreeGb,
+            detail?.Disks?.Count(MachineHealth.IsFull) ?? 0, detail?.Security?.AntivirusName,
+            m is null ? null : MachineHealth.ProtectionIssues(detail?.Security, m.CollectedAt) is { Count: > 0 } issues ? issues : null,
+            detail?.Security?.BitLockerOn, detail?.Security?.FirewallEnabled, detail?.Hardware);
     }
 
     // ------------------------------------------------------------------ período (equipamentos, links, ocorrências)
