@@ -15,9 +15,9 @@ com painel para a TV da TI e avisos por e-mail, Microsoft Teams e Telegram.
 ### Downloads
 | Arquivo | Para quê |
 |---|---|
-| `AtivosTI-Servidor-x.y.z.zip` | Servidor para Windows Server (IIS) + instalador `install-iis.ps1` |
-| `AtivosTI-Agente-Windows-x.y.z.zip` | Agente para Windows (arquivo único) + `install-agent.ps1` |
-| `AtivosTI-Agente-Linux-x.y.z.zip` | Agente para Linux x64 |
+| `AtivosTI-Servidor.zip` | Servidor para Windows Server (IIS) + instalador `install-iis.ps1` |
+| `AtivosTI-Agente.zip` | Agente para Windows (arquivo único) + `install-agent.ps1` |
+| `AtivosTI-Agente-Linux.zip` | Agente para Linux x64 |
 | `Ativos-TI-apresentacao.pdf` | Apresentação do sistema |
 
 VPS Linux: use `deploy/vps/install-vps.sh` (veja o guia `docs/instalacao/02b-instalar-em-vps.md`).

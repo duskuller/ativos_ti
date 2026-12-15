@@ -4,6 +4,7 @@
 - (nada ainda)
 
 ## Última versão gerada: 1.1.16 (2026-12-15)
+Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.
 1.1.16 = 1.1.15 +
 - Agente: endereço e chave agora ficam em `C:\AtivosTI\agent\appsettings.Production.json` (o zip nunca traz esse
   arquivo). Motivo: o dono extraía/copiava o zip por cima de `C:\AtivosTI\agent` e o `appsettings.json` do pacote (com o
