@@ -1,5 +1,11 @@
 # Pendências combinadas com o dono
 
+## Próxima versão (ainda não gerada)
+- Agentes: o aviso "versão antiga" não aponta mais para o GitHub (as releases param na 1.1.3); manda usar o
+  `AtivosTI-Agente.zip` do pacote do servidor, no computador do agente, com `-ExecutionPolicy Bypass`.
+- Dono atualizou: agente novo **PC-TI-01** (1.1.13) online; "Agente Matriz" (1.1.0) parado em 2026-12-15 — apagar
+  depois de conferir que nenhum equipamento ficou fora do alcance do agente novo.
+
 ## Última versão gerada: 1.1.13 (2026-12-14)
 1.1.13 = 1.1.12 +
 - **Relatórios** (menu novo, admin): Computadores (último logon, reinicialização, atualizações, disco, proteção, última vez

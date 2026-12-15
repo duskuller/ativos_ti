@@ -42,9 +42,10 @@ export function AgentsPage() {
           <Icon name="alert" size={16} />
           <span>
             <b>{data.filter((a) => a.outdated).length === 1 ? '1 agente está' : `${data.filter((a) => a.outdated).length} agentes estão`} com versão antiga</b>
-            {' '}(a deste servidor é {data[0].latestVersion}). Baixe o <b>AtivosTI-Agente</b> da mesma versão em{' '}
-            <a href="https://github.com/duskuller/ativos_ti/releases" target="_blank" rel="noopener noreferrer">github.com/duskuller/ativos_ti/releases</a>,
-            extraia no computador do agente e rode <code>install-agent.ps1</code> sem parâmetros (mantém a chave).
+            {' '}(a deste servidor é {data[0].latestVersion}). Use o <b>AtivosTI-Agente.zip</b> que veio junto com o pacote
+            desta versão do servidor: extraia no <b>computador onde o agente está instalado</b> e, no PowerShell como
+            administrador, rode <code>powershell -ExecutionPolicy Bypass -File .\install-agent.ps1</code> sem parâmetros
+            (mantém o endereço e a chave).
           </span>
         </div>
       )}

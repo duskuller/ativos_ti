@@ -239,15 +239,23 @@ No Linux, enviar ping exige permissão especial. O agente precisa rodar **como r
 ## Atualizar o agente
 
 Quando o servidor é atualizado, o menu **Agentes** mostra um aviso amarelo e a etiqueta **Atualizar** na coluna
-**Versão** dos agentes mais antigos que o servidor. Baixe o `AtivosTI-Agente.zip` da mesma versão do servidor (página de
-*releases* do projeto) e atualize cada agente marcado:
+**Versão** dos agentes mais antigos que o servidor. Use o `AtivosTI-Agente.zip` que veio junto com o pacote da mesma
+versão do servidor e atualize cada agente marcado, **no computador onde aquele agente está instalado**.
 
-Extraia o novo `AtivosTI-Agente.zip` e rode **sem parâmetros** (a configuração atual é mantida):
+Extraia o novo `AtivosTI-Agente.zip` e rode, no PowerShell **como administrador** e **sem parâmetros** (a configuração
+atual é mantida):
 
 ```powershell
 cd C:\Temp\AtivosTI-Agente-novo
+Get-ChildItem -Recurse | Unblock-File
 powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
 ```
+
+- Se o script **perguntar o endereço e a chave**, o agente **não está neste computador**: aperte **Ctrl+C** e procure a
+  máquina certa (`Get-Service AtivosTIAgent` mostra se o serviço existe). Não instale com a mesma chave em outro
+  computador.
+- Erro *"não está assinado digitalmente"*: use o comando acima com `-ExecutionPolicy Bypass` (não `.\install-agent.ps1`
+  direto) e desbloqueie os arquivos com `Unblock-File`.
 
 ## Desinstalar
 
