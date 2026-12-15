@@ -254,6 +254,9 @@ powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
 - Se o script **perguntar o endereço e a chave**, o agente **não está neste computador**: aperte **Ctrl+C** e procure a
   máquina certa (`Get-Service AtivosTIAgent` mostra se o serviço existe). Não instale com a mesma chave em outro
   computador.
+- Se o script perguntar a chave, cole **sem aspas** (só `nmk_...`). Depois de instalar, confira com
+  `Get-Content C:\AtivosTI\agent\appsettings.json`: `ServerUrl` deve ser o endereço que você abre no navegador e `Key` deve
+  começar com `nmk_`.
 - Erro *"não está assinado digitalmente"*: use o comando acima com `-ExecutionPolicy Bypass` (não `.\install-agent.ps1`
   direto) e desbloqueie os arquivos com `Unblock-File`.
 

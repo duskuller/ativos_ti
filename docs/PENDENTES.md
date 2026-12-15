@@ -1,7 +1,9 @@
 # Pendências combinadas com o dono
 
 ## Próxima versão (ainda não gerada)
-- (nada ainda)
+- `install-agent.ps1`: tira aspas/espaços da chave e do endereço digitados no prompt (o dono colou `'nmk_...'` com aspas e
+  o agente parou); não aceita o endereço de exemplo `ativosti.empresa.local` (do appsettings padrão do pacote) como
+  configuração existente — pergunta o endereço real; avisa se a chave não começa com `nmk_`.
 
 ## Última versão gerada: 1.1.14 (2026-12-15)
 1.1.14 = 1.1.13 +

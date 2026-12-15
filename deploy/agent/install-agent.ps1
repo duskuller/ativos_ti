@@ -98,11 +98,20 @@ Ok "Pacote: $source"
 # Configuracao atual (para manter ServerUrl/Key numa atualizacao)
 $existing = Read-JsonFile $configPath
 $oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null }
-if (-not $ServerUrl -and $oldAgent) { $ServerUrl = [string]$oldAgent.ServerUrl }
-if (-not $Key -and $oldAgent) { $Key = [string]$oldAgent.Key }
-if (-not $ServerUrl) { $ServerUrl = Read-Host 'Endereco do Ativos TI (ex.: http://ativosti.empresa.local ou https://ativosti.suaempresa.com.br)' }
-if (-not $Key) { $Key = Read-Host 'Chave do agente (menu Agentes > Novo agente)' }
+# Tira espacos e aspas coladas junto (ex.: 'nmk_...' digitado com aspas no prompt).
+function Clean-Value([string]$v) { if ($null -eq $v) { return '' }; return $v.Trim().Trim([char]39, [char]34).Trim() }
+# Endereco de exemplo do pacote (appsettings.json padrao) nao vale como configuracao.
+function Is-Placeholder([string]$u) { return $u -match '(?i)ativosti\.empresa\.local' }
+$ServerUrl = Clean-Value $ServerUrl
+$Key = Clean-Value $Key
+if (-not $ServerUrl -and $oldAgent) { $ServerUrl = Clean-Value ([string]$oldAgent.ServerUrl) }
+if (Is-Placeholder $ServerUrl) { $ServerUrl = '' }
+if (-not $Key -and $oldAgent) { $Key = Clean-Value ([string]$oldAgent.Key) }
+if (-not $ServerUrl) { $ServerUrl = Clean-Value (Read-Host 'Endereco do Ativos TI (o mesmo que voce abre no navegador, ex.: http://ativosti.suaempresa.com.br)') }
+if (-not $Key) { $Key = Clean-Value (Read-Host 'Chave do agente (menu Agentes > Novo agente; cole SEM aspas)') }
 if (-not $ServerUrl -or -not $Key) { throw 'ServerUrl e Key sao obrigatorios.' }
+if (Is-Placeholder $ServerUrl) { throw 'Informe o endereco real do Ativos TI (ativosti.empresa.local e so um exemplo).' }
+if ($Key -notmatch '^nmk_[A-Za-z0-9]+$') { Warn "A chave nao parece uma chave de agente (deve comecar com nmk_ e nao ter espacos ou aspas)." }
 $ServerUrl = $ServerUrl.TrimEnd('/')
 
 # ---------------------------------------------------------------- Parar servico
