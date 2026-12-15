@@ -1,11 +1,17 @@
 # Pendências combinadas com o dono
 
 ## Próxima versão (ainda não gerada)
+- (nada ainda)
+
+## Última versão gerada: 1.1.15 (2026-12-15)
+1.1.15 = 1.1.14 +
 - `install-agent.ps1`: tira aspas/espaços da chave e do endereço digitados no prompt (o dono colou `'nmk_...'` com aspas e
   o agente parou); não aceita o endereço de exemplo `ativosti.empresa.local` (do appsettings padrão do pacote) como
   configuração existente — pergunta o endereço real; avisa se a chave não começa com `nmk_`.
+- Atualizar: **agente** (o instalador novo vem no AtivosTI-Agente.zip) e, por consistência, o servidor. Lembrar o dono
+  de rodar o install-agent.ps1 da pasta do zip novo, não de C:\AtivosTI\agent.
 
-## Última versão gerada: 1.1.14 (2026-12-15)
+## Versão anterior: 1.1.14 (2026-12-15)
 1.1.14 = 1.1.13 +
 - **Importar planilha** (pedido do dono: "importar servidores de uma vez através de uma lista"): menu e botão em
   Equipamentos; modelo .xlsx (abas Equipamentos/Exemplo/Tipos, listas Tipo e Sim/Não), aceita .xlsx e .csv, prévia
@@ -17,7 +23,7 @@
 - Atualizar: **servidor** (install-iis.ps1 do pacote novo). Agente/coletor não mudaram de comportamento nesta versão;
   atualizar o agente só tira a etiqueta "Atualizar" da tela de Agentes.
 
-## Versão anterior: 1.1.13 (2026-12-14)
+## 1.1.13 (2026-12-14)
 1.1.13 = 1.1.12 +
 - **Relatórios** (menu novo, admin): Computadores (último logon, reinicialização, atualizações, disco, proteção, última vez
   ligado), Equipamentos, Links (por operadora) e Ocorrências; filtros, Excel/CSV e impressão A4. Leiaute validado pelo dono.
