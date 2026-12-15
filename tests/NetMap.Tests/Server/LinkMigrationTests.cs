@@ -133,9 +133,10 @@ public class LinkMigrationTests
 
             var provA = await Providers(ta);
             var provB = await Providers(tb);
-            Assert.Equal(["Claro", "Vivo"], provA.Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
-            Assert.Equal(["Vivo"], provB.Select(p => p.Name).ToArray());
-            var vivoA = provA.Single(p => p.Name == "Vivo").Id;
+            // Qual grafia sobra ("Vivo"/"vivo") depende da ordenação (collation) do banco: compara sem maiúsculas.
+            Assert.Equal(["claro", "vivo"], provA.Select(p => p.Name.ToLowerInvariant()).Order(StringComparer.Ordinal).ToArray());
+            Assert.Equal(["vivo"], provB.Select(p => p.Name.ToLowerInvariant()).ToArray());
+            var vivoA = provA.Single(p => p.Name.Equals("Vivo", StringComparison.OrdinalIgnoreCase)).Id;
             var vivoB = provB.Single().Id;
             Assert.NotEqual(vivoA, vivoB);
 
