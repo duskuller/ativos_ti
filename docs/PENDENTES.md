@@ -1,6 +1,10 @@
 # Pendências combinadas com o dono
 
 ## Próxima versão (ainda não gerada)
+- (nada ainda)
+
+## Última versão gerada: 1.1.14 (2026-12-15)
+1.1.14 = 1.1.13 +
 - **Importar planilha** (pedido do dono: "importar servidores de uma vez através de uma lista"): menu e botão em
   Equipamentos; modelo .xlsx (abas Equipamentos/Exemplo/Tipos, listas Tipo e Sim/Não), aceita .xlsx e .csv, prévia
   com erro por linha, ignora mesmo IP na mesma filial, cria filiais pelo nome (opcional). Guia 04, Opção C.
@@ -8,8 +12,10 @@
   `AtivosTI-Agente.zip` do pacote do servidor, no computador do agente, com `-ExecutionPolicy Bypass`.
 - Dono atualizou: agente novo **PC-TI-01** (1.1.13) online; "Agente Matriz" (1.1.0) parado em 2026-12-15 — apagar
   depois de conferir que nenhum equipamento ficou fora do alcance do agente novo.
+- Atualizar: **servidor** (install-iis.ps1 do pacote novo). Agente/coletor não mudaram de comportamento nesta versão;
+  atualizar o agente só tira a etiqueta "Atualizar" da tela de Agentes.
 
-## Última versão gerada: 1.1.13 (2026-12-14)
+## Versão anterior: 1.1.13 (2026-12-14)
 1.1.13 = 1.1.12 +
 - **Relatórios** (menu novo, admin): Computadores (último logon, reinicialização, atualizações, disco, proteção, última vez
   ligado), Equipamentos, Links (por operadora) e Ocorrências; filtros, Excel/CSV e impressão A4. Leiaute validado pelo dono.
