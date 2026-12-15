@@ -98,7 +98,7 @@ A faixa vermelha aparece quando o agente fica mais de 90 segundos sem mandar sin
    `.\install-agent.ps1 -Key 'NOVA_CHAVE'`.
 3. **O agente alcança o site?** No servidor do agente, abra no navegador o `ServerUrl` + `/healthz`
    (ex.: `http://ativosti.empresa.local/healthz`). Se não abrir: DNS, firewall, proxy, ou endereço errado
-   em `C:\AtivosTI\agent\appsettings.json`.
+   em `C:\AtivosTI\agent\appsettings.Production.json` (versões até 1.1.15: `appsettings.json`).
 4. **HTTPS autoassinado?** Use `IgnoreTlsErrors: true` no `appsettings.json` do agente.
 5. **Relógio**: confira se a data/hora do servidor do agente e do servidor do site estão certas.
 

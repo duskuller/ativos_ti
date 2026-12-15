@@ -3,7 +3,16 @@
 ## Próxima versão (ainda não gerada)
 - (nada ainda)
 
-## Última versão gerada: 1.1.15 (2026-12-15)
+## Última versão gerada: 1.1.16 (2026-12-15)
+1.1.16 = 1.1.15 +
+- Agente: endereço e chave agora ficam em `C:\AtivosTI\agent\appsettings.Production.json` (o zip nunca traz esse
+  arquivo). Motivo: o dono extraía/copiava o zip por cima de `C:\AtivosTI\agent` e o `appsettings.json` do pacote (com o
+  endereço de exemplo e chave vazia) apagava a configuração a cada atualização. install-agent migra sozinho; o
+  `appsettings.json` do pacote não tem mais o endereço de exemplo; o agente registra erro claro no log se o endereço ou a
+  chave estiverem vazios/de exemplo.
+- Atualizar o **agente** (instalador da pasta do zip novo); servidor opcional.
+
+## 1.1.15 (2026-12-15)
 1.1.15 = 1.1.14 +
 - `install-agent.ps1`: tira aspas/espaços da chave e do endereço digitados no prompt (o dono colou `'nmk_...'` com aspas e
   o agente parou); não aceita o endereço de exemplo `ativosti.empresa.local` (do appsettings padrão do pacote) como
@@ -11,7 +20,7 @@
 - Atualizar: **agente** (o instalador novo vem no AtivosTI-Agente.zip) e, por consistência, o servidor. Lembrar o dono
   de rodar o install-agent.ps1 da pasta do zip novo, não de C:\AtivosTI\agent.
 
-## Versão anterior: 1.1.14 (2026-12-15)
+## 1.1.14 (2026-12-15)
 1.1.14 = 1.1.13 +
 - **Importar planilha** (pedido do dono: "importar servidores de uma vez através de uma lista"): menu e botão em
   Equipamentos; modelo .xlsx (abas Equipamentos/Exemplo/Tipos, listas Tipo e Sim/Não), aceita .xlsx e .csv, prévia

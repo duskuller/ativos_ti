@@ -52,7 +52,7 @@ ping 10.20.1.1
 O script:
 
 - [ ] copia o agente para `C:\AtivosTI\agent`;
-- [ ] grava `C:\AtivosTI\agent\appsettings.json` com o endereço e a chave;
+- [ ] grava `C:\AtivosTI\agent\appsettings.Production.json` com o endereço e a chave (as atualizações não mexem nele);
 - [ ] cria o serviço **Ativos TI - Agente** com **início automático**;
 - [ ] configura para **reiniciar sozinho** se falhar;
 - [ ] inicia o serviço e testa o acesso ao site.
@@ -95,8 +95,10 @@ Restart-Service AtivosTIAgent     # reiniciar
 
 ## Configurações do agente
 
-Arquivo `C:\AtivosTI\agent\appsettings.json`, seção `Agent`. Normalmente só os quatro primeiros aparecem
-no arquivo; os outros já têm um padrão bom e só precisam ser escritos se você quiser mudar.
+Arquivo `C:\AtivosTI\agent\appsettings.Production.json`, seção `Agent` (a partir da versão 1.1.16; antes ficava no
+`appsettings.json`, e o instalador move sozinho). O `appsettings.json` é o do pacote e é trocado a cada atualização: **não
+coloque o endereço e a chave nele**. Normalmente só os quatro primeiros aparecem no arquivo; os outros já têm um padrão
+bom e só precisam ser escritos se você quiser mudar. Depois de editar, rode `Restart-Service AtivosTIAgent`.
 
 | Item | Padrão | Para que serve |
 |---|---|---|
@@ -255,7 +257,7 @@ powershell -ExecutionPolicy Bypass -File .\install-agent.ps1
   máquina certa (`Get-Service AtivosTIAgent` mostra se o serviço existe). Não instale com a mesma chave em outro
   computador.
 - Se o script perguntar a chave, cole **sem aspas** (só `nmk_...`). Depois de instalar, confira com
-  `Get-Content C:\AtivosTI\agent\appsettings.json`: `ServerUrl` deve ser o endereço que você abre no navegador e `Key` deve
+  `Get-Content C:\AtivosTI\agent\appsettings.Production.json`: `ServerUrl` deve ser o endereço que você abre no navegador e `Key` deve
   começar com `nmk_`.
 - Erro *"não está assinado digitalmente"*: use o comando acima com `-ExecutionPolicy Bypass` (não `.\install-agent.ps1`
   direto) e desbloqueie os arquivos com `Unblock-File`.

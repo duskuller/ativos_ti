@@ -72,7 +72,7 @@ Server (`appsettings*.json` or env vars with `__`):
 `Remote:Enabled|PublicUrl|InternalUrl|LoginKeyHex|ServiceUser|TrustAnyCertificate` (remote access; written by `deploy/remoto/install-meshcentral.ps1`, which `install-iis.ps1 -AcessoRemoto [-NomeAcessoRemoto]` runs for you and then re-runs on every update once `C:\AtivosTI\remoto` exists; preserved by install-iis; off/404 unless all valid),
 `Security:KeyProtectionCertificateThumbprint` (Windows LocalMachine\My) or `Security:KeyProtectionCertificatePath|Password` (PFX, Linux/Docker):
 optional certificate that encrypts the DataProtection keys stored in the DB (without it, a DB backup alone opens SMTP password/Telegram tokens).
-Agent (`appsettings.json`, section `Agent`): `ServerUrl`, `Key`, `MaxParallelChecks` (128), `IgnoreTlsErrors`,
+Agent (section `Agent`; the installed values live in `appsettings.Production.json`, written by install-agent and never shipped in the zip — the zip's `appsettings.json` has empty ServerUrl/Key and is replaced on every update; ≤1.1.15 kept them in `appsettings.json`, install-agent migrates; agent logs an Error at start if ServerUrl/Key are empty/example): `ServerUrl`, `Key`, `MaxParallelChecks` (128), `IgnoreTlsErrors`,
 `PingTimeoutMs` (2000), `PingAttempts` (2), `PingRetryAfterMs` (1000), `TcpTimeoutMs` (1500), `TcpRefusedMeansUp` (true),
 `SnmpTimeoutMs`, `SnmpRetries`, `SnmpMaxRepetitions` (see `AgentOptions.cs`).
 

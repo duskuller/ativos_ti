@@ -198,4 +198,14 @@ public class SecurityRound3Tests(PostgresFixture fx) : IClassFixture<PostgresFix
     [InlineData("http://[::1]:5080", false)]
     [InlineData("", false)]
     public void Agent_warns_about_plain_http(string url, bool insecure) => Assert.Equal(insecure, TransportSecurity.IsInsecure(url));
+
+    [Theory]
+    [InlineData("", "nmk_abc", true)]
+    [InlineData("https://ativosti.empresa.local", "nmk_abc", true)]
+    [InlineData("ativosti.exemplo.com.br", "nmk_abc", true)]
+    [InlineData("http://ativosti.exemplo.com.br", "", true)]
+    [InlineData("http://ativosti.exemplo.com.br", "'nmk_abc", true)]
+    [InlineData("http://ativosti.exemplo.com.br", "nmk_abc", false)]
+    public void Agent_reports_unconfigured_or_example_settings(string url, string key, bool problem) =>
+        Assert.Equal(problem, TransportSecurity.ConfigProblem(new NetMap.Agent.AgentOptions { ServerUrl = url, Key = key }) is not null);
 }

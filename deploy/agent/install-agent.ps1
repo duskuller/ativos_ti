@@ -72,6 +72,9 @@ function Set-Prop($obj, [string]$name, $value) {
 $exeName = 'AtivosTI.Agent.exe'
 $exePath = Join-Path $InstallPath $exeName
 $configPath = Join-Path $InstallPath 'appsettings.json'
+# Configuracao DESTA instalacao (endereco, chave, ajustes). O pacote nunca traz este arquivo, entao extrair/copiar o
+# zip por cima de C:\AtivosTI\agent nao apaga a configuracao. O agente le appsettings.json e depois este (vence).
+$localConfigPath = Join-Path $InstallPath 'appsettings.Production.json'
 
 # ---------------------------------------------------------------- Origem
 Step 'Localizando o pacote do agente'
@@ -96,8 +99,22 @@ $sameFolder = [IO.Path]::GetFullPath($source).TrimEnd('\') -ieq [IO.Path]::GetFu
 Ok "Pacote: $source"
 
 # Configuracao atual (para manter ServerUrl/Key numa atualizacao)
+# Versoes ate 1.1.15 guardavam tudo no appsettings.json; agora fica no appsettings.Production.json (que vence).
 $existing = Read-JsonFile $configPath
-$oldAgent = if ($existing -and $existing.Agent) { $existing.Agent } else { $null }
+$existingLocal = Read-JsonFile $localConfigPath
+$oldAgent = $null
+foreach ($cfg in @($existing, $existingLocal)) {
+    if (-not $cfg -or -not $cfg.Agent) { continue }
+    if (-not $oldAgent) { $oldAgent = New-Object PSObject }
+    foreach ($p in $cfg.Agent.PSObject.Properties) {
+        $v = $p.Value
+        # Valor vazio ou o endereco de exemplo do pacote nao apagam um valor real ja lido.
+        if (($v -is [string]) -and ((-not $v.Trim()) -or ($v -match '(?i)ativosti\.empresa\.local'))) {
+            if ($oldAgent.PSObject.Properties[$p.Name]) { continue }
+        }
+        Set-Prop $oldAgent $p.Name $v
+    }
+}
 # Tira espacos e aspas coladas junto (ex.: 'nmk_...' digitado com aspas no prompt).
 function Clean-Value([string]$v) { if ($null -eq $v) { return '' }; return $v.Trim().Trim([char]39, [char]34).Trim() }
 # Endereco de exemplo do pacote (appsettings.json padrao) nao vale como configuracao.
@@ -127,19 +144,24 @@ if ($svc -and $svc.Status -ne 'Stopped') {
 Step "Copiando arquivos para $InstallPath"
 New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
 if (-not $sameFolder) {
-    & robocopy $source $InstallPath /MIR /R:5 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.json /XD logs | Out-Null
+    & robocopy $source $InstallPath /MIR /R:5 /W:2 /NFL /NDL /NJH /NJS /NP /XF appsettings.json appsettings.Production.json /XD logs | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar arquivos (robocopy codigo $LASTEXITCODE)" }
     $global:LASTEXITCODE = 0
     Ok 'Arquivos copiados'
 } else { Ok 'Os arquivos ja estao na pasta de instalacao' }
 
 # ---------------------------------------------------------------- Configuracao
-Step 'Gravando appsettings.json'
-# Base: appsettings.json do pacote (traz configuracoes novas da versao); por cima, os valores da instalacao.
-$config = Read-JsonFile (Join-Path $source 'appsettings.json')
-if (-not $config) { $config = $existing }
-if (-not $config) { $config = New-Object PSObject }
-if (-not $config.PSObject.Properties['Agent'] -or -not $config.Agent) { Set-Prop $config 'Agent' (New-Object PSObject) }
+Step 'Gravando a configuracao'
+# appsettings.json = o do pacote (padroes da versao, sem chave). A configuracao desta instalacao vai para
+# appsettings.Production.json, que nenhum pacote traz e o agente le por cima.
+$base = Read-JsonFile (Join-Path $source 'appsettings.json')
+if (-not $base) { $base = New-Object PSObject }
+if ($base.PSObject.Properties['Agent'] -and $base.Agent) {
+    Set-Prop $base.Agent 'ServerUrl' ''
+    Set-Prop $base.Agent 'Key' ''
+}
+$config = New-Object PSObject
+Set-Prop $config 'Agent' (New-Object PSObject)
 # Mantem ajustes que ja existiam na secao Agent instalada
 if ($oldAgent) {
     foreach ($p in $oldAgent.PSObject.Properties) { Set-Prop $config.Agent $p.Name $p.Value }
@@ -158,10 +180,14 @@ elseif (-not $config.Agent.PSObject.Properties['MaxParallelChecks']) { Set-Prop 
 if ($PSBoundParameters.ContainsKey('IgnoreTlsErrors')) { Set-Prop $config.Agent 'IgnoreTlsErrors' ([bool]$IgnoreTlsErrors) }
 elseif (-not $config.Agent.PSObject.Properties['IgnoreTlsErrors']) { Set-Prop $config.Agent 'IgnoreTlsErrors' $false }
 
-Write-Utf8NoBom $configPath ($config | ConvertTo-Json -Depth 10)
-# A chave e um segredo: so Administradores e SYSTEM (o servico roda como SYSTEM) leem o arquivo.
-& icacls $configPath /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /Q | Out-Null
+Write-Utf8NoBom $configPath ($base | ConvertTo-Json -Depth 10)
+Write-Utf8NoBom $localConfigPath ($config | ConvertTo-Json -Depth 10)
+# A chave e um segredo: so Administradores e SYSTEM (o servico roda como SYSTEM) leem os arquivos.
+foreach ($f in @($configPath, $localConfigPath)) {
+    & icacls $f /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /Q | Out-Null
+}
 Ok "ServerUrl = $ServerUrl"
+Ok "Configuracao em $localConfigPath (atualizacoes nao mexem nela)"
 
 # ---------------------------------------------------------------- Servico
 Step "Servico '$DisplayName'"
