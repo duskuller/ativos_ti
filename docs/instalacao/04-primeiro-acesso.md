@@ -14,7 +14,7 @@ Para trocar a senha depois, use **Minha senha**, no canto inferior esquerdo do m
 computadores que estavam logados com a sua conta são desconectados.
 
 O menu fica na lateral esquerda:
-**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Relatórios · Importar planilha · Importar do Zabbix · Avisos · Agentes · Configurações**
 (dentro de Configurações: **Usuários**, **E-mail**, **Active Directory**, **SLA** e **Operadoras**) e, embaixo, **Minha senha** e **Sair**.
 Quem tem perfil *Visualização* vê só o **Painel** e o **SLA**.
 
@@ -34,7 +34,8 @@ No **canto superior direito** de todas as telas (e no login) há o botão **☾ 
 - [ ] 7. **Configurações → Usuários / Active Directory** → acesso da equipe ([guia 9](09-usuarios-e-ad.md)).
 - [ ] 8. **Configurações** → copiar o **Link da TV** ([passo 6](06-tv-modo-painel.md)).
 
-Se tiver Zabbix, comece pela importação (abaixo) — ela cria filiais e equipamentos de uma vez.
+Se tiver Zabbix, comece pela importação (abaixo) — ela cria filiais e equipamentos de uma vez. Se tiver os equipamentos
+numa lista do Excel, use a [importação por planilha](#opção-c--importar-planilha-do-excel).
 
 ---
 
@@ -135,6 +136,26 @@ A coluna **Links** mostra quantos links usam a operadora. **Excluir** uma operad
 "sem operadora" (escolha outra no cadastro do equipamento).
 
 ---
+
+## Opção C — Importar planilha do Excel
+
+Para cadastrar muitos equipamentos (servidores, switches, impressoras…) de uma vez:
+
+1. Menu **Importar planilha** (ou **Equipamentos → Importar planilha**) → **Baixar planilha modelo (.xlsx)**.
+2. Preencha a aba **Equipamentos**, uma linha por equipamento:
+   - obrigatórios: **Filial**, **Nome**, **IP ou endereço** e **Tipo** (a lista de tipos está na aba **Tipos**;
+     aceita também o singular, ex.: "Servidor", "Switch", "Impressora");
+   - opcionais: **Setor**, **Avisar quando cair**, **Porta TCP**, **SNMP**, **Comunidade SNMP**,
+     **Monitorar CPU/memória/disco** (servidores com SNMP) e **Pode ficar desligado** — Sim/Não; em branco = Não;
+   - a aba **Exemplo** mostra linhas preenchidas (ela não é importada).
+3. Volte à tela, clique em **Escolher arquivo** e selecione a planilha (`.xlsx` ou `.csv` com as mesmas colunas).
+4. Confira a prévia: **Novo**, **Novo + filial nova**, **Já existe** (mesmo IP na mesma filial: ignorado) ou **Erro**
+   (com o motivo e a linha do Excel). Corrija os erros na planilha e escolha o arquivo de novo, ou importe só os válidos.
+5. **Importar N equipamento(s)**.
+
+Com **Criar filiais que não existem** marcado, filiais escritas na planilha que não estão cadastradas são criadas
+(sem endereço — depois abra **Filiais** para colocá-las no mapa). Desmarcado, essas linhas ficam com erro.
+Excel antigo (`.xls`) não é aceito: use **Salvar como → .xlsx**.
 
 ## Colunas SO e Atualizações (computadores Windows)
 

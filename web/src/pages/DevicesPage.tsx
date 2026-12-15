@@ -168,6 +168,7 @@ export function DevicesPage() {
             { label: 'Excel (.xlsx)', hint: `${filtered.length} equipamento(s) da lista (com os filtros)`, run: () => exportSheets('equipamentos', [sheet()], 'xlsx') },
             { label: 'CSV', hint: 'Texto separado por ";" (abre no Excel)', run: () => exportSheets('equipamentos', [sheet()], 'csv') },
           ]} />
+          <Link className="btn btn-secondary" to="/cadastro/importar-planilha"><Icon name="upload" size={16} /> Importar planilha</Link>
           <Link className={`btn btn-secondary${noSites ? ' disabled' : ''}`} to={`/cadastro/equipamentos/procurar${siteId ? `?filial=${siteId}` : ''}`}><Icon name="radar" size={16} /> Procurar na rede</Link>
           <button className="btn btn-primary" onClick={() => setEditing('new')} disabled={!!noSites}><Icon name="plus" size={16} /> Novo equipamento</button>
         </>}
@@ -215,7 +216,7 @@ export function DevicesPage() {
           title="Cadastre uma filial primeiro"
           action={<Link className="btn btn-primary" to="/cadastro/unidades"><Icon name="building" size={16} /> Ir para Filiais</Link>}
         >
-          Cada equipamento pertence a uma filial (matriz ou filial). Você também pode <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
+          Cada equipamento pertence a uma filial (matriz ou filial). Você também pode <Link to="/cadastro/importar-planilha">importar uma planilha</Link> (cria as filiais) ou <Link to="/cadastro/importar-zabbix">importar tudo do Zabbix</Link>.
         </EmptyState>
       )}
       {devices.data && devices.data.length > 0 && (
@@ -311,6 +312,7 @@ export function DevicesPage() {
           title="Nenhum equipamento cadastrado"
           action={<>
             <button className="btn btn-primary" onClick={() => setEditing('new')}><Icon name="plus" size={16} /> Cadastrar o primeiro equipamento</button>
+            <Link className="btn btn-secondary" to="/cadastro/importar-planilha"><Icon name="upload" size={16} /> Importar planilha</Link>
             <Link className="btn btn-secondary" to="/cadastro/importar-zabbix"><Icon name="download" size={16} /> Importar do Zabbix</Link>
           </>}
         >

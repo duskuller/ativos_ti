@@ -27,6 +27,7 @@ import { DeviceUpdatesPage } from './pages/DeviceUpdatesPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
 import { ZabbixImportPage } from './pages/ZabbixImportPage';
+import { SpreadsheetImportPage } from './pages/SpreadsheetImportPage';
 
 export function App() {
   return (
@@ -43,6 +44,7 @@ export function App() {
         <Route path="/historico" element={<RequireAdmin><HistoryPage /></RequireAdmin>} />
         <Route path="/relatorios" element={<RequireAdmin><ReportsPage /></RequireAdmin>} />
         <Route path="/cadastro/importar-zabbix" element={<RequireAdmin><ZabbixImportPage /></RequireAdmin>} />
+        <Route path="/cadastro/importar-planilha" element={<RequireAdmin><SpreadsheetImportPage /></RequireAdmin>} />
         <Route path="/cadastro/avisos" element={<RequireAdmin><ChannelsPage /></RequireAdmin>} />
         <Route path="/cadastro/agentes" element={<RequireAdmin><AgentsPage /></RequireAdmin>} />
         <Route path="/configuracoes" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />

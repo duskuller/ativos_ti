@@ -128,6 +128,6 @@ Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VP
 
 ## O menu do Ativos TI
 
-**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Importar do Zabbix · Avisos · Agentes · Configurações**
+**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Relatórios · Importar planilha · Importar do Zabbix · Avisos · Agentes · Configurações**
 (com **Usuários**, **E-mail**, **Active Directory** e **SLA**), e embaixo **Minha senha** e **Sair**.
 Usuários com perfil *Visualização* veem só o **Painel** e o **SLA**.

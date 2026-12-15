@@ -274,6 +274,15 @@ export interface ZabbixImportRequest {
 }
 export interface ZabbixImportResult { sitesCreated: number; devicesCreated: number }
 
+// ---- Importar planilha (Equipamentos) ----
+export type ImportRowStatus = 'New' | 'NewSite' | 'Duplicate' | 'Error';
+export interface ImportPreviewRow {
+  line: number; site: string; name: string; ip: string; category: DeviceCategory | null; sector: string | null;
+  critical: boolean; snmp: boolean; monitorResources: boolean; status: ImportRowStatus; message: string | null;
+}
+export interface ImportPreview { rows: ImportPreviewRow[]; toCreate: number; newSites: number; duplicates: number; errors: number }
+export interface ImportResult { devicesCreated: number; sitesCreated: number; skipped: number }
+
 // ---- Histórico ----
 export interface OutageItem {
   id: string; siteName: string; deviceName: string; ip: string; category: DeviceCategory;

@@ -1,6 +1,9 @@
 # Pendências combinadas com o dono
 
 ## Próxima versão (ainda não gerada)
+- **Importar planilha** (pedido do dono: "importar servidores de uma vez através de uma lista"): menu e botão em
+  Equipamentos; modelo .xlsx (abas Equipamentos/Exemplo/Tipos, listas Tipo e Sim/Não), aceita .xlsx e .csv, prévia
+  com erro por linha, ignora mesmo IP na mesma filial, cria filiais pelo nome (opcional). Guia 04, Opção C.
 - Agentes: o aviso "versão antiga" não aponta mais para o GitHub (as releases param na 1.1.3); manda usar o
   `AtivosTI-Agente.zip` do pacote do servidor, no computador do agente, com `-ExecutionPolicy Bypass`.
 - Dono atualizou: agente novo **PC-TI-01** (1.1.13) online; "Agente Matriz" (1.1.0) parado em 2026-12-15 — apagar

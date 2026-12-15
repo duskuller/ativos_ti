@@ -357,6 +357,21 @@ ChannelInput { type; name; target; enabled; levels?: AlertLevel[] /* padrão ["C
 - `GET /api/geocode?q=` (endereço ou CEP) → `{ label: string; lat: number; lon: number; city?: string|null; state?: string|null; approximate?: boolean }[]` (`state` = UF de 2 letras; com CEP, cidade/UF vêm do ViaCEP; `approximate` = true quando o OpenStreetMap não achou a rua ou não respondeu e o ponto é o centro da cidade, da tabela embutida de municípios — CEP pelo código IBGE, texto com "Cidade - UF"/"Cidade/UF")
 - `GET /api/cep/{cep}` (admin, `8 dígitos`, com ou sem traço/ponto) → `{ cep: "49010-000"; street: string|null; district: string|null; city: string; state: string; ibge: string|null }` | `404 {error}` (não encontrado/CEP inválido) | `502 {error}` (o servidor não alcançou o ViaCEP: a tela consulta o ViaCEP pelo navegador). Busca pelo navegador: CSP `connect-src` libera `nominatim.openstreetmap.org` e `viacep.com.br`; a tela usa o navegador quando o servidor devolve só o centro da cidade (`approximate`) ou nada. Usado no cadastro de filial para preencher Cidade/UF sozinho.
 
+## Importar planilha (Equipamentos → Importar planilha) — Admin
+- `GET /api/devices/import/template` → `modelo-importar-equipamentos.xlsx` (abas Equipamentos [só cabeçalho, listas Tipo e
+  Sim/Não], Exemplo, Tipos). Colunas: Filial*, Nome*, IP ou endereço*, Tipo*, Setor, Avisar quando cair, Porta TCP, SNMP,
+  Comunidade SNMP, Monitorar CPU/memória/disco, Pode ficar desligado. Cabeçalho reconhecido sem acento/maiúsculas, em
+  qualquer ordem (regras em `NetMap.Shared.DeviceImportRules`).
+- `POST /api/devices/import/preview` (multipart: `file` .xlsx/.csv até 5 MB, `createSites` "true"/"false"; até 2000 linhas) →
+```ts
+{ rows: { line; site; name; ip; category: DeviceCategory|null; sector: string|null; critical; snmp; monitorResources;
+          status: "New"|"NewSite"|"Duplicate"|"Error"; message: string|null }[];
+  toCreate: number; newSites: number; duplicates: number; errors: number }
+```
+- `POST /api/devices/import` (mesmo multipart) → `{ devicesCreated; sitesCreated; skipped }`. Cria só as linhas sem erro;
+  ignora mesmo IP na mesma filial (já cadastrado ou repetido). Filial é casada pelo nome (sem acento/maiúsculas).
+  400 `{error}` para arquivo ilegível, `.xls`, sem cabeçalho Nome/IP ou vazio.
+
 ## Importação do Zabbix
 - `POST /api/zabbix/preview` `{url, token}` →
 ```ts

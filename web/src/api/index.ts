@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  ZabbixImportResult, ZabbixPreview, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
+  ZabbixImportResult, ZabbixPreview, ImportPreview, ImportResult, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
 export * from './types';
@@ -147,6 +147,14 @@ export const api = {
   geocode: (q: string) => request<GeocodeResult[]>(`/api/geocode?q=${encodeURIComponent(q)}`),
   cep: (cep: string) => request<CepInfo>(`/api/cep/${encodeURIComponent(cep)}`),
 
+  deviceImport: {
+    templateUrl: '/api/devices/import/template',
+    preview: (file: File, createSites: boolean) =>
+      request<ImportPreview>('/api/devices/import/preview', { method: 'POST', body: importForm(file, createSites) }),
+    run: (file: File, createSites: boolean) =>
+      request<ImportResult>('/api/devices/import', { method: 'POST', body: importForm(file, createSites) }),
+  },
+
   zabbix: {
     preview: (url: string, token: string) =>
       request<ZabbixPreview>('/api/zabbix/preview', { method: 'POST', body: { url, token } }),
@@ -187,3 +195,10 @@ export const api = {
     newTvToken: () => request<{ tvUrl: string }>('/api/settings/tv-token', { method: 'POST' }),
   },
 };
+
+function importForm(file: File, createSites: boolean): FormData {
+  const f = new FormData();
+  f.append('file', file);
+  f.append('createSites', createSites ? 'true' : 'false');
+  return f;
+}

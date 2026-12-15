@@ -217,6 +217,7 @@ app.MapRemote();
 if (remoteOptions.Enabled && !remoteOptions.IsUsable(out var remoteProblem))
     app.Logger.LogWarning("Acesso remoto desligado: {Problema}", remoteProblem);
 app.MapManagement();
+app.MapDeviceImport();
 app.MapAdmin();
 app.MapServers();
 app.MapSla();
