@@ -137,6 +137,12 @@ VPS `.env` keys: `DOMAIN`, `ACME_EMAIL` (Let's Encrypt; empty = `ADMIN_EMAIL`), 
 - **Do not show a misleading green**: if the agent is offline, the dashboard must say so ("Monitoramento parado").
 - **Do not create alert floods**: keep grouping (20 s) and "Unreachable doesn't alert".
 - **Do not commit secrets** (`appsettings.Production.json`, `.env`, real SMTP passwords, Zabbix tokens, agent keys).
+- **Never put real company data in the repository** (owner's rule; the repo is public): no real company/domain names,
+  server/PC names, IPs, usernames, e-mails or screenshots from the owner's installs — in code, tests, docs, README images,
+  PDF/video or commit messages. Use fictitious data ("EMPRESA\usuario", "PC-TI-01", `ativosti.exemplo.com.br`,
+  `10.x` demo IPs). Screenshots/media come only from the dev demo database; check them before committing.
+- Commits: author `duskuller <duskuller@users.noreply.github.com>` (owner's choice, so they count on the owner's profile),
+  keeping the Co-Authored-By trailer for Claude.
 - **Licenciamento (discreto):** há uma trava simples que só age quando hospedado no **IIS** (`Services/Licensing.cs` + middleware em `Program.cs`): sem `licenca.key` válido na pasta do servidor, serve a página `Resources/atualizacao.html` ("Sistema em atualização") e bloqueia API/agentes; `/healthz` segue 200. Fora do IIS (VPS/Docker/dev) nunca age. A **chave pública** do dono fica embutida; a **ferramenta geradora** e a **chave privada** ficam **fora do repositório** (entregues ao dono). Não remova a trava, não documente nos guias públicos e nunca commite `licenca.key`/`chave-privada.bin` (já no `.gitignore`).
 - Do not enable `Demo:Enabled` outside Development/demos.
 - Do not use the retired Teams "Incoming Webhook" connectors — Teams goes through Workflows webhooks.
