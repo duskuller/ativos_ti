@@ -3,8 +3,8 @@
 # Ativos TI
 
 **Sua empresa e todas as filiais em uma tela.**
-Monitoramento em tempo real de links, servidores e equipamentos, com painel para a TV da TI e avisos por
-e-mail, Microsoft Teams e Telegram.
+Monitoramento em tempo real de links, servidores e equipamentos, com painel para a TV da TI, avisos por
+e-mail, Microsoft Teams e Telegram, inventário dos computadores, relatórios e acesso remoto.
 
 [![Versão](https://img.shields.io/github/v/release/duskuller/ativos_ti?label=vers%C3%A3o&color=0071e3)](https://github.com/duskuller/ativos_ti/releases)
 [![Licença: AGPL v3](https://img.shields.io/badge/licen%C3%A7a-AGPLv3-248a3d)](LICENSE)
@@ -31,6 +31,10 @@ tela só o que está fora e avisa a equipe no canal certo.
 - **Uma tela para tudo** — matriz e filiais, com o problema mais grave em destaque e as filiais OK em verde.
 - **Link fora × equipamento fora** — se o roteador da filial cai, sai **um aviso só** (sem enxurrada).
 - **Sem verde enganoso** — se o monitoramento para, a tela diz "Monitoramento parado".
+- **Os computadores também** — atualizações pendentes, disco quase cheio, antivírus/firewall e acesso remoto pelo
+  navegador, instalados em todos os PCs por uma única GPO.
+- **Relatórios prontos** — o que está sem reiniciar, sem atualização, com firmware antigo ou caindo demais, com
+  exportação para Excel e impressão.
 - **Na empresa ou na nuvem** — Windows Server (IIS) ou VPS Linux (Docker, HTTPS automático).
 
 ## Telas
@@ -46,6 +50,10 @@ tela só o que está fora e avisa a equipe no canal certo.
 | ![Equipamentos](docs/img/equipamentos.jpg) | ![Procurar na rede](docs/img/procurar-na-rede.jpg) |
 | **E-mail, Teams e Telegram, por nível** | **Histórico e disponibilidade** |
 | ![Avisos](docs/img/avisos.jpg) | ![Histórico](docs/img/historico.jpg) |
+| **Antenas e switches sem reiniciar ou com firmware antigo** | **Ficha de cada computador** |
+| ![Relatório de rede](docs/img/relatorio-rede.jpg) | ![Computador](docs/img/computador.jpg) |
+| **Cadastre tudo de uma vez por planilha** | |
+| ![Importar planilha](docs/img/importar-planilha.jpg) | |
 
 ## Recursos
 
@@ -58,7 +66,11 @@ tela só o que está fora e avisa a equipe no canal certo.
 | **SLA de incidentes** | Cada queda vira um incidente com prazo (Crítico 4 h, Alto 8 h, Atenção 24 h), com a culpa separada entre TI e operadora do link; % no prazo, disponibilidade por filial, versão para imprimir, relatório mensal por e-mail e quadro opcional na TV. |
 | **Servidores** | Serviços por porta (ERP, SQL, AD, web...), limites de uso e destaque próprio na TV. |
 | **Avisos** | E-mail, Microsoft Teams (Workflows) e Telegram; cada canal escolhe os níveis (Crítico, Alto, Atenção) e se avisa a volta. Quedas simultâneas são agrupadas. |
-| **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa) e importação do **Zabbix**. |
+| **Links e operadoras** | Link principal e backup por filial, cadastro das operadoras (suporte, contrato, prazo de reparo) e disponibilidade por operadora. |
+| **Relatórios** | Computadores (último logon, reinicialização, atualizações, disco, proteção), **Rede** (modelo, firmware e tempo ligado de antenas, switches e firewalls por SNMP, comparados com a versão recomendada), Equipamentos, Links e Ocorrências; filtros, Excel/CSV e impressão. |
+| **Computadores (GPO)** | Um script na GPO instala o **coletor** (Windows Update, Office, programas desatualizados, discos, antivírus, firewall, BitLocker, ficha de hardware) e o **acesso remoto**; aviso de "Disco quase cheio". |
+| **Acesso remoto** | Conectar na tela dos computadores pelo navegador (MeshCentral por trás, AES-256), só em PCs cadastrados, com histórico de quem acessou. |
+| **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa), **Importar planilha** (modelo Excel pronto, prévia com erro por linha) e importação do **Zabbix**. |
 | **Acesso** | Usuários Administrador/Visualização, login pelo **Active Directory**, troca de senha no primeiro acesso. |
 | **Sua marca** | Nome e logotipo da empresa no painel, na TV e no login. |
 | **Multiempresa** | Cada empresa isolada (multi-tenant): pronto para oferecer como serviço. |
@@ -70,6 +82,7 @@ tela só o que está fora e avisa a equipe no canal certo.
                           ▲          └──► e-mail / Teams / Telegram
                           │ HTTPS + chave do agente
  Agente Ativos TI (dentro da rede da empresa) ──► ping / TCP / SNMP nos equipamentos da matriz e filiais
+ Computadores (GPO) ──► coletor (atualizações, disco, proteção) e acesso remoto ──► Servidor Ativos TI
 ```
 
 - **Servidor** — site com API, tempo real, telas e avisos. Roda no **IIS** (Windows Server) ou numa **VPS Linux**.
@@ -83,10 +96,12 @@ Baixe a última versão em **[Releases](https://github.com/duskuller/ativos_ti/r
 
 | Arquivo | Para quê |
 |---|---|
-| `AtivosTI-Servidor-x.y.z.zip` | Servidor para Windows Server (IIS), com o instalador `install-iis.ps1`. |
-| `AtivosTI-Agente-Windows-x.y.z.zip` | Agente para Windows (arquivo único, não precisa instalar .NET), com `install-agent.ps1`. |
-| `AtivosTI-Agente-Linux-x.y.z.zip` | Agente para Linux (x64). |
+| `AtivosTI-Servidor.zip` | Servidor para Windows Server (IIS), com o instalador `install-iis.ps1` e o acesso remoto (`remoto/`). |
+| `AtivosTI-Agente.zip` | Agente para Windows (arquivo único, não precisa instalar .NET), com `install-agent.ps1`, e os scripts dos computadores para a GPO (`computadores/`). |
+| `SHA256SUMS.txt` | Códigos para conferir se os arquivos baixados estão íntegros. |
 | Código-fonte (zip / tar.gz) | Tudo o que está neste repositório. |
+
+Agente para Linux: `AGENT_RUNTIME=linux-x64 ./deploy/publish.sh` ou o container de `deploy/docker/docker-compose.agent.yml`.
 
 Para a VPS Linux não é preciso baixar nada: o instalador `install-vps.sh` busca o código e sobe tudo com Docker.
 
@@ -115,19 +130,24 @@ Guias passo a passo, em português:
 | 10 | [SLA de incidentes e relatório mensal](docs/instalacao/10-sla.md) |
 | 11 | [Coletor de atualizações (SO e atualizações dos PCs)](docs/instalacao/11-coletor-atualizacoes.md) |
 | 12 | [Acesso remoto (tela dos computadores, GPO, AES-256)](docs/instalacao/12-acesso-remoto.md) |
+| 13 | [Computadores pela GPO (coletor + acesso remoto num script só)](docs/instalacao/13-computadores-gpo.md) |
+
+Para **atualizar**, rode de novo o instalador do pacote novo (de uma pasta nova, não da pasta instalada): a
+configuração e os dados são mantidos. Detalhes em cada guia, na parte "Atualizar".
 
 Resumo técnico dos dois caminhos: [deploy/README.md](deploy/README.md).
 
 ## Primeiros passos
 
 1. **Entre** com o administrador criado na instalação (o sistema pede para trocar a senha).
-2. **Filiais**: cadastre a matriz e as filiais (ou importe do Zabbix).
-3. **Agentes**: gere a chave e instale o agente numa máquina dentro da rede.
-4. **Equipamentos**: *Adicionar por IP* ou *Procurar na rede*; marque o roteador de cada filial como
-   *porta de entrada* (é ele que define "LINK FORA").
+2. **Filiais**: cadastre a matriz e as filiais (ou deixe a importação criá-las).
+3. **Agentes**: gere a chave e instale o agente numa máquina **sempre ligada** dentro da rede.
+4. **Equipamentos**: *Adicionar por IP*, *Procurar na rede* ou **Importar planilha**; marque o(s) **link(s) da
+   filial** (principal e backup) e escolha a operadora em *Configurações → Operadoras* — é o link que define "LINK FORA".
 5. **Configurações → O que monitorar**: deixe ligados só os tipos que interessam.
 6. **Avisos**: crie os canais e escolha os níveis de cada um; configure o e-mail em *Configurações → E-mail*.
 7. **TV**: copie o *link da TV* em *Configurações* e abra no navegador da TV em tela cheia.
+8. **Computadores** (opcional): *Configurações → Computadores (GPO)* gera a chave e mostra o script para a GPO.
 
 ## Segurança
 
@@ -135,7 +155,7 @@ Resumo técnico dos dois caminhos: [deploy/README.md](deploy/README.md).
 - Login no AD por LDAPS, e-mail com TLS, proteção contra CSRF e SSRF, cabeçalhos de segurança.
 - Chaves de agente guardadas com *hash*; senha do e-mail e tokens do Telegram/Teams cifrados no banco.
 - **Nenhum segredo neste repositório**: os arquivos de configuração têm só valores de exemplo; as senhas reais
-  ficam em `appsettings.Production.json` (IIS) ou `deploy/docker/.env` (VPS), fora do Git.
+  ficam em `appsettings.Production.json` (servidor no IIS e agente) ou `deploy/docker/.env` (VPS), fora do Git.
 - Nomes de filiais, IPs e equipamentos das imagens e do modo demonstração são **fictícios**.
 
 Encontrou uma falha de segurança? Veja [SECURITY.md](SECURITY.md) — não abra uma *issue* pública.
