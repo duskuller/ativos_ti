@@ -1,20 +1,27 @@
 # Pendências combinadas com o dono
 
-## Próxima versão (ainda não gerada) — 1.1.17
+## Próxima versão (ainda não gerada) — 1.1.18
+Próximas fases combinadas com o dono ("siga com essas"); leiaute aprovado em 2026-12-21 (artefato "leiaute", inclusive
+o mapa de calor no visual de TV: fundo escuro, números grandes, faixa vermelha para antena cheia, rodízio de andares):
+  1. **Velocidade dos links**: tráfego entrada/saída por SNMP (ifHCIn/OutOctets) da interface do roteador/firewall; alerta
+     "quase cheio" acima de 90% da velocidade contratada (`BandwidthMbps`) por 10 min, normaliza abaixo de 75%. Precisa de
+     campos opcionais no protocolo do agente.
+  2. **Antenas Extreme** — dono usa **ExtremeCloud IQ** (API com chave, leitura a cada 5 min): clientes por antena + mapa de
+     calor na planta baixa (upload da planta por filial/andar, APs posicionados, verde até 20 / laranja 21–40 / vermelho
+     40+, ajustável por antena), na página da filial e na TV, relatório de horário de pico.
+  3. **Backup de configuração** — **Fortinet** (FortiGate, API REST com token só leitura) e **switches Extreme** (SSH com
+     usuário só leitura, pelo agente): diário, guarda 90 dias, mostra o que mudou.
+
+## Última versão gerada: 1.1.17 (2026-12-21)
+Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.
+1.1.17 = 1.1.16 +
 - **Janela de manutenção** (menu Manutenções): filial ou equipamento; sem aviso/SLA durante o período; selo "Em
   manutenção" no painel/TV; ao terminar, quem continuar fora avisa e abre incidente. Guia 14.
 - **Garantias e licenças** (menu novo): nº de série + garantia no equipamento; cadastro de licenças; aviso 60/30/7/0 dias.
 - Migração `ManutencaoGarantia` (idempotente). Sem mudança no agente.
-- Próximas fases combinadas com o dono ("siga com essas"):
-  1. **Velocidade dos links**: tráfego entrada/saída por SNMP (ifHCIn/OutOctets) da interface do roteador/firewall; alerta
-     perto de 100% da velocidade contratada (`BandwidthMbps`). Precisa de campos opcionais no protocolo do agente.
-  2. **Antenas Extreme**: clientes conectados por antena + mapa de calor na planta baixa (upload da planta por filial, APs
-     posicionados, círculos verde/laranja/vermelho), na página da filial e na TV, relatório de horário de pico.
-     Perguntar ao dono: ExtremeCloud IQ (nuvem) ou controladora local / SNMP nas antenas?
-  3. **Backup de configuração** de switches/firewalls (diário, mostra o que mudou). Perguntar as marcas/modelos.
+- Atualizar o **servidor**; agente opcional. Manual/vídeo ainda mostram a 1.1.16 (refazer quando sair a próxima fase).
 
-## Última versão gerada: 1.1.16 (2026-12-15)
-Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.
+## 1.1.16 (2026-12-15)
 Material: manual de uso `docs/manual/Ativos-TI-manual.pdf` (29 páginas) e vídeo/PDF de apresentação atualizados para a 1.1.16 (cena Importar planilha); vão como anexo a partir da próxima versão.
 1.1.16 = 1.1.15 +
 - Agente: endereço e chave agora ficam em `C:\AtivosTI\agent\appsettings.Production.json` (o zip nunca traz esse
