@@ -1,4 +1,4 @@
-# Roteiro de narração do vídeo (Ativos TI 1.1.13)
+# Roteiro de narração do vídeo (Ativos TI 1.1.16)
 
 O vídeo `Ativos-TI-apresentacao.mp4` (3 min 53 s) tem os textos na tela e uma trilha própria, sem direitos de terceiros.
 A versão `-sem-audio.mp4` serve para usar outra música ou gravar uma voz por cima. Os tempos abaixo são aproximados.
@@ -19,12 +19,12 @@ A versão `-sem-audio.mp4` serve para usar outra música ou gravar uma voz por c
 | 2:07 | Avisos | Os avisos vão por e-mail, Teams ou Telegram, cada canal com o nível que quer receber. |
 | 2:22 | Segurança | Seguro de fábrica: senha trocada no primeiro acesso, AD criptografado, senhas cifradas. |
 | 2:30 | Instalação | Instala num servidor da empresa com IIS ou numa VPS na nuvem. |
-| 2:37 | Novidades 1.1.13 | E agora: relatórios, inventário dos computadores e a rede em dia. |
+| 2:37 | Novidades até a 1.1.16 | E agora: relatórios, inventário dos computadores, a rede em dia e importação por planilha. |
 | 2:45 | Relatórios · Computadores | Quem está sem reiniciar, com atualização de segurança pendente ou sem comunicar: um clique filtra, e dá para exportar para Excel ou PDF. |
 | 2:53 | Disco e proteção | Disco quase cheio avisa antes de parar, e o relatório mostra antivírus e firewall desligados. |
 | 3:00 | Ficha do computador | Cada computador com fabricante, modelo, número de série, memória e discos. |
-| 3:08 | Relatórios · Rede | Switches e antenas: modelo, firmware e há quantos dias estão sem reiniciar. |
-| 3:15 | Versões recomendadas | Cadastre a versão certa de cada modelo e veja na hora quem está desatualizado. |
+| 3:08 | Relatórios · Rede | Switches e antenas: modelo, firmware, versão recomendada e há quantos dias estão sem reiniciar. |
+| 3:15 | Importar planilha | Tem tudo numa lista do Excel? Baixe o modelo, preencha e confira a prévia antes de gravar. |
 | 3:23 | Acesso remoto | Conecte na tela do computador pelo navegador, com criptografia, e uma GPO só instala tudo. |
 | 3:31 | Celular | E tudo isso também no celular. |
 | 3:38 | Encerramento | Ativos TI: veja o problema antes do telefone tocar. |

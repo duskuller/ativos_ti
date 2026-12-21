@@ -89,7 +89,7 @@ jobs:
           V=${{ steps.v.outputs.version }}
           VERSION=$V SKIP_WEB=1 AGENT_RUNTIME=linux-x64 ./deploy/publish.sh
           cp out/AtivosTI-Agente.zip dist/AtivosTI-Agente-Linux.zip
-          cp docs/apresentacao/Ativos-TI-apresentacao.pdf dist/
+          cp docs/apresentacao/Ativos-TI-apresentacao.pdf docs/manual/Ativos-TI-manual.pdf dist/
           (cd dist && sha256sum * > SHA256SUMS.txt)
 
       - name: Criar a versão

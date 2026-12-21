@@ -14,6 +14,7 @@ e-mail, Microsoft Teams e Telegram, inventário dos computadores, relatórios e 
 
 [**Baixar**](https://github.com/duskuller/ativos_ti/releases/latest) ·
 [Instalar](#instalação) ·
+[Manual (PDF)](docs/manual/Ativos-TI-manual.pdf) ·
 [Apresentação (PDF)](docs/apresentacao/Ativos-TI-apresentacao.pdf) ·
 [Vídeo](docs/apresentacao/Ativos-TI-apresentacao.mp4) ·
 [Sugestões e problemas](https://github.com/duskuller/ativos_ti/issues)
