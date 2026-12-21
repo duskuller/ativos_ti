@@ -232,6 +232,46 @@ public class Device : ITenantOwned
     public string? CircuitId { get; set; }
     /// <summary>Velocidade contratada, em Mbps.</summary>
     public int? BandwidthMbps { get; set; }
+    /// <summary>Número de série (cadastro; garantias).</summary>
+    public string? SerialNumber { get; set; }
+    /// <summary>Garantia/suporte do fabricante até esta data (aviso com 60, 30 e 7 dias e no vencimento).</summary>
+    public DateOnly? WarrantyUntil { get; set; }
+    /// <summary>Último marco de aviso de garantia já enviado (60/30/7/0). Volta a null quando a data muda.</summary>
+    public int? WarrantyAlertStage { get; set; }
+}
+
+/// <summary>
+/// Janela de manutenção programada: filial inteira (<see cref="SiteId"/>) ou um equipamento (<see cref="DeviceId"/>).
+/// Enquanto ativa, quedas não geram aviso nem incidente de SLA e o painel mostra "Em manutenção".
+/// </summary>
+public class MaintenanceWindow : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid? SiteId { get; set; }
+    public Guid? DeviceId { get; set; }
+    public DateTimeOffset StartsAt { get; set; }
+    public DateTimeOffset EndsAt { get; set; }
+    public string Reason { get; set; } = "";
+    public string? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>O fim já foi tratado (quem continuou fora ganhou aviso e incidente de SLA).</summary>
+    public bool EndProcessed { get; set; }
+}
+
+/// <summary>Licença/assinatura com vencimento (antivírus, Microsoft 365, firewall...). Aviso antes de vencer.</summary>
+public class SoftwareLicense : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = "";
+    public string? Vendor { get; set; }
+    public int? Quantity { get; set; }
+    public DateOnly ExpiresAt { get; set; }
+    public string? Notes { get; set; }
+    /// <summary>Último marco de aviso já enviado (60/30/7/0). Volta a null quando a data muda.</summary>
+    public int? AlertStage { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Operadora de link (cadastro por empresa: contato de suporte e contrato).</summary>

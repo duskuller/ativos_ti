@@ -122,12 +122,13 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 9. [Coletor de atualizações (SO e atualizações pendentes dos PCs)](11-coletor-atualizacoes.md)
 10. [Acesso remoto (conectar na tela dos computadores, instalação por GPO)](12-acesso-remoto.md)
 11. [Computadores: SO, atualizações e acesso remoto com uma GPO só](13-computadores-gpo.md)
+12. [Manutenções programadas, garantias e licenças](14-manutencao-garantias.md)
 
 Se algo der errado: [Solução de problemas](07-solucao-de-problemas.md).
 Levar uma instalação do IIS para a VPS / vender como serviço: [Migrar para VPS/SaaS](08-migrar-para-vps-saas.md).
 
 ## O menu do Ativos TI
 
-**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Relatórios · Importar planilha · Importar do Zabbix · Avisos · Agentes · Configurações**
+**Painel · Filiais · Equipamentos · Servidores · SLA · Histórico · Relatórios · Manutenções · Garantias e licenças · Importar planilha · Importar do Zabbix · Avisos · Agentes · Configurações**
 (com **Usuários**, **E-mail**, **Active Directory** e **SLA**), e embaixo **Minha senha** e **Sair**.
-Usuários com perfil *Visualização* veem só o **Painel** e o **SLA**.
+Usuários com perfil *Visualização* veem só o **Painel**, o **SLA**, **Manutenções** e **Garantias e licenças** (sem poder alterar).

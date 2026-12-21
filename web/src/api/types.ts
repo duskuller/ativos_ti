@@ -73,6 +73,8 @@ export interface SiteGroupView {
 export interface SiteItemView {
   deviceId: string; name: string; sector: string | null; ip: string; groupKey: string;
   status: DeviceStatus; reason: string | null; since: string; isCritical: boolean; isGateway: boolean;
+  /** Em manutenção programada (dele ou da filial) até esta hora; sem aviso e sem SLA. */
+  maintenanceUntil?: string | null;
 }
 
 export interface SiteView {
@@ -87,6 +89,8 @@ export interface SiteView {
   links?: SiteLinkView[];
   /** "Funcionando no backup (Claro)" quando um link está fora e outro no ar; senão null. */
   backupNote?: string | null;
+  /** Filial inteira em manutenção programada até esta hora (sem avisos e sem SLA). */
+  maintenanceUntil?: string | null;
 }
 
 export type LinkRole = 'Primary' | 'Backup';
@@ -104,6 +108,7 @@ export interface ProblemView {
   deviceId: string; siteId: string; siteName: string; sector: string | null;
   deviceName: string; ip: string; status: DeviceStatus; reason: string | null;
   since: string; isCritical: boolean;
+  maintenanceUntil?: string | null;
 }
 
 export interface EventView {
@@ -160,6 +165,9 @@ export interface DeviceDto {
   /** SO e atualizações pendentes (coletor no PC). */
   inventory?: InventorySummary | null;
   remote?: RemoteSummary | null;
+  serialNumber?: string | null;
+  /** Garantia até (aaaa-mm-dd). */
+  warrantyUntil?: string | null;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
@@ -171,7 +179,25 @@ export interface DeviceInput {
   linkProviderId?: string | null; linkRole?: LinkRole; circuitId?: string | null; bandwidthMbps?: number | null;
   /** Pode ficar desligado (notebook). Ausente = notebook novo já vem marcado. */
   mayBeOff?: boolean;
+  /** Ausente = mantém; '' = limpa. */
+  serialNumber?: string;
+  /** aaaa-mm-dd; ausente = mantém; '' = limpa. */
+  warrantyUntil?: string;
 }
+
+// ---- Janela de manutenção, garantias e licenças ----
+export type MaintenanceState = 'Active' | 'Scheduled' | 'Ended';
+export interface MaintenanceDto {
+  id: string; siteId: string | null; deviceId: string | null; target: string; siteName: string | null;
+  startsAt: string; endsAt: string; reason: string; createdBy: string | null; createdAt: string; state: MaintenanceState;
+}
+export interface MaintenanceInput { siteId: string | null; deviceId: string | null; startsAt: string; endsAt: string; reason: string }
+export interface WarrantyDto {
+  deviceId: string; name: string; ip: string; siteId: string; siteName: string; category: DeviceCategory;
+  serialNumber: string | null; warrantyUntil: string; daysLeft: number;
+}
+export interface LicenseDto { id: string; name: string; vendor: string | null; quantity: number | null; expiresAt: string; notes: string | null; daysLeft: number }
+export interface LicenseInput { name: string; vendor: string | null; quantity: number | null; expiresAt: string; notes: string | null }
 
 // ---- Coletor de SO e atualizações (script em cada PC) ----
 /** Resumo para a lista de Equipamentos. Ausente = a máquina não tem o coletor. */

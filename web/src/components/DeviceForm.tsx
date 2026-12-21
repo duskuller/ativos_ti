@@ -47,11 +47,13 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     groupId: device.groupId ?? null,
     linkProviderId: device.linkProviderId ?? null, linkRole: device.linkRole ?? 'Primary',
     circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null, mayBeOff: device.mayBeOff ?? false,
+    serialNumber: device.serialNumber ?? '', warrantyUntil: device.warrantyUntil ?? '',
   } : {
     siteId: defaultSiteId ?? sites[0]?.id ?? '', name: prefill?.name ?? '', sector: '', ip: prefill?.ip ?? '', category: prefill ? 'Desktop' : 'Printer',
     method: 'Auto', tcpPort: prefill ? DEFAULT_TCP_PORT.Desktop ?? null : DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
     groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null, mayBeOff: false,
+    serialNumber: '', warrantyUntil: '',
   });
   const providers = useAsync(() => api.providers.list());
   // Criação rápida de operadora (só com o nome), sem sair do formulário.
@@ -129,13 +131,15 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
       linkRole: form.isGateway ? form.linkRole ?? 'Primary' : 'Primary',
       circuitId: form.isGateway ? form.circuitId?.trim() || null : null,
       bandwidthMbps: form.isGateway ? form.bandwidthMbps ?? null : null,
+      serialNumber: form.serialNumber?.trim() ?? '',
+      warrantyUntil: form.warrantyUntil ?? '',
     };
     try {
       if (device) await api.devices.update(device.id, body);
       else await api.devices.create(body);
       if (another) {
         // Mantém filial, categoria, setor e opções; limpa nome e IP para o próximo.
-        setForm((f) => ({ ...f, name: '', ip: '', isGateway: false, circuitId: '', bandwidthMbps: null }));
+        setForm((f) => ({ ...f, name: '', ip: '', isGateway: false, circuitId: '', bandwidthMbps: null, serialNumber: '' }));
         setSavedCount((n) => n + 1);
         setSaving(false);
         onSaved(true);
@@ -287,6 +291,16 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
           </small>
         </div>
       )}
+
+      <h3 className="section-title">Garantia</h3>
+      <div className="grid-2">
+        <Field label="Número de série">
+          <input value={form.serialNumber ?? ''} onChange={(e) => set('serialNumber', e.target.value)} maxLength={60} placeholder="Ex.: FOC1234X0YZ" spellCheck={false} />
+        </Field>
+        <Field label="Garantia até" help="Avisa com 60, 30 e 7 dias e no vencimento.">
+          <input type="date" value={form.warrantyUntil ?? ''} onChange={(e) => set('warrantyUntil', e.target.value)} />
+        </Field>
+      </div>
 
       <h3 className="section-title">Ligação no switch</h3>
       <div className="grid-2">

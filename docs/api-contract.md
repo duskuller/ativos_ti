@@ -70,13 +70,15 @@ SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: bool
   links: SiteLinkView[];       // links monitorados da filial (principais primeiro, depois por nome)
   backupNote: string|null }    // "Funcionando no backup (Operadora)" (ou "Funcionando no backup" sem operadora): nenhum link
                                // principal no ar, algum backup no ar e algum link Down; senão null
+  // + maintenanceUntil: string|null — filial inteira em manutenção programada até esta hora (ver Manutenções)
 SiteLinkView { deviceId; name; provider: string|null /* nome da operadora cadastrada */; role: LinkRole; status: DeviceStatus }
 SiteGroupView { key; total; up; problems; unreachable; status: DeviceStatus /* pior estado do grupo */ }
 SiteItemView { deviceId; name; sector: string|null; ip; groupKey; status: DeviceStatus; reason: string|null; since: string;
-  isCritical: boolean; isGateway: boolean /* o equipamento é um link da filial (nome antigo mantido) */ }
+  isCritical: boolean; isGateway: boolean /* o equipamento é um link da filial (nome antigo mantido) */;
+  maintenanceUntil: string|null /* em manutenção (dele ou da filial) até esta hora */ }
 CategoryView { category: DeviceCategory; key: string; label: string; icon: string; total; up; problems; unreachable; items: ProblemView[] }
 ProblemView { deviceId; siteId; siteName; sector: string|null; deviceName; ip; status: DeviceStatus;
-  reason: string|null; since: string; isCritical: boolean }
+  reason: string|null; since: string; isCritical: boolean; maintenanceUntil: string|null }
 EventView { at /* início do problema */; siteName; deviceName; status: DeviceStatus; reason: string|null; ended: boolean; endedAt: string|null }
 ```
 Regras de exibição: `problems` = Down + Degraded. `Unreachable` = cinza ("sem acesso", atrás de link fora: só quando TODOS
@@ -123,7 +125,9 @@ InventorySummary { os: string|null /* "Windows 11 Pro 23H2" */; osBuild: string|
 DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical; enabled; snmpEnabled;
   snmpCommunity?; snmpVersion; uplinkSwitchId?; uplinkPort?; isGateway: boolean; groupId?: string|null;
   linkProviderId?: string|null; linkRole?: LinkRole /* padrão "Primary" */; circuitId?: string|null /* até 60 */;
-  bandwidthMbps?: number|null /* 1–100000 */; mayBeOff?: boolean }
+  bandwidthMbps?: number|null /* 1–100000 */; mayBeOff?: boolean;
+  serialNumber?: string /* até 60; ausente = mantém, "" = limpa */; warrantyUntil?: string /* "aaaa-mm-dd"; ausente = mantém, "" = limpa */ }
+// DeviceDto também traz serialNumber: string|null e warrantyUntil: string|null ("aaaa-mm-dd").
 LinkRole = "Primary" | "Backup"   // Principal | Backup (só cadastro: não diz por onde passa o tráfego)
 ```
 `isGateway: true` = o equipamento é um **link da filial** ("Link da filial" na tela; nome antigo "porta de entrada"). Uma filial
@@ -133,6 +137,38 @@ no Histórico); ao desmarcar, apaga. `mayBeOff: true` = **"Pode ficar desligado"
 como `Unknown` no painel/TV (cinza "Desligado" nas telas, não conta como problema), não gera aviso nem incidente de SLA;
 `Degraded` continua normal. Nunca vale para link (`isGateway: true` força `false`). Sem o campo: equipamento novo da categoria
 `Notebook` (e importado do Zabbix como notebook) = `true`, outro novo = `false`, existente mantém o valor. Erros: "Operadora não encontrada", "Circuito: use no máximo 60 caracteres", "Velocidade entre 1 e 100000 Mb".
+
+## Manutenções (menu Manutenções)
+Janela de manutenção programada: **filial inteira** (`siteId`) **ou** um equipamento (`deviceId`). Enquanto ativa
+(`startsAt` ≤ agora < `endsAt`): quedas não geram aviso nem incidente de SLA (incidente já aberto segue normal), o painel/TV
+marcam a filial (`SiteView.maintenanceUntil`) e os itens (`SiteItemView/ProblemView.maintenanceUntil`), e filial em manutenção
+não vira manchete na visão Destaques. Quando a janela termina (ou é encerrada), quem continuar `Down`/`Degraded` ganha aviso
+"Continua fora após a manutenção – {nome}" / "Com problema após a manutenção – {nome}" e incidente de SLA (serviço
+`MaintenanceWatcher`, a cada minuto).
+- `GET /api/maintenance` (qualquer usuário) → `MaintenanceDto[]`: ativas, agendadas e encerradas nos últimos 30 dias.
+- `POST /api/maintenance` (admin) `MaintenanceInput` → `{ id }`. Erros: "Escolha uma filial OU um equipamento.", "O fim da
+  manutenção precisa ser depois do início.", "Esse período já terminou.", "A manutenção pode durar no máximo 31 dias.",
+  "Informe o motivo da manutenção." (motivo até 200). Início no passado vira "agora".
+- `DELETE /api/maintenance/{id}` (admin): ativa = encerra agora (`endsAt` = agora); agendada/encerrada = exclui. 204.
+```ts
+MaintenanceInput { siteId: string|null; deviceId: string|null; startsAt: string; endsAt: string; reason: string }
+MaintenanceDto { id; siteId: string|null; deviceId: string|null; target: string /* nome da filial ou do equipamento */;
+  siteName: string|null; startsAt; endsAt; reason; createdBy: string|null; createdAt; state: "Active"|"Scheduled"|"Ended" }
+```
+
+## Garantias e licenças (menu Garantias e licenças)
+Garantia = `warrantyUntil` do equipamento; licenças = cadastro próprio. Aviso pelos canais (tipo novo de aviso, nível
+**Atenção**; já vencida = **Alto**) com 60, 30 e 7 dias e no dia/depois do vencimento, uma vez por marco (pular marcos avisa só
+o atual; mudar a data recomeça). "Hoje" = fuso da empresa (o do SLA). Verificação a cada hora (`ExpiryWatcher`).
+Títulos: "Garantia vence em 30 dias – {equipamento}", "Licença vencida há 2 dias – {nome}".
+- `GET /api/warranties` (qualquer usuário) → `WarrantyDto[]` (equipamentos com garantia, vencimento mais próximo primeiro).
+- `GET /api/licenses` (qualquer usuário) → `LicenseDto[]`; `POST /api/licenses` / `PUT /api/licenses/{id}` (admin)
+  `LicenseInput` → `LicenseDto`; `DELETE /api/licenses/{id}` (admin) → 204.
+```ts
+WarrantyDto { deviceId; name; ip; siteId; siteName; category; serialNumber: string|null; warrantyUntil: string; daysLeft: number }
+LicenseInput { name /* 1–120 */; vendor: string|null /* até 80 */; quantity: number|null; expiresAt: string /* "aaaa-mm-dd" */; notes: string|null /* até 500 */ }
+LicenseDto { id; name; vendor; quantity; expiresAt; notes; daysLeft: number /* negativo = vencida */ }
+```
 
 ## Coletor de atualizações (SO e atualizações pendentes dos PCs)
 Script PowerShell (`deploy/coletor/`) agendado em cada PC Windows (tarefa "Ativos TI - Coletor", SYSTEM, 1x/dia + na

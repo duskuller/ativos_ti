@@ -46,6 +46,8 @@ public sealed class PostgresFixture : IAsyncLifetime
             sc.AddScoped<DashboardBuilder>();
             sc.AddScoped<IngestionService>();
             sc.AddScoped<SlaTracker>();
+            sc.AddScoped<ExpiryChecker>();
+            sc.AddScoped<MaintenanceCloser>();
             Services = sc.BuildServiceProvider();
 
             using var scope = Services.CreateScope();

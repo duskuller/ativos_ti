@@ -1,5 +1,5 @@
 // Visão "Destaques": manchete do problema mais grave → filiais que precisam de atenção → faixa das filiais ok.
-import { BackupNote } from './BackupNote';
+import { BackupNote, MaintTag } from './BackupNote';
 import type { DashboardSnapshot, GroupDef, SiteItemView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -19,7 +19,8 @@ interface Props {
 
 export function HighlightsView({ snapshot, sites, groups, now, monitoringOk }: Props) {
   const problems = sites.filter(isProblem);
-  const linkDown = problems.filter((s) => s.status === 'LinkDown');
+  // Filial em manutenção programada não vira manchete (aparece nos cartões, com a nota "Em manutenção").
+  const linkDown = problems.filter((s) => s.status === 'LinkDown' && !s.maintenanceUntil);
   // Manchete: o link fora há mais tempo.
   const spot = linkDown.length
     ? [...linkDown].sort((a, b) => (a.linkDownSince ?? '9').localeCompare(b.linkDownSince ?? '9'))[0]
@@ -131,7 +132,7 @@ function ItemRow({ item, group, now, linkDown, unreachable }: {
     <div className="item">
       <div className={`dev ${tone}`} title={group?.label}><GroupIcon icon={group?.icon} /></div>
       <div className="minw0">
-        <div className="item-name">{item.name}{item.sector ? ` · ${item.sector}` : ''}</div>
+        <div className="item-name">{item.name}{item.sector ? ` · ${item.sector}` : ''}<MaintTag until={item.maintenanceUntil} /></div>
         <div className={`item-why ${tone}`}>{why}</div>
         <div className="item-meta"><span className="item-ip">{item.ip}</span> · <span className="t">{fmtMinAgo(item.since, now)}</span></div>
       </div>

@@ -99,6 +99,8 @@ services.AddHttpClient("geo", c =>
 services.AddScoped<DashboardBuilder>();
 services.AddScoped<IngestionService>();
 services.AddScoped<SlaTracker>();
+services.AddScoped<ExpiryChecker>();
+services.AddScoped<MaintenanceCloser>();
 services.AddScoped<SlaReportBuilder>();
 services.AddScoped<ReportBuilder>();
 services.AddSingleton<StatusBroadcaster>();
@@ -115,6 +117,8 @@ services.AddHostedService<NotificationDispatcher>();
 services.AddHostedService<AgentWatchdog>();
 services.AddHostedService<DemoSimulator>();
 services.AddHostedService<SlaMonthlyReporter>();
+services.AddHostedService<ExpiryWatcher>();
+services.AddHostedService<MaintenanceWatcher>();
 // Acesso remoto (MeshCentral em serviço separado). Sem configuração válida: menu/coluna somem e nada roda.
 var remoteOptions = config.GetSection("Remote").Get<RemoteOptions>() ?? new RemoteOptions();
 services.AddSingleton(remoteOptions);
@@ -221,6 +225,7 @@ app.MapDeviceImport();
 app.MapAdmin();
 app.MapServers();
 app.MapSla();
+app.MapMaintenance();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

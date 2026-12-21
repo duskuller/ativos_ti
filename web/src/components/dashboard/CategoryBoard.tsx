@@ -1,6 +1,7 @@
 // Quadro de uma categoria (Links, Impressoras, ...) agregando todas as unidades.
 // Na TV ninguém passa o mouse: filial, setor, equipamento, IP e motivo aparecem por inteiro.
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { MaintTag } from './BackupNote';
 import { Link } from 'react-router-dom';
 import type { CategoryView } from '../../api/types';
 import { fmtAgo } from '../../lib/format';
@@ -52,6 +53,7 @@ export function CategoryBoard({ cat, now, tv }: { cat: CategoryView; now: number
               {p.sector ? <span className="problem-sector"> – {p.sector}</span> : null}
             </div>
             <div className="problem-side">
+              <MaintTag until={p.maintenanceUntil} />
               {p.isCritical && <span className="tag-critical">CRÍTICO</span>}
               <span className="problem-ago">{fmtAgo(p.since, now)}</span>
             </div>

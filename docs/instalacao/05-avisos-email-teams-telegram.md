@@ -9,7 +9,7 @@ os avisos (e-mail, um canal do Teams, um grupo do Telegram) e **quais níveis** 
 |---|---|---|
 | 🔴 **Crítico** | Uma filial ficou **sem nenhum link** (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
 | 🟠 **Alto** | Um link caiu mas a filial **ainda tem outro link no ar**, ou qualquer **outro equipamento** ficou fora | "Link principal fora – Filial Recife no backup (Operadora Y)", impressora, telefone IP, câmera fora do ar |
-| 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, porta TCP fechada |
+| 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, porta TCP fechada, garantia ou licença perto de vencer (vencida = 🟠 Alto) |
 | ✅ **Normalização** | O problema acabou ("voltou", com a duração) | "Voltou – Filial Recife (fora por 12 min)" |
 
 ### Avisos dos links (filial com principal e backup)
@@ -39,6 +39,9 @@ Regras que evitam excesso de mensagens:
 - Quedas que acontecem juntas (dentro de **20 segundos**) chegam numa **mensagem só**.
 - Equipamentos "sem acesso" (filial sem nenhum link no ar) **não** geram aviso próprio — o aviso do link já basta.
 - Equipamentos marcados como **"Pode ficar desligado"** (ex.: notebooks) **não** geram aviso quando desligam.
+- Filial ou equipamento em **manutenção programada** (menu **Manutenções**) **não** gera aviso durante o período. Se
+  continuar fora quando o período acabar, chega **"Continua fora após a manutenção – {equipamento}"**
+  ([guia 14](14-manutencao-garantias.md)).
 - Cada canal recebe **só os níveis marcados** nele. A normalização chega se **"Avisar quando normalizar"**
   estiver marcado e se o nível do problema estiver marcado.
 

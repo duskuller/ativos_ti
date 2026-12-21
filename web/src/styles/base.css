@@ -226,3 +226,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .sev-crit { background: var(--down-ink); }
 .sev-high { background: #b04e00; }
 .sev-warn { background: #8a6d00; }
+
+/* Janela de manutenção programada */
+.badge.tone-maint { color: var(--accent); background: var(--accent-bg); border-color: rgba(0,122,255,.25); }

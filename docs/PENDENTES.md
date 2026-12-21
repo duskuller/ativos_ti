@@ -1,7 +1,17 @@
 # Pendências combinadas com o dono
 
-## Próxima versão (ainda não gerada)
-- (nada ainda)
+## Próxima versão (ainda não gerada) — 1.1.17
+- **Janela de manutenção** (menu Manutenções): filial ou equipamento; sem aviso/SLA durante o período; selo "Em
+  manutenção" no painel/TV; ao terminar, quem continuar fora avisa e abre incidente. Guia 14.
+- **Garantias e licenças** (menu novo): nº de série + garantia no equipamento; cadastro de licenças; aviso 60/30/7/0 dias.
+- Migração `ManutencaoGarantia` (idempotente). Sem mudança no agente.
+- Próximas fases combinadas com o dono ("siga com essas"):
+  1. **Velocidade dos links**: tráfego entrada/saída por SNMP (ifHCIn/OutOctets) da interface do roteador/firewall; alerta
+     perto de 100% da velocidade contratada (`BandwidthMbps`). Precisa de campos opcionais no protocolo do agente.
+  2. **Antenas Extreme**: clientes conectados por antena + mapa de calor na planta baixa (upload da planta por filial, APs
+     posicionados, círculos verde/laranja/vermelho), na página da filial e na TV, relatório de horário de pico.
+     Perguntar ao dono: ExtremeCloud IQ (nuvem) ou controladora local / SNMP nas antenas?
+  3. **Backup de configuração** de switches/firewalls (diário, mostra o que mudou). Perguntar as marcas/modelos.
 
 ## Última versão gerada: 1.1.16 (2026-12-15)
 Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.

@@ -1,5 +1,5 @@
 // Visão "Completa": todas as filiais — com problema em cartões com subcategorias, as ok em blocos verdes.
-import { BackupNote } from './BackupNote';
+import { BackupNote, MaintTag } from './BackupNote';
 import type { DashboardSnapshot, GroupDef, SiteGroupView, SiteView } from '../../api/types';
 import { GroupIcon, Icon } from '../Icon';
 import { StoreName } from './StoreRename';
@@ -92,7 +92,7 @@ function FullCard({ site, groups, now }: { site: SiteView; groups: Map<string, G
             <div className="fitem" key={i.deviceId}>
               <span className={`sev ${itemTone(i)}`} aria-hidden />
               <span>
-                <b>{i.name}</b> · <span className={`why ${itemTone(i)}`}>{itemReason(i)}</span>{' '}
+                <b>{i.name}</b><MaintTag until={i.maintenanceUntil} /> · <span className={`why ${itemTone(i)}`}>{itemReason(i)}</span>{' '}
                 <span className="t">· {fmtMinAgo(i.since, now)}</span>
               </span>
             </div>

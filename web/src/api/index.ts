@@ -8,6 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
+  MaintenanceDto, MaintenanceInput, WarrantyDto, LicenseDto, LicenseInput,
   ZabbixImportResult, ZabbixPreview, ImportPreview, ImportResult, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
@@ -162,6 +163,19 @@ export const api = {
       request<ZabbixImportResult>('/api/zabbix/import', { method: 'POST', body }),
   },
 
+  maintenance: {
+    list: () => request<MaintenanceDto[]>('/api/maintenance'),
+    create: (input: MaintenanceInput) => request<{ id: string }>('/api/maintenance', { method: 'POST', body: input }),
+    /** Ativa: encerra agora. Agendada/encerrada: exclui. */
+    remove: (id: string) => request<void>(`/api/maintenance/${id}`, { method: 'DELETE' }),
+  },
+  warranties: () => request<WarrantyDto[]>('/api/warranties'),
+  licenses: {
+    list: () => request<LicenseDto[]>('/api/licenses'),
+    create: (input: LicenseInput) => request<LicenseDto>('/api/licenses', { method: 'POST', body: input }),
+    update: (id: string, input: LicenseInput) => request<LicenseDto>(`/api/licenses/${id}`, { method: 'PUT', body: input }),
+    remove: (id: string) => request<void>(`/api/licenses/${id}`, { method: 'DELETE' }),
+  },
   firmware: {
     list: () => request<FirmwareBaseline[]>('/api/firmware'),
     create: (input: FirmwareInput) => request<FirmwareBaseline>('/api/firmware', { method: 'POST', body: input }),

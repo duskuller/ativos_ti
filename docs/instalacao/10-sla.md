@@ -24,6 +24,8 @@ O Ativos TI mede isso sozinho, sem ninguém precisar clicar em nada.
 - Reativar o equipamento depois não reabre o incidente cancelado.
 - Quando o sistema vê um equipamento **pela primeira vez** (acabou de ser cadastrado ou o agente acabou de começar) e ele já está com problema, **não abre incidente**: o problema pode ser anterior ao monitoramento. Uma queda depois disso, sim.
 - Equipamento marcado como **"Pode ficar desligado"** (ex.: notebook) **não** abre incidente quando desliga.
+- Filial ou equipamento em **manutenção programada** (menu **Manutenções**) **não** abre incidente durante o período. Se
+  continuar fora quando o período acabar, o incidente abre nessa hora ([guia 14](14-manutencao-garantias.md)).
 - Você pode mudar os prazos em **Configurações → SLA**.
 
 ## 24 horas ou horário comercial

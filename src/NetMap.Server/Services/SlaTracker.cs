@@ -27,9 +27,11 @@ public sealed class SlaTracker(AppDb db)
     /// <param name="scope">"O que monitorar" já carregado pela ingestão (opcional: senão carrega).</param>
     /// <param name="links">Links das filiais do lote já carregados pela ingestão (opcional: senão carrega).</param>
     public async Task ApplyAsync(Guid tenantId, IReadOnlyList<SlaChange> changes, DateTimeOffset now, CancellationToken ct,
-        MonitoringScope? scope = null, SiteLinks? links = null)
+        MonitoringScope? scope = null, SiteLinks? links = null, MaintenanceScope? maintenance = null)
     {
         if (changes.Count == 0) return;
+        // Em manutenção programada (equipamento ou filial): não abre incidente (fechar/escalar segue normal).
+        maintenance ??= await MaintenanceScope.LoadAsync(db, tenantId, now, ct);
 
         var siteIds = changes.Select(c => c.Device.SiteId).ToHashSet();
         var deviceIds = changes.Select(c => c.Device.Id).ToHashSet();
@@ -125,6 +127,7 @@ public sealed class SlaTracker(AppDb db)
                 if (links.IsLink(d.Id)) continue; // cada link cuida do próprio incidente
                 if (d.State?.Status is not (DeviceStatus.Down or DeviceStatus.Degraded)) continue;
                 if (!scope.IsMonitored(d) || open.Any(i => i.DeviceId == d.Id)) continue;
+                if (maintenance.Covers(d)) continue;
                 await Open(d, d.State.Status, isLink: false, byLinkReturn: true);
             }
         }
@@ -156,6 +159,7 @@ public sealed class SlaTracker(AppDb db)
                     else
                     {
                         if (!scope.IsMonitored(d)) break;
+                        if (maintenance.Covers(d)) break; // manutenção programada: não conta no SLA
                         if (d.MayBeOff && !c.IsGateway) break; // pode ficar desligado (notebook): não abre incidente
                         if (!c.IsGateway && SiteWithoutLink(d.SiteId)) break; // o incidente do link já cobre
                         if (c.Old == DeviceStatus.Unknown) break; // primeira observação: problema pode ser anterior ao monitoramento

@@ -13,6 +13,8 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/sla', label: 'SLA', icon: 'clock', viewer: true },
   { to: '/historico', label: 'Histórico', icon: 'history' },
   { to: '/relatorios', label: 'Relatórios', icon: 'printer' },
+  { to: '/manutencoes', label: 'Manutenções', icon: 'wrench', viewer: true },
+  { to: '/garantias', label: 'Garantias e licenças', icon: 'shieldCheck', viewer: true },
   { to: '/cadastro/importar-planilha', label: 'Importar planilha', icon: 'upload' },
   { to: '/cadastro/importar-zabbix', label: 'Importar do Zabbix', icon: 'download' },
   { to: '/cadastro/avisos', label: 'Avisos', icon: 'bell' },

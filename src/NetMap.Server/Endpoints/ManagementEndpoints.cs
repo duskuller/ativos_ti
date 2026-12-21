@@ -26,12 +26,12 @@ public static class ManagementEndpoints
         DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
         Guid? GroupId, bool Monitored, Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary,
         string? CircuitId = null, int? BandwidthMbps = null, bool MayBeOff = false,
-        InventorySummary? Inventory = null, RemoteSummary? Remote = null);
+        InventorySummary? Inventory = null, RemoteSummary? Remote = null, string? SerialNumber = null, DateOnly? WarrantyUntil = null);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
         int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null,
         Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary, string? CircuitId = null, int? BandwidthMbps = null,
-        bool? MayBeOff = null);
+        bool? MayBeOff = null, string? SerialNumber = null, string? WarrantyUntil = null);
     public sealed record ProviderDto(Guid Id, string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
         double? ContractRepairHours, string? Notes, int LinkCount);
     public sealed record RenameInput(string Name);
@@ -621,6 +621,26 @@ public static class ManagementEndpoints
         d.IsLink = i.IsGateway;
         // Ausente (clientes antigos): notebook novo já vem como "pode ficar desligado"; nos demais, mantém o valor.
         d.MayBeOff = !d.IsLink && (i.MayBeOff ?? (db.Entry(d).State == EntityState.Detached ? d.Category == DeviceCategory.Notebook : d.MayBeOff));
+        // Nº de série/garantia: ausente (null) = mantém; "" = limpa (telas antigas e importação não mexem).
+        if (i.SerialNumber is not null)
+        {
+            var serial = i.SerialNumber.Trim();
+            if (serial.Length > 60) return Problem("Número de série muito longo (até 60 caracteres).");
+            d.SerialNumber = serial.Length == 0 ? null : serial;
+        }
+        if (i.WarrantyUntil is not null)
+        {
+            DateOnly? until = null;
+            if (i.WarrantyUntil.Trim().Length > 0)
+            {
+                if (!DateOnly.TryParseExact(i.WarrantyUntil.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var parsed) || parsed.Year is < 2000 or > 2100)
+                    return Problem("Data de garantia inválida.");
+                until = parsed;
+            }
+            if (d.WarrantyUntil != until) d.WarrantyAlertStage = null; // data nova: avisos recomeçam
+            d.WarrantyUntil = until;
+        }
         if (i.IsGateway)
         {
             if (ProviderRules.ValidateLinkFields(i.CircuitId, i.BandwidthMbps) is { } linkErr) return Problem(linkErr);
@@ -744,7 +764,8 @@ public static class ManagementEndpoints
             d.IsCritical, d.Enabled, d.SnmpEnabled, d.SnmpCommunity, d.SnmpVersion, d.UplinkSwitchId, d.UplinkPort,
             d.IsLink, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
             d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled,
-            d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps, d.MayBeOff);
+            d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps, d.MayBeOff,
+            SerialNumber: d.SerialNumber, WarrantyUntil: d.WarrantyUntil);
     }
 
     private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled,

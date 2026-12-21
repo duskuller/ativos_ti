@@ -39,6 +39,8 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<RemoteSettings> RemoteSettings => Set<RemoteSettings>();
     public DbSet<RemoteNode> RemoteNodes => Set<RemoteNode>();
     public DbSet<RemoteSession> RemoteSessions => Set<RemoteSession>();
+    public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
+    public DbSet<SoftwareLicense> SoftwareLicenses => Set<SoftwareLicense>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -136,5 +138,18 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<RemoteSession>().Property(x => x.UserName).HasMaxLength(120);
         b.Entity<RemoteSession>().Property(x => x.PcUser).HasMaxLength(120);
         b.Entity<RemoteSession>().Property(x => x.Result).HasConversion<string>().HasMaxLength(20);
+        // Janela de manutenção, garantia e licenças.
+        b.Entity<MaintenanceWindow>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<MaintenanceWindow>().HasIndex(x => new { x.TenantId, x.EndsAt });
+        b.Entity<MaintenanceWindow>().HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MaintenanceWindow>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MaintenanceWindow>().Property(x => x.Reason).HasMaxLength(200);
+        b.Entity<MaintenanceWindow>().Property(x => x.CreatedBy).HasMaxLength(120);
+        b.Entity<SoftwareLicense>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<SoftwareLicense>().HasIndex(x => new { x.TenantId, x.ExpiresAt });
+        b.Entity<SoftwareLicense>().Property(x => x.Name).HasMaxLength(120);
+        b.Entity<SoftwareLicense>().Property(x => x.Vendor).HasMaxLength(80);
+        b.Entity<SoftwareLicense>().Property(x => x.Notes).HasMaxLength(500);
+        b.Entity<Device>().Property(d => d.SerialNumber).HasMaxLength(60);
     }
 }

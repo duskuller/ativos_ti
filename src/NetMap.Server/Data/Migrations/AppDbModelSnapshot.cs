@@ -170,6 +170,10 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<string>("SensorOid")
                         .HasColumnType("text");
 
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid");
 
@@ -202,6 +206,12 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<int>("UpsWarnBelowPercent")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("WarrantyAlertStage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("WarrantyUntil")
+                        .HasColumnType("date");
 
                     b.Property<string>("ZabbixHostId")
                         .HasColumnType("text");
@@ -527,6 +537,53 @@ namespace NetMap.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("MachineInventories");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.MaintenanceWindow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("EndProcessed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("TenantId", "EndsAt");
+
+                    b.ToTable("MaintenanceWindows");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.MonitoringGap", b =>
@@ -993,6 +1050,47 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("SlaSettings");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.SoftwareLicense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AlertStage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("ExpiresAt")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Vendor")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ExpiresAt");
+
+                    b.ToTable("SoftwareLicenses");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1180,6 +1278,19 @@ namespace NetMap.Server.Data.Migrations
                         .WithMany()
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.MaintenanceWindow", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("NetMap.Server.Data.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.RemoteNode", b =>

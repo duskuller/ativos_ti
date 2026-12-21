@@ -33,7 +33,7 @@ public sealed record SiteView(
     SiteStatus Status, DeviceStatus? LinkStatus, double? LinkLatencyMs, double? LinkLossPercent,
     DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable,
     IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items,
-    IReadOnlyList<SiteLinkView> Links, string? BackupNote);
+    IReadOnlyList<SiteLinkView> Links, string? BackupNote, DateTimeOffset? MaintenanceUntil = null);
 
 /// <summary>Link (porta de entrada) monitorado da filial, com o status de cada um.</summary>
 public sealed record SiteLinkView(Guid DeviceId, string Name, string? Provider, LinkRole Role, DeviceStatus Status);
@@ -43,7 +43,7 @@ public sealed record SiteGroupView(string Key, int Total, int Up, int Problems, 
 
 /// <summary>Equipamento da filial com problema.</summary>
 public sealed record SiteItemView(Guid DeviceId, string Name, string? Sector, string Ip, string GroupKey,
-    DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical, bool IsGateway);
+    DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical, bool IsGateway, DateTimeOffset? MaintenanceUntil = null);
 
 public sealed record CategoryView(
     DeviceCategory Category, string Key, string Label, string Icon, int Total, int Up, int Problems, int Unreachable,
@@ -51,7 +51,7 @@ public sealed record CategoryView(
 
 public sealed record ProblemView(
     Guid DeviceId, Guid SiteId, string SiteName, string? Sector, string DeviceName, string Ip,
-    DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical);
+    DeviceStatus Status, string? Reason, DateTimeOffset Since, bool IsCritical, DateTimeOffset? MaintenanceUntil = null);
 
 public sealed record EventView(
     DateTimeOffset At, string SiteName, string DeviceName, DeviceStatus Status, string? Reason, bool Ended,
@@ -75,6 +75,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var agents = await db.Agents.AsNoTracking().Where(a => a.TenantId == tenantId).ToListAsync(ct);
 
         var now = DateTimeOffset.UtcNow;
+        var maintenance = await MaintenanceScope.LoadAsync(db, tenantId, now, ct);
         var lastSeen = agents.Max(a => a.LastSeen);
         var agentOnline = lastSeen is not null && now - lastSeen < AgentOfflineAfter;
         var forceDemo = config.GetValue<bool>("Demo:Enabled");
@@ -138,7 +139,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 }).ToList();
             var items = ds.Where(d => IsProblem(effective[d.Id]))
                 .Select(d => new SiteItemView(d.Id, d.Name, d.Sector, d.Ip, scope.KeyOf(d), effective[d.Id], DescribeReason(d),
-                    d.State?.Since ?? now, d.IsCritical, links.IsLink(d.Id)))
+                    d.State?.Since ?? now, d.IsCritical, links.IsLink(d.Id), maintenance.DeviceUntil(d)))
                 .OrderByDescending(i => i.IsGateway).ThenByDescending(i => i.Status == DeviceStatus.Down)
                 .ThenByDescending(i => i.IsCritical).ThenBy(i => i.Since).ToList();
             return new SiteView(s.Id, s.Name, s.City, s.State, s.Latitude, s.Longitude, s.IsHeadquarters,
@@ -146,7 +147,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 // Fora desde = quando caiu o último link (todos fora).
                 gwStatus == DeviceStatus.Down ? siteLinks.Max(l => l.State?.Since) : null,
                 ds.Count, eff.Count(e => e == DeviceStatus.Up), eff.Count(IsProblem),
-                eff.Count(e => e == DeviceStatus.Unreachable), groups, items, linkViews, backupNote);
+                eff.Count(e => e == DeviceStatus.Unreachable), groups, items, linkViews, backupNote, maintenance.SiteUntil(s.Id));
         }).ToList();
 
         var categories = devices.GroupBy(d => scope.KeyOf(d)).Where(g => defByKey.ContainsKey(g.Key))
@@ -157,7 +158,7 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 {
                     var site = siteById.GetValueOrDefault(d.SiteId);
                     return new ProblemView(d.Id, d.SiteId, site?.Name ?? "?", d.Sector, d.Name, d.Ip,
-                        effective[d.Id], DescribeReason(d), d.State?.Since ?? now, d.IsCritical);
+                        effective[d.Id], DescribeReason(d), d.State?.Since ?? now, d.IsCritical, maintenance.DeviceUntil(d));
                 })
                 .OrderByDescending(p => p.Status == DeviceStatus.Down)
                 .ThenByDescending(p => p.IsCritical)

@@ -195,3 +195,16 @@ Cada queda vira um incidente com prazo (Crítico 4 h, Alto 8 h, Atenção 24 h),
 tela **SLA**, relatório mensal por e-mail e quadro opcional na TV. Os limiares desta fase (5 s, 3 falhas, 2 OK, 90 s...)
 continuam valendo; o protocolo do agente não mudou. Desenho e decisões: `docs/superpowers/specs/2026-12-03-sla-design.md`;
 rotas: `docs/api-contract.md` (seção SLA); guia: `docs/instalacao/10-sla.md`.
+
+## Atualização 21/12/2026 — Janela de manutenção, garantias e licenças (pedido do dono)
+
+- **Janela de manutenção**: filial inteira ou um equipamento, início/fim (até 31 dias) e motivo. Ativa = sem aviso e sem
+  incidente de SLA novo (o que já estava aberto segue); painel/TV mostram "Em manutenção até HH:MM" e o selo MANUTENÇÃO; filial
+  em manutenção não vira a manchete da visão Destaques. Ao terminar, quem continuar fora/com problema avisa ("Continua fora
+  após a manutenção") e abre incidente — a queda não fica escondida. Ninguém fica "verde" por estar em manutenção: o status
+  real continua aparecendo.
+- **Garantia** (nº de série + "garantia até" no equipamento) e **licenças** (nome, fornecedor, quantidade, vencimento):
+  aviso com 60, 30, 7 dias e no vencimento (Atenção; vencida = Alto), uma vez por marco.
+- Sem mudança no protocolo do agente. Rotas: `docs/api-contract.md` (Manutenções; Garantias e licenças).
+- Próximas fases combinadas: tráfego dos links (SNMP, alerta perto de 100% da velocidade contratada), clientes por antena
+  Extreme + mapa de calor na planta baixa, backup diário da configuração de switches/firewalls.

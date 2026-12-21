@@ -29,6 +29,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             .ToDictionaryAsync(s => s.DeviceId, s => (s.Status, s.Since), ct);
 
         var now = DateTimeOffset.UtcNow;
+        var maintenance = await MaintenanceScope.LoadAsync(db, tenantId, now, ct);
 
         // Configuração de SLA garantida antes de mexer no estado: criá-la salva no banco, e isso não deve
         // gravar pela metade as mudanças deste lote.
@@ -68,7 +69,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
         await sla.ApplyAsync(tenantId,
             changes.Select(c => new SlaChange(c.Device, c.Old, c.New,
                 links.LinksOf(c.Device.SiteId).Any(l => l.Id == c.Device.Id))).ToList(),
-            now, ct, scope, links);
+            now, ct, scope, links, maintenance);
         await db.SaveChangesAsync(ct);
 
         // Status combinado dos links de cada filial antes e depois do lote inteiro (vários links podem mudar juntos).
@@ -84,7 +85,8 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             linksAfter[siteId] = links.Combined(siteId, StatusAfter);
         }
 
-        foreach (var g in changes.Where(c => links.IsLink(c.Device.Id)).GroupBy(c => c.Device.SiteId))
+        // Manutenção programada: filial em manutenção não avisa nada; link/equipamento em manutenção não avisa.
+        foreach (var g in changes.Where(c => links.IsLink(c.Device.Id) && !maintenance.Covers(c.Device)).GroupBy(c => c.Device.SiteId))
             QueueLinkNotifications(tenantId, g.Key, g.ToList(), sites, links, gatewayStates, StatusAfter,
                 linksBefore.GetValueOrDefault(g.Key), linksAfter.GetValueOrDefault(g.Key), now);
         foreach (var c in changes.Where(c => !links.IsLink(c.Device.Id)))
@@ -94,7 +96,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             var siteWithoutLink = linksBefore.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down
                 || linksAfter.GetValueOrDefault(c.Device.SiteId) == DeviceStatus.Down;
             // "Pode ficar desligado" (notebook): ligar/desligar não gera aviso.
-            if (!siteWithoutLink && !c.Device.MayBeOff) QueueDeviceNotification(tenantId, c, sites, now);
+            if (!siteWithoutLink && !c.Device.MayBeOff && !maintenance.Covers(c.Device)) QueueDeviceNotification(tenantId, c, sites, now);
         }
         broadcaster.RequestUpdate(tenantId);
     }
