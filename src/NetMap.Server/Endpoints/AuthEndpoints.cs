@@ -180,9 +180,9 @@ public static class AuthEndpoints
         }).RequireRateLimiting("login");
     }
 
-    /// <summary>Visão inicial da TV (?visao=destaques|completa|mapa); qualquer outro valor é ignorado.</summary>
+    /// <summary>Visão inicial da TV (?visao=destaques|completa|mapa|wifi); qualquer outro valor é ignorado.</summary>
     private static string TvTarget(string? visao) =>
-        visao is "destaques" or "completa" or "mapa" ? "/tv?visao=" + visao : "/tv";
+        visao is "destaques" or "completa" or "mapa" or "wifi" ? "/tv?visao=" + visao : "/tv";
 
     private static async Task<IResult> CompleteLoginAsync(AppDb db, HttpContext http, User user)
     {

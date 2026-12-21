@@ -242,6 +242,57 @@ public class Device : ITenantOwned
     public DateOnly? WarrantyUntil { get; set; }
     /// <summary>Último marco de aviso de garantia já enviado (60/30/7/0). Volta a null quando a data muda.</summary>
     public int? WarrantyAlertStage { get; set; }
+    /// <summary>Antenas: planta onde a antena foi posicionada e a posição (0 a 1 da largura/altura).</summary>
+    public Guid? FloorPlanId { get; set; }
+    public double? PlanX { get; set; }
+    public double? PlanY { get; set; }
+    /// <summary>Antenas: acima de quantos aparelhos fica laranja / vermelha (null = padrão 20/40).</summary>
+    public int? WifiWarnAbove { get; set; }
+    public int? WifiFullAbove { get; set; }
+}
+
+/// <summary>Planta (andar) de uma filial, para o mapa de calor das antenas. PDF vira imagem na tela antes de enviar.</summary>
+public class FloorPlan : ITenantOwned
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TenantId { get; set; }
+    public Guid SiteId { get; set; }
+    public string Name { get; set; } = "";
+    public int SortOrder { get; set; }
+    public string ContentType { get; set; } = "image/png";
+    public byte[] Image { get; set; } = [];
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>Integração com o ExtremeCloud IQ (uma por empresa): chave da API guardada cifrada.</summary>
+public class WifiSettings : ITenantOwned
+{
+    public Guid TenantId { get; set; }
+    public bool Enabled { get; set; }
+    public string ApiUrl { get; set; } = "https://api.extremecloudiq.com";
+    /// <summary>Chave da API cifrada com <c>SecretBox</c>.</summary>
+    public string? TokenProtected { get; set; }
+    public DateTimeOffset? LastSyncAt { get; set; }
+    public DateTimeOffset? LastOkAt { get; set; }
+    public string? LastError { get; set; }
+    public int ApsFound { get; set; }
+    public int ApsMatched { get; set; }
+    /// <summary>Antenas do ExtremeCloud IQ sem equipamento correspondente (JSON de <c>XiqAp[]</c>).</summary>
+    public string? UnmatchedJson { get; set; }
+}
+
+/// <summary>Aparelhos conectados por antena em blocos de 5 minutos (horário de pico, régua de horas; 90 dias).</summary>
+public class WifiClientSample : ITenantOwned
+{
+    public long Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid DeviceId { get; set; }
+    public DateTimeOffset BucketStart { get; set; }
+    public double Clients { get; set; }
+    public int MaxClients { get; set; }
+    public int Samples { get; set; }
 }
 
 /// <summary>
@@ -322,6 +373,10 @@ public class DeviceState : ITenantOwned
     /// <summary>Portas lidas por SNMP (JSON de <c>NetInterface[]</c>), para escolher a porta do link na tela.</summary>
     public string? InterfacesJson { get; set; }
     public DateTimeOffset? InterfacesAt { get; set; }
+    // Antenas (ExtremeCloud IQ): aparelhos conectados agora e se a nuvem vê a antena conectada.
+    public int? WifiClients { get; set; }
+    public DateTimeOffset? WifiAt { get; set; }
+    public bool? WifiConnected { get; set; }
 }
 
 /// <summary>Tráfego de um link em blocos de 5 minutos (gráfico de 24 h; guardado 90 dias).</summary>

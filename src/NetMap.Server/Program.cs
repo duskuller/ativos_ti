@@ -98,6 +98,10 @@ services.AddHttpClient("geo", c =>
 
 services.AddScoped<DashboardBuilder>();
 services.AddScoped<IngestionService>();
+services.AddHttpClient("xiq", c => { c.Timeout = TimeSpan.FromSeconds(30); c.MaxResponseContentBufferSize = 32 << 20; })
+    .ConfigurePrimaryHttpMessageHandler(() => OutboundGuard.CreateHandler(() => security.AllowPrivateOutbound));
+services.AddSingleton<IXiqClient, XiqClient>();
+services.AddScoped<WifiSync>();
 services.AddScoped<SlaTracker>();
 services.AddScoped<ExpiryChecker>();
 services.AddScoped<MaintenanceCloser>();
@@ -119,6 +123,7 @@ services.AddHostedService<DemoSimulator>();
 services.AddHostedService<SlaMonthlyReporter>();
 services.AddHostedService<ExpiryWatcher>();
 services.AddHostedService<TrafficHistoryCleaner>();
+services.AddHostedService<WifiPoller>();
 services.AddHostedService<MaintenanceWatcher>();
 // Acesso remoto (MeshCentral em serviço separado). Sem configuração válida: menu/coluna somem e nada roda.
 var remoteOptions = config.GetSection("Remote").Get<RemoteOptions>() ?? new RemoteOptions();
@@ -228,6 +233,7 @@ app.MapServers();
 app.MapSla();
 app.MapMaintenance();
 app.MapTraffic();
+app.MapWifi();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

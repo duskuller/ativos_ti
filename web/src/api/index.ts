@@ -9,6 +9,7 @@ import type {
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
   MaintenanceDto, MaintenanceInput, WarrantyDto, LicenseDto, LicenseInput, TrafficDto, InterfacesDto,
+  WifiSettings, WifiSettingsInput, WifiSyncResult, FloorPlan, SiteWifi, WifiHistory, WifiReport,
   ZabbixImportResult, ZabbixPreview, ImportPreview, ImportResult, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
@@ -173,6 +174,32 @@ export const api = {
     get: (deviceId: string, hours = 24) => request<TrafficDto>(`/api/devices/${deviceId}/traffic?hours=${hours}`),
     interfaces: (deviceId: string) => request<InterfacesDto>(`/api/devices/${deviceId}/interfaces`),
   },
+  wifi: {
+    settings: () => request<WifiSettings>('/api/wifi/settings'),
+    saveSettings: (input: WifiSettingsInput) => request<WifiSettings>('/api/wifi/settings', { method: 'PUT', body: input }),
+    sync: () => request<WifiSyncResult>('/api/wifi/sync', { method: 'POST' }),
+    site: (siteId: string) => request<SiteWifi>(`/api/sites/${siteId}/wifi`),
+    history: (siteId: string, hours = 24) => request<WifiHistory>(`/api/sites/${siteId}/wifi/history?hours=${hours}`),
+    overview: () => request<SiteWifi[]>('/api/wifi/overview'),
+    planImage: (plan: FloorPlan) => `/api/floorplans/${plan.id}/image?v=${encodeURIComponent(plan.updatedAt)}`,
+    addPlan: (siteId: string, file: Blob, name: string) => {
+      const fd = new FormData();
+      fd.append('file', file, 'planta.png');
+      fd.append('name', name);
+      return request<FloorPlan>(`/api/sites/${siteId}/floorplans`, { method: 'POST', body: fd });
+    },
+    replaceImage: (planId: string, file: Blob) => {
+      const fd = new FormData();
+      fd.append('file', file, 'planta.png');
+      return request<FloorPlan>(`/api/floorplans/${planId}/image`, { method: 'PUT', body: fd });
+    },
+    updatePlan: (planId: string, input: { name?: string; sortOrder?: number }) => request<FloorPlan>(`/api/floorplans/${planId}`, { method: 'PUT', body: input }),
+    deletePlan: (planId: string) => request<void>(`/api/floorplans/${planId}`, { method: 'DELETE' }),
+    place: (planId: string, items: { deviceId: string; x: number | null; y: number | null }[]) =>
+      request<void>(`/api/floorplans/${planId}/aps`, { method: 'PUT', body: items }),
+    limits: (deviceId: string, warnAbove: number | null, fullAbove: number | null) =>
+      request<void>(`/api/devices/${deviceId}/wifi-limits`, { method: 'PUT', body: { warnAbove, fullAbove } }),
+  },
   warranties: () => request<WarrantyDto[]>('/api/warranties'),
   licenses: {
     list: () => request<LicenseDto[]>('/api/licenses'),
@@ -192,6 +219,8 @@ export const api = {
     devices: (from: string, to: string) => request<PeriodReport<DeviceReportRow>>(`/api/reports/devices?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     links: (from: string, to: string) => request<PeriodReport<LinkReportRow>>(`/api/reports/links?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     outages: (from: string, to: string) => request<PeriodReport<OutageReportRow>>(`/api/reports/outages?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    wifi: (from: string, to: string, site?: string) =>
+      request<WifiReport>(`/api/reports/wifi?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${site ? `&site=${encodeURIComponent(site)}` : ''}`),
   },
   sla: {
     report: (from: string, to: string) =>

@@ -17,7 +17,8 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<ServerView> Servers,
     IReadOnlyList<SlaIncidentRow>? Sla = null,
     int? SlaOpenTotal = null,
-    int? SlaOpenLate = null);
+    int? SlaOpenLate = null,
+    bool HasWifiMap = false);
 
 /// <summary>Servidor em destaque na TV: estado, serviços e uso de recursos.</summary>
 public sealed record ServerView(Guid DeviceId, string Name, string Ip, Guid SiteId, string SiteName, DeviceStatus Status,
@@ -33,7 +34,10 @@ public sealed record SiteView(
     SiteStatus Status, DeviceStatus? LinkStatus, double? LinkLatencyMs, double? LinkLossPercent,
     DateTimeOffset? LinkDownSince, int Total, int Up, int Problems, int Unreachable,
     IReadOnlyList<SiteGroupView> Groups, IReadOnlyList<SiteItemView> Items,
-    IReadOnlyList<SiteLinkView> Links, string? BackupNote, DateTimeOffset? MaintenanceUntil = null);
+    IReadOnlyList<SiteLinkView> Links, string? BackupNote, DateTimeOffset? MaintenanceUntil = null, SiteWifiView? Wifi = null);
+
+/// <summary>Wi-Fi da filial (ExtremeCloud IQ): aparelhos conectados agora, antenas lidas e as que estão cheias.</summary>
+public sealed record SiteWifiView(int Clients, int Aps, IReadOnlyList<string> FullAps);
 
 /// <summary>Link (porta de entrada) monitorado da filial, com o status de cada um.</summary>
 /// <summary>Link da filial. Tráfego (Mb/s e % da velocidade contratada) só com medição recente; <c>TrafficFull</c> = aviso
@@ -158,7 +162,8 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
                 // Fora desde = quando caiu o último link (todos fora).
                 gwStatus == DeviceStatus.Down ? siteLinks.Max(l => l.State?.Since) : null,
                 ds.Count, eff.Count(e => e == DeviceStatus.Up), eff.Count(IsProblem),
-                eff.Count(e => e == DeviceStatus.Unreachable), groups, items, linkViews, backupNote, maintenance.SiteUntil(s.Id));
+                eff.Count(e => e == DeviceStatus.Unreachable), groups, items, linkViews, backupNote, maintenance.SiteUntil(s.Id),
+                WifiOf(ds, now));
         }).ToList();
 
         var categories = devices.GroupBy(d => scope.KeyOf(d)).Where(g => defByKey.ContainsKey(g.Key))
@@ -216,8 +221,21 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
         var sla = showSla ? await new SlaReportBuilder(db).OpenNowAsync(tenantId, now, SlaTvMax, ct) : null;
 
         // Lista limitada a 5; os totais (abertos e vencidos) são de todos, para o título do quadro não subestimar.
+        // Visão "Wi-Fi" da TV só aparece quando alguma planta tem antena posicionada (FK garante que a planta existe).
+        var hasWifiMap = devices.Any(d => d.FloorPlanId != null && d.PlanX != null && d.PlanY != null);
         return new DashboardSnapshot(tenant.Name, now, agent, siteViews, categories, events, totals, defs, servers,
-            sla?.Items, sla?.Total, sla?.Late);
+            sla?.Items, sla?.Total, sla?.Late, hasWifiMap);
+    }
+
+    /// <summary>Wi-Fi da filial: só antenas com leitura recente do ExtremeCloud IQ; null se nenhuma.</summary>
+    internal static SiteWifiView? WifiOf(IEnumerable<Device> devices, DateTimeOffset now)
+    {
+        var aps = devices.Where(d => d.State is { WifiClients: not null, WifiAt: { } at } && now - at <= WifiRules.FreshFor).ToList();
+        if (aps.Count == 0) return null;
+        var full = aps.Where(d => d.State!.WifiConnected != false &&
+                WifiRules.Level(d.State.WifiClients!.Value, d.WifiWarnAbove, d.WifiFullAbove) == WifiLevel.Full)
+            .OrderByDescending(d => d.State!.WifiClients).Select(d => d.Name).ToList();
+        return new SiteWifiView(aps.Sum(d => d.State!.WifiConnected == false ? 0 : d.State!.WifiClients!.Value), aps.Count, full);
     }
 
     /// <summary>Texto do cartão da filial com um link fora e outro no ar.</summary>

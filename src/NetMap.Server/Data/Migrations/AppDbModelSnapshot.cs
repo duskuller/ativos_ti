@@ -123,6 +123,9 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("FloorPlanId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("GroupId")
                         .HasColumnType("uuid");
 
@@ -160,6 +163,12 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<double?>("PlanX")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("PlanY")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("Sector")
                         .HasColumnType("text");
@@ -220,10 +229,18 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<DateOnly?>("WarrantyUntil")
                         .HasColumnType("date");
 
+                    b.Property<int?>("WifiFullAbove")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("WifiWarnAbove")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ZabbixHostId")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FloorPlanId");
 
                     b.HasIndex("GroupId");
 
@@ -363,6 +380,15 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<double?>("TrafficOutMbps")
                         .HasColumnType("double precision");
 
+                    b.Property<DateTimeOffset?>("WifiAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("WifiClients")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("WifiConnected")
+                        .HasColumnType("boolean");
+
                     b.HasKey("DeviceId");
 
                     b.ToTable("DeviceStates");
@@ -449,6 +475,53 @@ namespace NetMap.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("FirmwareBaselines");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.FloorPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("TenantId", "SiteId");
+
+                    b.ToTable("FloorPlans");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.LinkProvider", b =>
@@ -1299,8 +1372,90 @@ namespace NetMap.Server.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("NetMap.Server.Data.WifiClientSample", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("BucketStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Clients")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MaxClients")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Samples")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "BucketStart")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "BucketStart");
+
+                    b.ToTable("WifiClientSamples");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.WifiSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApiUrl")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("ApsFound")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ApsMatched")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("LastOkAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenProtected")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UnmatchedJson")
+                        .HasColumnType("text");
+
+                    b.HasKey("TenantId");
+
+                    b.ToTable("WifiSettings");
+                });
+
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>
                 {
+                    b.HasOne("NetMap.Server.Data.FloorPlan", null)
+                        .WithMany()
+                        .HasForeignKey("FloorPlanId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NetMap.Server.Data.DeviceGroup", "Group")
                         .WithMany()
                         .HasForeignKey("GroupId")
@@ -1338,6 +1493,15 @@ namespace NetMap.Server.Data.Migrations
                     b.HasOne("NetMap.Server.Data.Device", null)
                         .WithOne("State")
                         .HasForeignKey("NetMap.Server.Data.DeviceState", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.FloorPlan", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1386,6 +1550,15 @@ namespace NetMap.Server.Data.Migrations
                         .WithMany()
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.WifiClientSample", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.Device", b =>

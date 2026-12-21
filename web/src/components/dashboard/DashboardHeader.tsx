@@ -4,12 +4,13 @@ import type { RealtimeState } from '../../realtime';
 import { Icon } from '../Icon';
 import { BrandMark } from '../../lib/branding';
 
-export type DashView = 'destaques' | 'completa' | 'mapa';
+export type DashView = 'destaques' | 'completa' | 'mapa' | 'wifi';
 
 export const VIEWS: { key: DashView; label: string }[] = [
   { key: 'destaques', label: 'Destaques' },
   { key: 'completa', label: 'Completa' },
   { key: 'mapa', label: 'Mapa' },
+  { key: 'wifi', label: 'Wi\u2011Fi' },
 ];
 
 interface Props {
@@ -22,9 +23,11 @@ interface Props {
   connection: RealtimeState;
   /** Algo a mais ao lado do seletor de visão (na TV: o botão de modo claro/escuro). */
   extra?: ReactNode;
+  /** Visão "Wi-Fi" só aparece quando alguma planta tem antena posicionada. */
+  wifi?: boolean;
 }
 
-export function TopBar({ tenantName, storeCount, headline, calm, view, onView, connection, extra }: Props) {
+export function TopBar({ tenantName, storeCount, headline, calm, view, onView, connection, extra, wifi }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -37,7 +40,7 @@ export function TopBar({ tenantName, storeCount, headline, calm, view, onView, c
       <h1 className={`headline${calm ? ' calm' : ''}`} aria-live="polite">{headline}</h1>
       <div className="top-right">
         <div className="seg" role="group" aria-label="Visão do painel">
-          {VIEWS.map((v) => (
+          {VIEWS.filter((v) => v.key !== 'wifi' || wifi || view === 'wifi').map((v) => (
             <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => onView(v.key)}>{v.label}</button>
           ))}
         </div>

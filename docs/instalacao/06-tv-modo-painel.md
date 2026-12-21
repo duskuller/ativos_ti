@@ -20,12 +20,14 @@ O link é parecido com `http://ativosti.empresa.local/api/tv/enter?k=XXXXXXXX`
 
 ### Escolher a visão da TV
 
-A TV tem três visões (botões no topo da tela):
+A TV tem três visões (botões no topo da tela), e uma quarta quando há antenas Wi-Fi na planta:
 
 - **Destaques** (padrão): o problema mais grave em destaque, as filiais com problema em cartões e as filiais OK em verde no rodapé.
 - **Completa**: todas as filiais na tela; as com problema em cartões com as subcategorias (Links, Impressoras, Telefones…)
   e as OK em blocos verdes.
 - **Mapa**: o mapa com as filiais ligadas à matriz.
+- **Wi-Fi** (só aparece com antenas posicionadas na planta): mapa de calor de cada andar, trocando a cada 20 segundos, com o
+  total de aparelhos e a faixa vermelha **"AP-X cheia · N aparelhos"**. Veja [Antenas Wi-Fi](15-antenas-wifi.md).
 
 Ao lado das visões fica o botão **☾ / ☀** que alterna entre **modo claro** e **modo escuro** (muitas TVs de NOC ficam
 melhor no escuro). A escolha fica guardada no navegador da TV.
@@ -36,7 +38,7 @@ Em **Configurações → SLA** dá para ligar o quadro **"SLA · prazos"** na TV
 Destaques e Completa mostram até 5 incidentes abertos, o que vence primeiro à frente, com o tempo que falta; o título
 mostra o total de abertos e de vencidos. Sem incidente aberto, o quadro não aparece. Veja [SLA de incidentes](10-sla.md).
 
-Para a TV já abrir numa visão, acrescente ao final do link: `&visao=destaques`, `&visao=completa` ou `&visao=mapa`
+Para a TV já abrir numa visão, acrescente ao final do link: `&visao=destaques`, `&visao=completa`, `&visao=mapa` ou `&visao=wifi`
 (ex.: `http://ativosti.empresa.local/api/tv/enter?k=XXXX&visao=completa`). A escolha também fica guardada no navegador da TV.
 
 ## 2. Jeito simples: tela cheia

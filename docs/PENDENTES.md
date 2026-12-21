@@ -1,25 +1,27 @@
 # Pendências combinadas com o dono
 
-## Próxima versão (ainda não gerada) — 1.1.18
-Feito (falta gerar a versão; dono decide quando):
-- **Velocidade dos links** (etapa 1 das fases, leiaute aprovado 2026-12-21): agente lê por SNMP a cada 60 s os contadores da
-  porta do roteador/firewall ligada à operadora; cadastro do link ganhou "Ler o tráfego em" + "Porta ligada à operadora"
-  (lista de portas lida de hora em hora, rota nova `POST /api/agent/interfaces`); página da filial com barras e gráfico de
-  24 h; aviso "Link quase cheio" (>90% por 10 min, normal <75%); TV "Link Vivo cheio · 94%". Migração `VelocidadeLinks`
-  (idempotente). **Precisa atualizar servidor E agente** (agente 1.1.18 mede o tráfego).
-- **Correção importante:** desde a 1.0 o servidor descartava parte do que o agente manda (serviços de servidores, CPU/memória/
-  disco, nobreak, temperatura, modelo/firmware). Ex.: Relatórios → Rede e as barras de recursos podiam ficar vazias na instalação
-  real. Corrigido em `AgentEndpoints.Sanitize`.
-
-Próximas fases combinadas com o dono ("siga com essas"); leiaute aprovado em 2026-12-21 (artefato "leiaute", inclusive
-o mapa de calor no visual de TV: fundo escuro, números grandes, faixa vermelha para antena cheia, rodízio de andares):
-  2. **Antenas Extreme** — dono usa **ExtremeCloud IQ** (API com chave, leitura a cada 5 min): clientes por antena + mapa de
-     calor na planta baixa (upload da planta por filial/andar, APs posicionados, verde até 20 / laranja 21–40 / vermelho
-     40+, ajustável por antena), na página da filial e na TV, relatório de horário de pico.
+## Próxima versão (ainda não gerada) — 1.1.19
+Próxima fase combinada com o dono ("siga com essas"; leiaute aprovado em 2026-12-21):
   3. **Backup de configuração** — **Fortinet** (FortiGate, API REST com token só leitura) e **switches Extreme** (SSH com
      usuário só leitura, pelo agente): diário, guarda 90 dias, mostra o que mudou.
+Também: refazer manual/vídeo/apresentação com as telas novas (velocidade dos links, antenas Wi-Fi, manutenções).
+Ideia não pedida: aviso por e-mail/Teams de antena cheia (hoje só painel/TV).
 
-## Última versão gerada: 1.1.17 (2026-12-21)
+## Última versão gerada: 1.1.18 (2026-12-21)
+Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.
+1.1.18 = 1.1.17 +
+- **Velocidade dos links**: agente lê por SNMP a cada 60 s os contadores da porta do roteador/firewall ligada à operadora;
+  cadastro do link "Ler o tráfego em" + "Porta ligada à operadora" (lista lida de hora em hora, rota `POST /api/agent/interfaces`);
+  página da filial com barras e gráfico de 24 h; aviso "Link quase cheio" (>90% por 10 min, normal <75%); TV "Link Vivo cheio · 94%".
+  Migração `VelocidadeLinks`.
+- **Correção:** desde a 1.0 o servidor descartava serviços/CPU/memória/disco/nobreak/temperatura/modelo-firmware enviados pelo
+  agente (`AgentEndpoints.Sanitize`).
+- **Antenas Wi-Fi (ExtremeCloud IQ)**: servidor lê a API a cada 5 min; plantas por filial/andar (imagem/PDF), antenas arrastadas;
+  mapa de calor 20/40 ajustável por antena; visão Wi-Fi no painel/TV (`visao=wifi`); linha no cartão da filial; Relatórios → Wi-Fi
+  (pico). Migração `AntenasWifi`. Guia 15. Dono ainda não testou com a chave real do ExtremeCloud IQ.
+- Atualizar **servidor E agente**.
+
+## 1.1.17 (2026-12-21)
 Publicação no GitHub: automática (`.github/workflows/release.yml`) ao enviar um `<Version>` novo para o ramo `ativos-ti`; notas em `.github/release-notes/X.Y.Z.md`.
 1.1.17 = 1.1.16 +
 - **Janela de manutenção** (menu Manutenções): filial ou equipamento; sem aviso/SLA durante o período; selo "Em

@@ -28,6 +28,7 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean; sub?: boo
   { to: '/configuracoes/computadores', label: 'Computadores (GPO)', icon: 'server', sub: true },
   { to: '/configuracoes/coletor', label: 'Coletor de atualizações', icon: 'download', sub: true },
   { to: '/configuracoes/acesso-remoto', label: 'Acesso remoto', icon: 'lock', sub: true },
+  { to: '/configuracoes/antenas', label: 'Antenas (Wi-Fi)', icon: 'wifi', sub: true },
 ];
 
 export function AdminLayout() {

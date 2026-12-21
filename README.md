@@ -60,7 +60,7 @@ tela só o que está fora e avisa a equipe no canal certo.
 
 | | |
 |---|---|
-| **Painel da TV** | Visões *Destaques*, *Completa* e *Mapa*; link próprio da TV, sem senha, revogável. |
+| **Painel da TV** | Visões *Destaques*, *Completa*, *Mapa* e *Wi-Fi*; link próprio da TV, sem senha, revogável. |
 | **Checagem a cada 5 s** | Ping ou porta TCP; cai após 3 falhas, volta após 2 sucessos (sem alarme falso). |
 | **24 tipos de equipamento** | Links, firewalls, switches, Wi-Fi, rádios, nobreaks, PDVs, SAT/NFC-e, impressoras, telefones IP, PABX, câmeras, DVR/NVR, desktops, notebooks, servidores, storage/NAS, TVs, balanças, leitores, relógios de ponto, controle de acesso, sensores de temperatura + grupos próprios. |
 | **SNMP** | Impressoras (sem papel, atolada, toner), qualidade dos links, diagnóstico pela porta do switch, CPU/memória/disco de servidores, nobreak (na bateria, carga, autonomia), temperatura. |
@@ -72,6 +72,7 @@ tela só o que está fora e avisa a equipe no canal certo.
 | **Computadores (GPO)** | Um script na GPO instala o **coletor** (Windows Update, Office, programas desatualizados, discos, antivírus, firewall, BitLocker, ficha de hardware) e o **acesso remoto**; aviso de "Disco quase cheio". |
 | **Acesso remoto** | Conectar na tela dos computadores pelo navegador (MeshCentral por trás, AES-256), só em PCs cadastrados, com histórico de quem acessou. |
 | **Velocidade dos links** | Download e upload de cada link em Mb/s (SNMP na porta do roteador/firewall), porcentagem da velocidade contratada, gráfico de 24 h e aviso "Link quase cheio" acima de 90% por 10 minutos. |
+| **Antenas Wi-Fi** | Aparelhos por antena lidos do **ExtremeCloud IQ** a cada 5 min, **mapa de calor** na planta baixa de cada andar (imagem ou PDF, antenas arrastadas no lugar), visão Wi-Fi na TV com aviso de antena cheia e relatório de horário de pico. |
 | **Manutenção programada** | Filial ou equipamento em manutenção: sem aviso e sem SLA durante o período, selo "Em manutenção" no painel e na TV; se continuar fora no fim, avisa e abre o incidente. |
 | **Garantias e licenças** | Nº de série e garantia de cada equipamento, licenças e assinaturas com vencimento; aviso com 60, 30 e 7 dias. |
 | **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa), **Importar planilha** (modelo Excel pronto, prévia com erro por linha) e importação do **Zabbix**. |
@@ -136,6 +137,7 @@ Guias passo a passo, em português:
 | 12 | [Acesso remoto (tela dos computadores, GPO, AES-256)](docs/instalacao/12-acesso-remoto.md) |
 | 13 | [Computadores pela GPO (coletor + acesso remoto num script só)](docs/instalacao/13-computadores-gpo.md) |
 | 14 | [Manutenções, garantias e licenças](docs/instalacao/14-manutencao-garantias.md) |
+| 15 | [Antenas Wi-Fi (ExtremeCloud IQ) e mapa de calor](docs/instalacao/15-antenas-wifi.md) |
 
 Para **atualizar**, rode de novo o instalador do pacote novo (de uma pasta nova, não da pasta instalada): a
 configuração e os dados são mantidos. Detalhes em cada guia, na parte "Atualizar".

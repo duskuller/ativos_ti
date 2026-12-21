@@ -458,6 +458,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         await RefreshDemoAgentAsync(db, tenantId, ct);
         var devices = await db.Devices.Include(d => d.Site).Where(d => d.TenantId == tenantId).ToListAsync(ct);
         await DemoData.SeedTrafficHistoryAsync(db, tenantId, DateTimeOffset.UtcNow, ct);
+        await DemoWifi.SeedAsync(db, tenantId, DateTimeOffset.UtcNow, ct);
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
 
@@ -575,7 +576,15 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         }
 
         await scope.ServiceProvider.GetRequiredService<IngestionService>().IngestAsync(tenantId, readings, ct);
+
+        // Antenas: leitura simulada do ExtremeCloud IQ a cada 5 minutos.
+        if (now - _lastWifi >= WifiRules.PollInterval)
+        {
+            _lastWifi = now;
+            await DemoWifi.TickAsync(db, scope.ServiceProvider.GetRequiredService<WifiSync>(), tenantId, now, rnd, ct);
+        }
     }
 
     private DateTimeOffset _lastTraffic = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastWifi = DateTimeOffset.MinValue;
 }

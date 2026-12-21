@@ -9,6 +9,7 @@ import { ThemeToggle } from '../ThemeToggle';
 import { FullView } from './FullView';
 import { HighlightsView } from './HighlightsView';
 import { MapView } from './MapView';
+import { WifiTvView } from '../wifi/WifiTvView';
 import { RenameProvider, useRename } from './StoreRename';
 import { groupIndex, isProblem, useStableOrder } from './siteModel';
 import { Icon } from '../Icon';
@@ -145,7 +146,7 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
   }
 
   useRootScale(tv ? 'dash-scale-tv' : 'dash-scale-admin');
-  useFitToScreen(tv && view !== 'mapa', [snapshot, view, editingId]);
+  useFitToScreen(tv && view !== 'mapa' && view !== 'wifi', [snapshot, view, editingId]);
 
   const cls = `dash${tv ? ' tv' : ''} view-${view}${editingId ? ' is-editing' : ''}`;
 
@@ -154,11 +155,13 @@ function Inner({ snapshot, connection, tv, view, onView, now, onSiteClick }: {
       <TopBar
         tenantName={snapshot.tenantName} storeCount={total} headline={headline} calm={calm}
         view={view} onView={onView} connection={connection}
-        extra={tv ? <ThemeToggle /> : undefined}
+        extra={tv ? <ThemeToggle /> : undefined} wifi={snapshot.hasWifiMap === true}
       />
       <AgentBanner agent={snapshot.agent} now={now} tv={tv} />
       {view === 'mapa' ? (
         <MapView snapshot={snapshot} now={minuteTick * 15000} tv={tv} onSiteClick={onSiteClick} />
+      ) : view === 'wifi' ? (
+        <WifiTvView refreshKey={snapshot.generatedAt} />
       ) : total === 0 ? (
         <div className="allgood empty">
           <div>

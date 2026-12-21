@@ -25,6 +25,7 @@ import { MaintenancePage } from './pages/MaintenancePage';
 import { WarrantyPage } from './pages/WarrantyPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { RemoteSettingsPage } from './pages/RemoteSettingsPage';
+import { WifiSettingsPage } from './pages/WifiSettingsPage';
 import { DeviceUpdatesPage } from './pages/DeviceUpdatesPage';
 import { SlaSettingsPage } from './pages/SlaSettingsPage';
 import { TvPage } from './pages/TvPage';
@@ -61,6 +62,7 @@ export function App() {
         <Route path="/configuracoes/computadores" element={<RequireAdmin><ComputersPage /></RequireAdmin>} />
         <Route path="/configuracoes/coletor" element={<RequireAdmin><CollectorSettingsPage /></RequireAdmin>} />
         <Route path="/configuracoes/acesso-remoto" element={<RequireAdmin><RemoteSettingsPage /></RequireAdmin>} />
+        <Route path="/configuracoes/antenas" element={<RequireAdmin><WifiSettingsPage /></RequireAdmin>} />
         <Route path="/cadastro/equipamentos/:id/atualizacoes" element={<RequireAdmin><DeviceUpdatesPage /></RequireAdmin>} />
         <Route path="/minha-senha" element={<PasswordPage />} />
       </Route>

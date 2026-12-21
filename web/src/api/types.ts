@@ -37,6 +37,8 @@ export interface DashboardSnapshot {
   /** Totais de TODOS os incidentes abertos (a lista `sla` mostra no máximo 5). Ausentes em servidores antigos. */
   slaOpenTotal?: number | null;
   slaOpenLate?: number | null;
+  /** Alguma planta tem antena posicionada: mostra a visão "Wi-Fi" (mapa de calor). */
+  hasWifiMap?: boolean;
 }
 
 export interface ServiceStatus { name: string; port: number; up: boolean; latencyMs: number | null }
@@ -91,7 +93,11 @@ export interface SiteView {
   backupNote?: string | null;
   /** Filial inteira em manutenção programada até esta hora (sem avisos e sem SLA). */
   maintenanceUntil?: string | null;
+  /** Wi-Fi (ExtremeCloud IQ): aparelhos conectados agora e antenas cheias. null = sem leitura. */
+  wifi?: SiteWifiView | null;
 }
+
+export interface SiteWifiView { clients: number; aps: number; fullAps: string[] }
 
 export type LinkRole = 'Primary' | 'Backup';
 export interface SiteLinkView {
@@ -509,3 +515,29 @@ export interface NetworkReportRow {
 export interface FirmwareBaseline { id: string; match: string; recommended: string; notes: string | null; updatedAt: string }
 export interface FirmwareInput { match: string; recommended: string; notes?: string | null }
 export interface PeriodReport<T> { from: string; to: string; unmonitoredHours: number; rows: T[]; truncated: boolean }
+
+// ---------- Antenas (ExtremeCloud IQ) e mapa de calor ----------
+export type WifiLevel = 'Normal' | 'Busy' | 'Full';
+export interface XiqAp { id: string; name: string; ip: string | null; serial: string | null; mac: string | null; connected: boolean | null; clients: number | null; model: string | null }
+export interface WifiSettings {
+  enabled: boolean; apiUrl: string; hasToken: boolean; lastSyncAt: string | null; lastOkAt: string | null; lastError: string | null;
+  apsFound: number; apsMatched: number; unmatched: XiqAp[];
+}
+export interface WifiSettingsInput { enabled: boolean; apiUrl?: string | null; token?: string | null }
+export interface WifiSyncResult { ok: boolean; error: string | null; found: number; matched: number; clients: number; settings: WifiSettings | null }
+export interface FloorPlan { id: string; siteId: string; name: string; sortOrder: number; width: number; height: number; updatedAt: string }
+export interface WifiAp {
+  deviceId: string; name: string; ip: string; status: DeviceStatus; floorPlanId: string | null; x: number | null; y: number | null;
+  clients: number | null; connected: boolean | null; at: string | null; warnAbove: number; fullAbove: number; customLimits: boolean; level: WifiLevel | null;
+}
+export interface SiteWifi { siteId: string; siteName: string; plans: FloorPlan[]; aps: WifiAp[]; clients: number; integration: boolean }
+export interface WifiHistory { hours: string[]; aps: Record<string, (number | null)[]> }
+export interface WifiPeakHours {
+  average: (number | null)[][]; max: number[][]; peakWeekday: number | null; peakHour: number | null; peakAverage: number | null;
+  hourAverage: (number | null)[]; samples: number;
+}
+export interface WifiApReportRow {
+  deviceId: string; name: string; siteName: string; planName: string | null; average: number | null; max: number | null;
+  peakWeekday: number | null; peakHour: number | null; peakAverage: number | null;
+}
+export interface WifiReport { peak: WifiPeakHours; aps: WifiApReportRow[]; timeZoneId: string; days: number }

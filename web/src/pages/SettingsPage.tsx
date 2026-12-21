@@ -74,6 +74,7 @@ export function SettingsPage() {
             <Link to="/configuracoes/computadores" className="list-link"><Icon name="server" size={18} /><span><b>Computadores (GPO)</b><small>Uma chave e uma GPO instalam o coletor (SO e atualizações) e o acesso remoto nos PCs</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/coletor" className="list-link"><Icon name="download" size={18} /><span><b>Coletor de atualizações</b><small>Computadores que enviam SO e atualizações pendentes</small></span><Icon name="chevronRight" size={16} /></Link>
             <Link to="/configuracoes/acesso-remoto" className="list-link"><Icon name="lock" size={18} /><span><b>Acesso remoto</b><small>Regras, histórico e computadores com o agente de acesso remoto</small></span><Icon name="chevronRight" size={16} /></Link>
+            <Link to="/configuracoes/antenas" className="list-link"><Icon name="wifi" size={18} /><span><b>Antenas (Wi-Fi)</b><small>ExtremeCloud IQ: aparelhos conectados por antena, mapa de calor e horário de pico</small></span><Icon name="chevronRight" size={16} /></Link>
           </section>
 
           <MonitoringSection />

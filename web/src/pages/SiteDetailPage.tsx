@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { ResourceBars, ServiceChips } from '../components/ServerBits';
 import { PowerWidget, TemperatureWidget } from '../components/DeviceExtras';
 import { SensorConfigDrawer } from '../components/SensorConfigDrawer';
+import { SiteWifiSection } from '../components/wifi/SiteWifiSection';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorBox, Loading, PageHeader, PercentBar } from '../components/ui';
 import { fmtAgo } from '../lib/format';
@@ -83,6 +84,8 @@ export function SiteDetailPage() {
           </ul>
         </section>
       )}
+
+      {devices.data && list.length > 0 && <SiteWifiSection siteId={id} />}
 
       {devices.data && list.length === 0 && (
         <EmptyState icon="server" title="Nenhum equipamento nesta filial">

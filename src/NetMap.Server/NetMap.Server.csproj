@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.1.17</Version>
+    <Version>1.1.18</Version>
     <AssemblyName>AtivosTI.Server</AssemblyName>
     <RootNamespace>NetMap.Server</RootNamespace>
     <Nullable>enable</Nullable>
@@ -24,6 +24,7 @@
     <!-- Página "Sistema em atualização" embutida no servidor (independente do build do web/). -->
     <EmbeddedResource Include="Resources\atualizacao.html" />
     <EmbeddedResource Include="Resources\municipios.csv" LogicalName="NetMap.Server.Resources.municipios.csv" />
+    <EmbeddedResource Include="Resources\demo\planta-*.png" LogicalName="NetMap.Server.Resources.demo.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

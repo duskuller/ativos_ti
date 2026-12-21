@@ -33,7 +33,7 @@ Erros de validação: `400 {error: "mensagem em pt-BR"}`.
   Se `mustChangePassword` for true, o frontend leva o usuário para `/minha-senha` antes de qualquer outra tela.
   O servidor também garante isso: enquanto `mustChangePassword` for true, qualquer rota de `/api` fora de `/api/auth/*`
   e `/api/branding*` (e o hub `/hubs/status`) responde `403 {error}`.
-- `GET /api/tv/enter?k=TOKEN[&visao=destaques|completa|mapa]` → define cookie de visualização (papel Viewer) e redireciona para `/tv`.
+- `GET /api/tv/enter?k=TOKEN[&visao=destaques|completa|mapa|wifi]` → define cookie de visualização (papel Viewer) e redireciona para `/tv`.
   A rota `/tv` do frontend mostra o painel em tela cheia, sem menu. Se `/api/dashboard` der 401 e a URL tiver `?k=`,
   o frontend redireciona para `/api/tv/enter?k=...`.
 
@@ -52,6 +52,7 @@ DashboardSnapshot {
   sla?: SlaIncidentRow[] | null; // quadro "SLA · prazos": até 5 incidentes abertos, vencimento mais próximo primeiro; só vem quando Configurações → SLA tem "mostrar na TV" ligado (senão ausente/null)
   slaOpenTotal?: number | null;  // total de incidentes abertos (todos, não só os 5 da lista); null quando o quadro está desligado
   slaOpenLate?: number | null;   // quantos desses já venceram
+  hasWifiMap?: boolean;          // alguma planta com antena posicionada: mostra a visão "Wi-Fi" (painel e TV)
 }
 ServerView { deviceId; name; ip; siteId; siteName; status: DeviceStatus; reason: string|null; since; isCritical;
   services: { name; port; up: boolean; latencyMs: number|null }[];     // estado atual de cada serviço (vazio se o servidor está fora)
@@ -71,6 +72,8 @@ SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: bool
   backupNote: string|null }    // "Funcionando no backup (Operadora)" (ou "Funcionando no backup" sem operadora): nenhum link
                                // principal no ar, algum backup no ar e algum link Down; senão null
   // + maintenanceUntil: string|null — filial inteira em manutenção programada até esta hora (ver Manutenções)
+  // + wifi?: SiteWifiView|null — antenas com leitura recente (até 20 min); null = filial sem antena lida
+SiteWifiView { clients: number /* aparelhos somados */; aps: number; fullAps: string[] /* antenas acima do limite "cheia", mais cheia primeiro */ }
 SiteLinkView { deviceId; name; provider: string|null /* nome da operadora cadastrada */; role: LinkRole; status: DeviceStatus;
   bandwidthMbps: number|null /* velocidade contratada */;
   inMbps: number|null; outMbps: number|null; inPercent: number|null; outPercent: number|null; // tráfego: só link no ar com medição de até 5 min
@@ -368,6 +371,34 @@ Servidor: grava a medição em `DeviceStates.Traffic*` (só se mais nova que a g
 velocidade contratada ≥ 90% por 10 min seguidos → `NotifyKind.LinkFull`, nível Atenção, "Link quase cheio – {filial} ({operadora})";
 abaixo de 75% → `LinkFullOk` "Link normal de novo – …" ("Ficou cheio por …"). Sem velocidade contratada ou em manutenção: não avisa.
 Até a 1.1.17 o servidor descartava `services`, `resources`, `power`, `temperatureC` e `system` dos envios do agente (corrigido na 1.1.18).
+
+## Antenas Wi-Fi (ExtremeCloud IQ) — Configurações → Antenas
+O **servidor** (não o agente) lê a nuvem ExtremeCloud IQ a cada 5 min (`WifiPoller`; precisa de saída HTTPS para
+`api.extremecloudiq.com`). `GET {apiUrl}/devices?page&limit=100&views=FULL` (só APs); se a lista não trouxer `active_clients`,
+conta `GET /clients/active` por `device_id`. Cada AP é ligado a um equipamento da empresa por **nº de série**, depois **IP**,
+depois **nome** (`WifiRules.MatchKey`: minúsculo, sem domínio, só letras/números), preferindo o tipo `AccessPoint`.
+Grava `DeviceStates.WifiClients/WifiAt/WifiConnected` e `WifiClientSamples` (blocos de 5 min: média, pico; 90 dias).
+Níveis (`WifiRules.Level`): até `warnAbove` (padrão 20) = `Normal`, até `fullAbove` (padrão 40) = `Busy`, acima = `Full`;
+AP desconectado = 0 aparelhos. Leitura com mais de 20 min = sem número.
+- `GET|PUT /api/wifi/settings` (admin) → `WifiSettingsDto { enabled; apiUrl; hasToken; lastSyncAt; lastOkAt; lastError: string|null;
+  apsFound; apsMatched; unmatched: XiqAp[] }`; entrada `{ enabled; apiUrl?; token?: string|null /* null = mantém, "" = apaga */ }`.
+  Chave guardada criptografada (`SecretBox`); `apiUrl` só https.
+- `POST /api/wifi/sync` (admin, limite "outbound") → `{ ok; error; apsFound; apsMatched }` — "Ler agora".
+- `GET /api/sites/{id}/wifi` → `SiteWifiDto { siteId; siteName; plans: FloorPlanDto[]; aps: WifiApDto[]; clients; integration: boolean }`
+  `FloorPlanDto { id; siteId; name; sortOrder; width; height; updatedAt }`
+  `WifiApDto { deviceId; name; ip; status; floorPlanId; x; y /* 0–1 na planta */; clients; connected; at; warnAbove; fullAbove; customLimits; level }`
+- `GET /api/wifi/overview` → `SiteWifiDto[]` (filiais com antena posicionada; visão "Wi-Fi" da TV).
+- `GET /api/sites/{id}/wifi/history?hours=24` → `{ hours: string[]; aps: { [deviceId]: (number|null)[] } }` (média por hora).
+- `GET /api/floorplans/{id}/image` → imagem (PNG/JPEG/WebP conferidos pelos bytes; cache privado de 1 dia).
+- Admin: `POST /api/sites/{id}/floorplans` (multipart `file` + `name`; até 10 MB, até 10000 px, até 20 plantas por filial; PDF é
+  convertido em imagem no navegador, uma planta por página), `PUT /api/floorplans/{id}/image` (troca a imagem, mantém as antenas),
+  `PUT /api/floorplans/{id}` `{ name?; sortOrder? }`, `DELETE /api/floorplans/{id}` (tira as antenas da planta),
+  `PUT /api/floorplans/{id}/aps` `[{ deviceId; x: number|null; y: number|null }]` (equipamento da mesma filial; null = tira da planta),
+  `PUT /api/devices/{id}/wifi-limits` `{ warnAbove: number|null; fullAbove: number|null }` (null = padrão; 1–500, atenção < cheia).
+- `GET /api/reports/wifi?from&to&siteId?&planId?&site?` (admin, aba Relatórios → Wi-Fi) → `{ peak: WifiPeakHours; aps: WifiApReportRow[];
+  timeZoneId; days }`. `WifiPeakHours { average: (number|null)[7][24] /* média de aparelhos somados, dia da semana × hora local */;
+  max: number[7][24]; peakWeekday; peakHour; peakAverage; hourAverage: (number|null)[24]; samples }`
+  `WifiApReportRow { deviceId; name; siteName; planName; average; max; peakWeekday; peakHour; peakAverage }`. Fuso = o do SLA.
 
 ## Modelo, firmware e reinicialização (SNMP de sistema)
 `AgentConfig.systemInfoIntervalSeconds` (opcional; servidor manda `Monitoring:SystemInfoIntervalSeconds`, padrão 3600, mínimo 300).

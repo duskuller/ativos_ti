@@ -1,0 +1,148 @@
+/* Antenas (ExtremeCloud IQ): mapa de calor na tela da filial e na TV. */
+.alert-info { background: var(--accent-bg); border: 1px solid transparent; color: var(--accent-ink); }
+:root[data-theme="dark"] .alert-info { color: var(--text); }
+.wifi-section .tag-ok { background: var(--ok-tile); color: var(--ok-ink); }
+.wifi-section .tag-warn { background: var(--warn-tint); color: var(--warn-text); }
+.wifi-section .tag-down { background: var(--down-tint); color: var(--down-ink); }
+.wifi-section .tag-unknown { background: var(--unknown-bg); color: var(--muted); }
+.wifi-section .field-error { color: var(--down-ink); font-size: 13px; margin-top: 6px; }
+
+.wifi-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wifi-head .panel-title { margin: 0; }
+.wifi-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.wifi-empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 18px; margin-top: 12px; border: 1px dashed var(--dash-line); border-radius: var(--radius-sm); }
+.wifi-empty > div { flex: 1; min-width: 200px; }
+.wifi-empty p { margin: 4px 0 0; }
+
+.wifi-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; margin-top: 12px; }
+@media (max-width: 960px) { .wifi-grid { grid-template-columns: minmax(0, 1fr); } }
+.wifi-main { min-width: 0; }
+.wifi-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.wifi-tools-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wifi-tools .segmented { max-width: 100%; overflow-x: auto; }
+.wifi-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.wifi-stats > div { background: var(--panel-2); border-radius: var(--radius-sm); padding: 10px 12px; }
+.wifi-stats b { display: block; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.wifi-stats span { font-size: 13px; color: var(--muted); }
+.wifi-stats .tone-text-down b { color: var(--down-ink); }
+
+.wifi-plan { position: relative; width: 100%; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: #fbfaf7; user-select: none; touch-action: none; }
+.wifi-plan img, .wifi-plan canvas, .wifi-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wifi-plan img { object-fit: fill; }
+.wifi-plan canvas { filter: saturate(1.1); pointer-events: none; }
+.wifi-plan.editing .wifi-ap { cursor: grab; }
+.wifi-plan.placing svg { cursor: crosshair; }
+.wifi-ap { cursor: pointer; outline: none; }
+.wifi-ap:focus-visible circle:nth-of-type(1) { stroke: var(--blue) !important; }
+.wifi-ap-pill { fill: var(--panel); stroke: var(--border-2, var(--border)); }
+.wifi-ap-label { fill: var(--text); }
+:root[data-theme="dark"] .wifi-plan:not(.tv) img { filter: invert(0.9) hue-rotate(180deg); }
+:root[data-theme="dark"] .wifi-plan:not(.tv) { background: #1a1a1c; }
+
+.wifi-time { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.wifi-time input { flex: 1; min-width: 180px; accent-color: var(--accent); height: 28px; }
+.wifi-time output { font-weight: 700; min-width: 110px; font-variant-numeric: tabular-nums; }
+.wifi-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.wifi-legend i, .wifi-ap-btn i.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; background: var(--unknown); }
+.wifi-legend i.ok, i.dot.ok { background: var(--ok); }
+.wifi-legend i.warn, i.dot.warn { background: var(--warn); }
+.wifi-legend i.down, i.dot.down { background: var(--down); }
+.wifi-plan-admin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wifi-plan-admin .input-row { display: flex; gap: 6px; }
+.wifi-plan-admin input { min-width: 0; width: 180px; }
+
+.wifi-side { background: var(--panel-2); border-radius: var(--radius); padding: 14px; min-width: 0; align-self: start; }
+.wifi-side-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 14px 0 6px; }
+.wifi-side-title:first-child { margin-top: 0; }
+.wifi-ap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wifi-ap-list li { display: grid; gap: 2px; }
+.wifi-ap-btn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel); border: 2px solid transparent; font-size: 14px; }
+.wifi-ap-btn[aria-pressed="true"] { border-color: var(--accent); }
+.wifi-ap-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wifi-ap-btn b.n { font-size: 18px; font-variant-numeric: tabular-nums; }
+.wifi-ap-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wifi-ap-list .btn-link { justify-self: end; }
+.wifi-det { background: var(--panel); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px; }
+.wifi-det-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.wifi-det-head h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.wifi-det-big { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.wifi-det-big small { font-size: 13px; font-weight: 400; }
+.wifi-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 14px; margin: 8px 0 0; }
+.wifi-kv dt { color: var(--muted); }
+.wifi-kv dd { margin: 0; font-weight: 600; text-align: right; }
+.wifi-limits { display: grid; gap: 8px; margin-top: 10px; font-size: 13px; }
+.wifi-limits label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wifi-limits input { width: 80px; }
+.wifi-limits .input-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.wifi-mini { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin-top: 12px; }
+.wifi-mini span { flex: 1; border-radius: 2px 2px 1px 1px; background: var(--series-1); opacity: 0.75; }
+.wifi-mini-axis { display: flex; justify-content: space-between; }
+
+/* TV: visão "Wi-Fi" (escura, números grandes, rodízio entre filiais e andares). */
+.wifi-tv { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1.2rem; height: calc(100vh - 7.5rem); min-height: 28rem; padding: 0 1.5rem 1.2rem; }
+.wifi-tv-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.wifi-tv-head h2 { font-size: 2.2rem; line-height: 1.05; margin: 0; letter-spacing: -0.02em; }
+.wifi-tv-head .k { font-size: 0.95rem; color: var(--muted); font-weight: 600; margin-bottom: 0.3rem; }
+.wifi-tv-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%); gap: 1.4rem; min-height: 0; }
+.wifi-tv-planbox { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.wifi-tv-planbox .wifi-plan { max-height: 100%; width: auto; max-width: 100%; height: 100%; background: #15171b; border-color: #2c2c2e; }
+.wifi-plan.tv img { filter: invert(0.88) hue-rotate(180deg) brightness(0.9); }
+.wifi-plan.tv .wifi-ap-pill { fill: #1c1c1e; stroke: #48484a; }
+.wifi-plan.tv .wifi-ap-label { fill: #f2f2f7; }
+:root:not([data-theme="dark"]) .wifi-plan.tv { background: #fbfaf7; border-color: var(--border); }
+:root:not([data-theme="dark"]) .wifi-plan.tv img { filter: none; }
+:root:not([data-theme="dark"]) .wifi-plan.tv .wifi-ap-pill { fill: #fff; stroke: var(--border); }
+:root:not([data-theme="dark"]) .wifi-plan.tv .wifi-ap-label { fill: var(--text); }
+.wifi-tv-side { display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; overflow: hidden; }
+.wifi-tv-total { background: var(--panel); border-radius: var(--radius); padding: 0.9rem 1.2rem; }
+.wifi-tv-total b { display: block; font-size: 4rem; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.wifi-tv-total span { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.wifi-tv-alert { border-radius: var(--radius-sm); padding: 0.7rem 1.1rem; font-size: 1.15rem; font-weight: 800; background: var(--down-strong); color: #fff; }
+.wifi-tv-alert.off { background: var(--unknown); }
+.wifi-tv-ap { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.7rem; background: var(--panel); border-radius: var(--radius-sm); padding: 0.55rem 0.9rem; font-size: 1.1rem; font-weight: 700; }
+.wifi-tv-ap span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wifi-tv-ap i { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--ok); }
+.wifi-tv-ap b { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.wifi-tv-ap.warn i { background: var(--warn); } .wifi-tv-ap.warn b { color: var(--warn-ink); }
+.wifi-tv-ap.down { background: var(--down-tint); } .wifi-tv-ap.down i { background: var(--down); } .wifi-tv-ap.down b { color: var(--down-ink); }
+.wifi-tv-ap.off i { background: var(--unknown); } .wifi-tv-ap.off b { color: var(--muted); }
+.wifi-tv-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.95rem; color: var(--muted); font-weight: 600; flex-wrap: wrap; }
+.wifi-tv-leg { display: flex; gap: 1.2rem; }
+.wifi-tv-leg span::before { content: ""; display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: -0.1rem; background: var(--c); }
+.wifi-tv-dots { display: flex; gap: 0.4rem; align-items: center; }
+.wifi-tv-dots i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--border-2, var(--track)); }
+.wifi-tv-dots i.on { background: var(--text); width: 1.6rem; border-radius: 0.3rem; }
+.wifi-pulse { animation: wifi-pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes wifi-pulse { 0% { opacity: 0.9; transform: scale(0.85); } 100% { opacity: 0; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .wifi-pulse { animation: none; } }
+@media (max-width: 900px) {
+  .wifi-tv { height: auto; padding: 0 12px 16px; }
+  .wifi-tv-body { grid-template-columns: minmax(0, 1fr); }
+  .wifi-tv-planbox .wifi-plan { width: 100%; height: auto; }
+}
+
+/* Configurações → Antenas */
+.wifi-settings .opt { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0 12px; }
+.wifi-settings .opt-text { flex: 1; }
+.wifi-settings .kv-list { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 4px 0 14px; font-size: 14px; }
+.wifi-settings .kv-list dt { color: var(--muted); }
+.wifi-settings .kv-list dd { margin: 0; overflow-wrap: anywhere; }
+.wifi-settings details { margin-top: 10px; }
+.wifi-settings summary { cursor: pointer; }
+@media (max-width: 560px) { .wifi-settings .kv-list { grid-template-columns: 1fr; gap: 0 0; } .wifi-settings .kv-list dd { margin-bottom: 8px; } }
+
+/* Relatórios → Wi-Fi: grade dia × hora (uma cor, intensidade = média de aparelhos). */
+.wifi-peak-scroll { overflow-x: auto; margin-top: 8px; }
+.wifi-peak-grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.wifi-peak-grid th { color: var(--muted); font-weight: 600; padding: 0 4px; text-align: center; white-space: nowrap; }
+.wifi-peak-grid th[scope="row"] { text-align: right; }
+.wifi-peak-grid td { padding: 0; }
+.wifi-peak-grid button { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 30px; height: 24px; border-radius: 4px; background: var(--track); position: relative; }
+.wifi-peak-grid button::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--series-1); opacity: var(--a, 0); }
+.wifi-peak-grid button.peak { box-shadow: inset 0 0 0 2px var(--text); }
+.wifi-peak-grid button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wifi-peak-grid button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.wifi-peak-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.wifi-peak-scale { display: flex; align-items: center; gap: 6px; }
+.wifi-peak-scale i { width: 90px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--series-1) 10%, var(--track)), var(--series-1)); }
+@media print { .wifi-peak-grid button::after { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

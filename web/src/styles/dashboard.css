@@ -549,5 +549,6 @@ html.dash-scale-admin { font-size: clamp(12px, calc((100vw - 236px) / 100), 22px
 .problem-side .tag-maint { margin: 0; }
 
 /* Link quase cheio (velocidade dos links) */
-.full-note { color: var(--down-ink); font-weight: 700; font-size: 1rem; margin-top: 0.15rem; display: flex; align-items: center; gap: 0.3em; }
+.full-note { color: var(--down-ink); font-weight: 700; font-size: 1rem; margin-top: 0.15rem; display: flex; align-items: flex-start; gap: 0.3em; }
+.full-note > svg { flex: none; margin-top: 0.15em; }
 .full-note.sm { font-size: 0.82rem; margin-top: 0.1rem; }

@@ -12,15 +12,18 @@ import { fmtDateTime } from '../lib/format';
 import { CATEGORY_LABELS, DEVICE_STATUS_LABELS, LINK_ROLE_LABELS } from '../lib/labels';
 import { fmtMinutes, fmtPct, isoDate, PERIODS, periodLabel, periodRange, type PeriodKey } from '../lib/sla';
 import { useAsync } from '../lib/useAsync';
+import { WifiPeak } from '../components/wifi/WifiPeakReport';
+import type { WifiReport } from '../api/types';
 import '../styles/reports.css';
 
-type Tab = 'computadores' | 'rede' | 'equipamentos' | 'links' | 'ocorrencias';
+type Tab = 'computadores' | 'rede' | 'equipamentos' | 'links' | 'ocorrencias' | 'wifi';
 const TABS: { key: Tab; label: string; icon: 'server' | 'cpu' | 'wifi' | 'history' | 'network' }[] = [
   { key: 'computadores', label: 'Computadores', icon: 'server' },
   { key: 'rede', label: 'Rede', icon: 'network' },
   { key: 'equipamentos', label: 'Equipamentos', icon: 'cpu' },
   { key: 'links', label: 'Links', icon: 'wifi' },
   { key: 'ocorrencias', label: 'Ocorrências', icon: 'history' },
+  { key: 'wifi', label: 'Wi-Fi', icon: 'wifi' },
 ];
 
 const fmtDay = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '—');
@@ -49,9 +52,10 @@ export function ReportsPage() {
     if (invalid) return Promise.reject(new Error(invalid));
     const t = tab;
     const req: Promise<unknown> = t === 'equipamentos' ? api.reports.devices(range.from, range.to)
-      : t === 'links' ? api.reports.links(range.from, range.to) : api.reports.outages(range.from, range.to);
+      : t === 'links' ? api.reports.links(range.from, range.to)
+      : t === 'wifi' ? api.reports.wifi(range.from, range.to, site || undefined) : api.reports.outages(range.from, range.to);
     return req.then((report) => ({ tab: t, report }));
-  }, [tab, range.from, range.to, invalid]);
+  }, [tab, range.from, range.to, invalid, tab === 'wifi' ? site : '']);
   const periodData = {
     ...periodAsync,
     data: periodAsync.data && periodAsync.data.tab === tab ? periodAsync.data.report : null,
@@ -64,6 +68,8 @@ export function ReportsPage() {
     (network.data ?? []).forEach((r) => r.siteName && all.add(r.siteName));
     const rows = (periodData.data as { rows?: { siteName: string }[] } | null)?.rows ?? [];
     rows.forEach((r) => r.siteName && all.add(r.siteName));
+    ((periodData.data as { aps?: { siteName: string }[] } | null)?.aps ?? []).forEach((r) => r.siteName && all.add(r.siteName));
+    if (site) all.add(site);
     return [...all].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [computers.data, network.data, periodData.data]);
 
@@ -149,6 +155,7 @@ export function ReportsPage() {
           : periodData.loading || !periodData.data ? <Loading />
           : tab === 'equipamentos' ? <Devices rows={(periodData.data as { rows: DeviceReportRow[] }).rows.filter((r) => match(r.siteName, r.name, r.ip, r.sector))} onSheet={setSheet} />
           : tab === 'links' ? <Links rows={(periodData.data as { rows: LinkReportRow[] }).rows.filter((r) => match(r.siteName, r.name, r.ip, r.provider, r.circuitId))} onSheet={setSheet} />
+          : tab === 'wifi' ? <WifiPeak report={periodData.data as WifiReport} filter={(r) => match(r.siteName, r.name, r.planName)} onSheet={setSheet} />
           : <Outages report={periodData.data as { rows: OutageReportRow[]; truncated: boolean }} filter={(r) => match(r.siteName, r.deviceName, r.reason)} onSheet={setSheet} />
       )}
     </div>

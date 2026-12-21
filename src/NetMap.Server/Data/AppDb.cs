@@ -43,6 +43,9 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
     public DbSet<SoftwareLicense> SoftwareLicenses => Set<SoftwareLicense>();
     public DbSet<LinkTrafficSample> LinkTrafficSamples => Set<LinkTrafficSample>();
+    public DbSet<FloorPlan> FloorPlans => Set<FloorPlan>();
+    public DbSet<WifiSettings> WifiSettings => Set<WifiSettings>();
+    public DbSet<WifiClientSample> WifiClientSamples => Set<WifiClientSample>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -158,5 +161,19 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<LinkTrafficSample>().HasIndex(x => new { x.DeviceId, x.BucketStart }).IsUnique();
         b.Entity<LinkTrafficSample>().HasIndex(x => x.BucketStart);
         b.Entity<LinkTrafficSample>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<FloorPlan>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<FloorPlan>().HasIndex(x => new { x.TenantId, x.SiteId });
+        b.Entity<FloorPlan>().Property(x => x.Name).HasMaxLength(WifiRules.MaxPlanNameLength);
+        b.Entity<FloorPlan>().Property(x => x.ContentType).HasMaxLength(40);
+        b.Entity<FloorPlan>().HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<Device>().HasOne<FloorPlan>().WithMany().HasForeignKey(d => d.FloorPlanId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<WifiSettings>().HasKey(x => x.TenantId);
+        b.Entity<WifiSettings>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<WifiSettings>().Property(x => x.ApiUrl).HasMaxLength(200);
+        b.Entity<WifiSettings>().Property(x => x.LastError).HasMaxLength(500);
+        b.Entity<WifiClientSample>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<WifiClientSample>().HasIndex(x => new { x.DeviceId, x.BucketStart }).IsUnique();
+        b.Entity<WifiClientSample>().HasIndex(x => new { x.TenantId, x.BucketStart });
+        b.Entity<WifiClientSample>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
     }
 }

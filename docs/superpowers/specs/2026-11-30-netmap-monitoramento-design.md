@@ -219,3 +219,14 @@ rotas: `docs/api-contract.md` (seção SLA); guia: `docs/instalacao/10-sla.md`.
   abaixo de 75%. Sem velocidade contratada ou em manutenção: não avisa. Painel/TV: "Link Vivo cheio · 94%" no cartão da filial.
 - Protocolo: só campos opcionais (`AgentDevice.traffic/listInterfaces`, `DeviceDetails.traffic`) e rota nova
   `POST /api/agent/interfaces`; agentes antigos continuam funcionando (sem tráfego).
+
+## Atualização 21/12/2026 — Antenas Wi-Fi / ExtremeCloud IQ (leiaute aprovado pelo dono)
+- O **servidor** (serviço de fundo `WifiPoller`, não o agente: é uma API na nuvem, não teste de equipamento) lê o ExtremeCloud IQ
+  a cada 5 min com a chave da API (Configurações → Antenas, guardada cifrada). Cada AP é ligado ao equipamento cadastrado por nº de
+  série, IP ou nome. Grava aparelhos por antena (estado atual + blocos de 5 min, 90 dias).
+- Plantas baixas por filial/andar (imagem ou PDF; PDF vira imagem no navegador, uma planta por página), antenas posicionadas
+  arrastando. Mapa de calor: verde até 20, laranja 21–40, vermelho acima de 40 aparelhos (limites ajustáveis por antena).
+- Página da filial (andares, mapa de calor/antenas, controle de 24 h, painel lateral), visão **Wi-Fi** no painel e na TV (fundo
+  escuro no modo escuro, rodízio de andares a cada 20 s, faixa vermelha "AP-X cheia · N aparelhos"), linha "Wi-Fi: N aparelhos ·
+  AP-X cheia" no cartão da filial, relatório de horário de pico (Relatórios → Wi-Fi, Excel).
+- Sem aviso por e-mail/Teams de antena cheia nesta fase (só painel/TV). Sem mudança no protocolo do agente.
