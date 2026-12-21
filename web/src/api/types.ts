@@ -96,6 +96,11 @@ export interface SiteView {
 export type LinkRole = 'Primary' | 'Backup';
 export interface SiteLinkView {
   deviceId: string; name: string; provider: string | null; role: LinkRole; status: DeviceStatus;
+  /** Velocidade contratada e tráfego agora (só com medição recente; servidores antigos não enviam). */
+  bandwidthMbps?: number | null; inMbps?: number | null; outMbps?: number | null;
+  inPercent?: number | null; outPercent?: number | null;
+  /** Aviso "link quase cheio" ativo. */
+  trafficFull?: boolean;
 }
 
 export interface CategoryView {
@@ -141,6 +146,19 @@ export interface DeviceDetails {
   power?: PowerStatus | null;
   /** Sensor de temperatura. */
   temperatureC?: number | null;
+  /** Tráfego do link na última medição (agente 1.1.18+). */
+  traffic?: LinkTraffic | null;
+}
+export interface LinkTraffic { inMbps: number; outMbps: number; speedMbps: number | null; interface: string | null; at: string }
+/** Porta lida por SNMP (para escolher a porta do link). */
+export interface NetInterface { index: number; name: string; alias: string | null; speedMbps: number | null; up: boolean | null }
+export interface InterfacesDto { readAt: string | null; interfaces: NetInterface[] }
+export interface TrafficPoint { at: string; inMbps: number; outMbps: number; inMaxMbps: number; outMaxMbps: number }
+export interface TrafficDto {
+  deviceId: string; name: string; bandwidthMbps: number | null; inMbps: number | null; outMbps: number | null;
+  at: string | null; full: boolean; points: TrafficPoint[];
+  /** O link tem porta de tráfego cadastrada. */
+  configured: boolean;
 }
 export interface PowerStatus { onBattery: boolean; batteryStatus: string; chargePercent: number | null; minutesRemaining: number | null; secondsOnBattery: number | null }
 export interface SensorConfig {
@@ -168,6 +186,8 @@ export interface DeviceDto {
   serialNumber?: string | null;
   /** Garantia até (aaaa-mm-dd). */
   warrantyUntil?: string | null;
+  /** Links: equipamento onde ler o tráfego (null = o próprio link) e a porta ligada à operadora. */
+  trafficDeviceId?: string | null; trafficInterface?: string | null;
 }
 export interface DeviceInput {
   siteId: string; name: string; sector?: string | null; ip: string; category: DeviceCategory;
@@ -183,6 +203,8 @@ export interface DeviceInput {
   serialNumber?: string;
   /** aaaa-mm-dd; ausente = mantém; '' = limpa. */
   warrantyUntil?: string;
+  /** Velocidade do link: porta ('' = não mede; ausente = mantém) e equipamento (null = o próprio link). */
+  trafficDeviceId?: string | null; trafficInterface?: string;
 }
 
 // ---- Janela de manutenção, garantias e licenças ----

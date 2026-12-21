@@ -14,6 +14,9 @@ public interface IServerClient
 
     /// <summary>POST /api/agent/scans/{id} — resultado parcial ou final de uma varredura de rede.</summary>
     Task SendScanReportAsync(Guid scanId, ScanReport report, CancellationToken ct);
+
+    /// <summary>Lista de portas dos equipamentos (servidor 1.1.18+; servidor antigo responde 404).</summary>
+    Task SendInterfacesAsync(InterfaceReport report, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>HTTP com o servidor NetMap (cabeçalho X-Agent-Key).</summary>
@@ -57,6 +60,8 @@ public sealed class ServerClient : IServerClient, IDisposable
     }
 
     public Task SendReportAsync(AgentReport report, CancellationToken ct) => PostJsonAsync("api/agent/report", report, ct);
+
+    public Task SendInterfacesAsync(InterfaceReport report, CancellationToken ct) => PostJsonAsync("api/agent/interfaces", report, ct);
 
     public Task SendScanReportAsync(Guid scanId, ScanReport report, CancellationToken ct) =>
         PostJsonAsync($"api/agent/scans/{scanId:D}", report, ct);

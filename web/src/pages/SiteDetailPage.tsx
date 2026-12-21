@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type DeviceDto } from '../api';
+import { LinkTrafficChart } from '../components/LinkTrafficChart';
 import { DeviceForm } from '../components/DeviceForm';
 import { Icon } from '../components/Icon';
 import { ResourceBars, ServiceChips } from '../components/ServerBits';
@@ -76,6 +77,7 @@ export function SiteDetailPage() {
                 {d.latencyMs != null && onAir(d) && <span className="muted small">{Math.round(d.latencyMs)} ms</span>}
                 {d.since && d.status !== 'Up' && <span className="muted small">{fmtAgo(d.since, now)}</span>}
                 <button className="icon-btn" title="Editar" aria-label={`Editar ${d.name}`} onClick={() => setEditing(d)} style={{ marginLeft: 'auto' }}><Icon name="edit" size={15} /></button>
+                {d.trafficInterface && <LinkTrafficChart deviceId={d.id} />}
               </li>
             ))}
           </ul>

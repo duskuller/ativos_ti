@@ -47,6 +47,17 @@ public sealed class DeviceTracker
     private DeviceSystemInfo? _system;
     private int _systemBusy;
 
+    // Tráfego do link: leitura anterior dos contadores e a última taxa calculada.
+    private TrafficCounters? _trafficPrev;
+    private DateTimeOffset _trafficPrevAt;
+    private LinkTraffic? _traffic;
+    private int _trafficFailures;
+    private int _trafficBusy;
+    private int _interfaceBusy;
+
+    /// <summary>Leituras de tráfego seguidas sem resposta até descartar a última taxa.</summary>
+    public const int TrafficFailuresToDrop = 3;
+
     /// <summary>Diferença máxima entre duas leituras do horário de ligar para considerar o mesmo boot (relógio/atraso do SNMP).</summary>
     public static readonly TimeSpan BootJitter = TimeSpan.FromMinutes(5);
 
@@ -102,6 +113,13 @@ public sealed class DeviceTracker
     public bool TryBeginSensorPoll() => Interlocked.CompareExchange(ref _sensorBusy, 1, 0) == 0;
     public void EndSensorPoll() => Volatile.Write(ref _sensorBusy, 0);
 
+    public DateTimeOffset? LastTrafficPoll { get; set; }
+    public bool TryBeginTrafficPoll() => Interlocked.CompareExchange(ref _trafficBusy, 1, 0) == 0;
+    public void EndTrafficPoll() => Volatile.Write(ref _trafficBusy, 0);
+    public DateTimeOffset? LastInterfacePoll { get; set; }
+    public bool TryBeginInterfacePoll() => Interlocked.CompareExchange(ref _interfaceBusy, 1, 0) == 0;
+    public void EndInterfacePoll() => Volatile.Write(ref _interfaceBusy, 0);
+
     public bool TryBeginResourcePoll() => Interlocked.CompareExchange(ref _resourceBusy, 1, 0) == 0;
     public void EndResourcePoll() => Volatile.Write(ref _resourceBusy, 0);
 
@@ -138,6 +156,8 @@ public sealed class DeviceTracker
             if (device.Snmp is null || device.Snmp != Device.Snmp) { _system = null; LastSystemPoll = null; }
 
             if (device.Uplink != Device.Uplink) { _portDiagnosis = null; LastPortDiagnosis = null; }
+            if (device.Traffic != Device.Traffic) ClearTraffic();
+            if (device.ListInterfaces && (!Device.ListInterfaces || device.Snmp != Device.Snmp)) LastInterfacePoll = null;
             if (device.Snmp != Device.Snmp || device.Category != Device.Category) { _printer = null; LastPrinterPoll = null; }
 
             Device = device;
@@ -249,6 +269,50 @@ public sealed class DeviceTracker
             _system = info;
             Recompute(now);
         }
+    }
+
+    /// <summary>
+    /// Nova leitura dos contadores da porta do link. A taxa sai da diferença para a leitura anterior; na primeira
+    /// leitura (ou se a porta mudou de ifIndex / o contador voltou atrás) só guarda os contadores.
+    /// </summary>
+    public void SetTraffic(TrafficCounters c, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (Device.Traffic is null) return;
+            _trafficFailures = 0;
+            var prev = _trafficPrev;
+            var seconds = (now - _trafficPrevAt).TotalSeconds;
+            _trafficPrev = c;
+            _trafficPrevAt = now;
+            if (prev is null || prev.Index != c.Index || prev.Counter64 != c.Counter64) return;
+            var inMbps = TrafficRules.RateMbps(prev.InOctets, c.InOctets, seconds, c.Counter64);
+            var outMbps = TrafficRules.RateMbps(prev.OutOctets, c.OutOctets, seconds, c.Counter64);
+            if (inMbps is null || outMbps is null) return;
+            _traffic = new LinkTraffic(Math.Round(inMbps.Value, 2), Math.Round(outMbps.Value, 2), c.SpeedMbps,
+                c.Name ?? Device.Traffic.Interface, now);
+            Recompute(now);
+        }
+    }
+
+    /// <summary>Leitura de tráfego falhou: mantém a última taxa por até <see cref="TrafficFailuresToDrop"/> leituras. Nunca derruba.</summary>
+    public void TrafficPollFailed(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (++_trafficFailures < TrafficFailuresToDrop) return;
+            var had = _traffic is not null;
+            ClearTraffic();
+            if (had) Recompute(now);
+        }
+    }
+
+    private void ClearTraffic()
+    {
+        _traffic = null;
+        _trafficPrev = null;
+        _trafficFailures = 0;
+        LastTrafficPoll = null;
     }
 
     /// <summary>Nova leitura do nobreak/sensor de temperatura.</summary>
@@ -469,7 +533,7 @@ public sealed class DeviceTracker
         var services = ServiceList();
         var hasPrinter = _printer is not null && (_printer.Alerts.Count > 0 || _printer.Supplies.Count > 0);
         var sensor = _sensor.Reading;
-        if (!hasPrinter && services.Count == 0 && _resources is null && sensor is null && _system is null) return null;
+        if (!hasPrinter && services.Count == 0 && _resources is null && sensor is null && _system is null && _traffic is null) return null;
         return new DeviceDetails(
             PrinterAlerts: hasPrinter && _printer!.Alerts.Count > 0 ? _printer.Alerts : null,
             Supplies: hasPrinter && _printer!.Supplies.Count > 0 ? _printer.Supplies : null,
@@ -477,7 +541,8 @@ public sealed class DeviceTracker
             Resources: _resources,
             Power: sensor?.Power,
             TemperatureC: sensor?.TemperatureC,
-            System: _system);
+            System: _system,
+            Traffic: _traffic);
     }
 
     /// <summary>O que, nos detalhes, justifica um envio. Latência de serviço e % de recursos ficam de fora
@@ -490,7 +555,8 @@ public sealed class DeviceTracker
           (d.Resources is null ? "" : "r") + "|" +
           (d.Power is { } p ? $"{p.OnBattery}:{p.BatteryStatus}" : "") + "|" +
           (d.TemperatureC is null ? "" : "t") + "|" +
-          (d.System is { } sy ? $"{sy.Firmware}:{sy.Model}:{sy.BootAt?.ToUnixTimeSeconds()}:{sy.Description?.Length}" : "");
+          (d.System is { } sy ? $"{sy.Firmware}:{sy.Model}:{sy.BootAt?.ToUnixTimeSeconds()}:{sy.Description?.Length}" : "") + "|" +
+          (d.Traffic is null ? "" : "tr"); // valores do tráfego vão no snapshot a cada 30 s
 
     /// <summary>Cria histerese com novos limites já no estado atual.</summary>
     private static Hysteresis Seed(AgentConfig c, bool? isUp)

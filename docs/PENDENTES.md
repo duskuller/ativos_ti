@@ -1,11 +1,18 @@
 # Pendências combinadas com o dono
 
 ## Próxima versão (ainda não gerada) — 1.1.18
+Feito (falta gerar a versão; dono decide quando):
+- **Velocidade dos links** (etapa 1 das fases, leiaute aprovado 2026-12-21): agente lê por SNMP a cada 60 s os contadores da
+  porta do roteador/firewall ligada à operadora; cadastro do link ganhou "Ler o tráfego em" + "Porta ligada à operadora"
+  (lista de portas lida de hora em hora, rota nova `POST /api/agent/interfaces`); página da filial com barras e gráfico de
+  24 h; aviso "Link quase cheio" (>90% por 10 min, normal <75%); TV "Link Vivo cheio · 94%". Migração `VelocidadeLinks`
+  (idempotente). **Precisa atualizar servidor E agente** (agente 1.1.18 mede o tráfego).
+- **Correção importante:** desde a 1.0 o servidor descartava parte do que o agente manda (serviços de servidores, CPU/memória/
+  disco, nobreak, temperatura, modelo/firmware). Ex.: Relatórios → Rede e as barras de recursos podiam ficar vazias na instalação
+  real. Corrigido em `AgentEndpoints.Sanitize`.
+
 Próximas fases combinadas com o dono ("siga com essas"); leiaute aprovado em 2026-12-21 (artefato "leiaute", inclusive
 o mapa de calor no visual de TV: fundo escuro, números grandes, faixa vermelha para antena cheia, rodízio de andares):
-  1. **Velocidade dos links**: tráfego entrada/saída por SNMP (ifHCIn/OutOctets) da interface do roteador/firewall; alerta
-     "quase cheio" acima de 90% da velocidade contratada (`BandwidthMbps`) por 10 min, normaliza abaixo de 75%. Precisa de
-     campos opcionais no protocolo do agente.
   2. **Antenas Extreme** — dono usa **ExtremeCloud IQ** (API com chave, leitura a cada 5 min): clientes por antena + mapa de
      calor na planta baixa (upload da planta por filial/andar, APs posicionados, verde até 20 / laranja 21–40 / vermelho
      40+, ajustável por antena), na página da filial e na TV, relatório de horário de pico.

@@ -8,7 +8,7 @@ import type {
   UserCreate, UserDto, UserUpdate,
   AgentCreated, AgentDto, ChannelDto, ChannelInput, ChannelTestResult, DashboardSnapshot, DeviceDto,
   DeviceInput, GeocodeResult, CepInfo, SlaReport, SlaSettings, GroupInput, GroupsResponse, CustomGroup, DeviceCategory, Me, OutagesResponse, ProviderDto, ProviderInput, Settings, SiteDto, SiteInput, ZabbixImportRequest,
-  MaintenanceDto, MaintenanceInput, WarrantyDto, LicenseDto, LicenseInput,
+  MaintenanceDto, MaintenanceInput, WarrantyDto, LicenseDto, LicenseInput, TrafficDto, InterfacesDto,
   ZabbixImportResult, ZabbixPreview, ImportPreview, ImportResult, InventoryView, UnlinkedMachine, CollectorStatus, PcStatus, RemoteStatus, ComputerReportRow, DeviceReportRow, LinkReportRow, OutageReportRow, PeriodReport, NetworkReportRow, FirmwareBaseline, FirmwareInput, RemoteSettings, RemoteSessionView, RemoteNodeView,
 } from './types';
 
@@ -168,6 +168,10 @@ export const api = {
     create: (input: MaintenanceInput) => request<{ id: string }>('/api/maintenance', { method: 'POST', body: input }),
     /** Ativa: encerra agora. Agendada/encerrada: exclui. */
     remove: (id: string) => request<void>(`/api/maintenance/${id}`, { method: 'DELETE' }),
+  },
+  traffic: {
+    get: (deviceId: string, hours = 24) => request<TrafficDto>(`/api/devices/${deviceId}/traffic?hours=${hours}`),
+    interfaces: (deviceId: string) => request<InterfacesDto>(`/api/devices/${deviceId}/interfaces`),
   },
   warranties: () => request<WarrantyDto[]>('/api/warranties'),
   licenses: {

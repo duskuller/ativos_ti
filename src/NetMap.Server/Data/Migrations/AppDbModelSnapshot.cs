@@ -198,6 +198,13 @@ namespace NetMap.Server.Data.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("TrafficDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TrafficInterface")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("UplinkPort")
                         .HasColumnType("text");
 
@@ -303,6 +310,12 @@ namespace NetMap.Server.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<DateTimeOffset?>("InterfacesAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InterfacesJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("LastUpdate")
                         .HasColumnType("timestamp with time zone");
 
@@ -334,6 +347,21 @@ namespace NetMap.Server.Data.Migrations
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("TrafficAboveSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("TrafficAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("TrafficFull")
+                        .HasColumnType("boolean");
+
+                    b.Property<double?>("TrafficInMbps")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("TrafficOutMbps")
+                        .HasColumnType("double precision");
 
                     b.HasKey("DeviceId");
 
@@ -465,6 +493,48 @@ namespace NetMap.Server.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("LinkProviders");
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.LinkTrafficSample", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("BucketStart")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("InAvg")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("InMax")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("OutAvg")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("OutMax")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("Samples")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BucketStart");
+
+                    b.HasIndex("DeviceId", "BucketStart")
+                        .IsUnique();
+
+                    b.ToTable("LinkTrafficSamples");
                 });
 
             modelBuilder.Entity("NetMap.Server.Data.MachineInventory", b =>
@@ -1268,6 +1338,15 @@ namespace NetMap.Server.Data.Migrations
                     b.HasOne("NetMap.Server.Data.Device", null)
                         .WithOne("State")
                         .HasForeignKey("NetMap.Server.Data.DeviceState", "DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NetMap.Server.Data.LinkTrafficSample", b =>
+                {
+                    b.HasOne("NetMap.Server.Data.Device", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

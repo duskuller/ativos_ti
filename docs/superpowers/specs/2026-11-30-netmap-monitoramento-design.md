@@ -208,3 +208,14 @@ rotas: `docs/api-contract.md` (seção SLA); guia: `docs/instalacao/10-sla.md`.
 - Sem mudança no protocolo do agente. Rotas: `docs/api-contract.md` (Manutenções; Garantias e licenças).
 - Próximas fases combinadas: tráfego dos links (SNMP, alerta perto de 100% da velocidade contratada), clientes por antena
   Extreme + mapa de calor na planta baixa, backup diário da configuração de switches/firewalls.
+
+## Atualização 21/12/2026 — Velocidade dos links (leiaute aprovado pelo dono)
+- O agente lê por SNMP, a cada 60 s, os contadores de bytes da porta do roteador/firewall ligada à operadora (ou do próprio link)
+  e calcula download/upload em Mb/s. No cadastro do link: "Ler o tráfego em" (equipamento) + "Porta ligada à operadora" (lista
+  lida do equipamento de hora em hora, ou digitada). Em branco = não mede.
+- Página da filial: barras de download/upload × velocidade contratada (verde < 75%, laranja < 90%, vermelho ≥ 90%) e gráfico das
+  últimas 24 h (média de 5 min, pico, linha do contratado). Histórico guardado 90 dias.
+- Aviso "Link quase cheio – {filial} ({operadora})" (Atenção) acima de 90% por 10 minutos seguidos; "Link normal de novo"
+  abaixo de 75%. Sem velocidade contratada ou em manutenção: não avisa. Painel/TV: "Link Vivo cheio · 94%" no cartão da filial.
+- Protocolo: só campos opcionais (`AgentDevice.traffic/listInterfaces`, `DeviceDetails.traffic`) e rota nova
+  `POST /api/agent/interfaces`; agentes antigos continuam funcionando (sem tráfego).

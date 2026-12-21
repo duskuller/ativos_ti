@@ -1,3 +1,4 @@
+using NetMap.Shared;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,6 +42,7 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
     public DbSet<RemoteSession> RemoteSessions => Set<RemoteSession>();
     public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
     public DbSet<SoftwareLicense> SoftwareLicenses => Set<SoftwareLicense>();
+    public DbSet<LinkTrafficSample> LinkTrafficSamples => Set<LinkTrafficSample>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -151,5 +153,10 @@ public class AppDb(DbContextOptions<AppDb> options, ITenantContext tenant) : DbC
         b.Entity<SoftwareLicense>().Property(x => x.Vendor).HasMaxLength(80);
         b.Entity<SoftwareLicense>().Property(x => x.Notes).HasMaxLength(500);
         b.Entity<Device>().Property(d => d.SerialNumber).HasMaxLength(60);
+        b.Entity<Device>().Property(d => d.TrafficInterface).HasMaxLength(TrafficRules.MaxInterfaceLength);
+        b.Entity<LinkTrafficSample>().HasQueryFilter(e => CurrentTenant == null || e.TenantId == CurrentTenant);
+        b.Entity<LinkTrafficSample>().HasIndex(x => new { x.DeviceId, x.BucketStart }).IsUnique();
+        b.Entity<LinkTrafficSample>().HasIndex(x => x.BucketStart);
+        b.Entity<LinkTrafficSample>().HasOne<Device>().WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
     }
 }

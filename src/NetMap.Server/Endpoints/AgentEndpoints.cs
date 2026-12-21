@@ -19,15 +19,42 @@ public static class AgentEndpoints
     {
         static string? Cut(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
         var d = r.Details;
+        // "with": mantém todos os outros campos (serviços, recursos, nobreak, sistema...). Até a 1.1.17 isto montava um
+        // DeviceDetails novo só com os 3 primeiros campos e o resto se perdia.
         if (d is not null)
-            d = new DeviceDetails(
-                d.PrinterAlerts?.Take(20).Select(a => Cut(a, 200)!).ToList(),
-                d.Supplies?.Take(32).Select(x => x with { Name = Cut(x.Name, 100) ?? "" }).ToList(),
-                Cut(d.PortDiagnosis, 500));
+            d = d with
+            {
+                PrinterAlerts = d.PrinterAlerts?.Take(20).Select(a => Cut(a, 200)!).ToList(),
+                Supplies = d.Supplies?.Take(32).Select(x => x with { Name = Cut(x.Name, 100) ?? "" }).ToList(),
+                PortDiagnosis = Cut(d.PortDiagnosis, 500),
+                Services = d.Services?.Take(64).Select(x => x with { Name = Cut(x.Name, 100) ?? "" }).ToList(),
+                Traffic = SanitizeTraffic(d.Traffic),
+            };
         return r with { Reason = Cut(r.Reason, 500), Details = d };
     }
 
     private static string? Cut(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
+
+    internal static SnmpSettings? SnmpOf(Device d) =>
+        d.SnmpEnabled ? new SnmpSettings(string.IsNullOrWhiteSpace(d.SnmpCommunity) ? "public" : d.SnmpCommunity!, d.SnmpVersion) : null;
+
+    /// <summary>Onde o agente lê o tráfego do link: porta do roteador/firewall escolhido (ou do próprio link), com SNMP.</summary>
+    internal static TrafficSource? TrafficSourceFor(Device d, IReadOnlyDictionary<Guid, Device> byId)
+    {
+        if (!d.IsLink || string.IsNullOrWhiteSpace(d.TrafficInterface)) return null;
+        var src = d.TrafficDeviceId is { } tid ? byId.GetValueOrDefault(tid) : d;
+        return src is { Enabled: true } && SnmpOf(src) is { } snmp ? new TrafficSource(src.Ip, snmp, d.TrafficInterface.Trim()) : null;
+    }
+
+    private static bool ValidMbps(double v) => double.IsFinite(v) && v >= 0 && v <= TrafficRules.MaxMbps;
+
+    private static LinkTraffic? SanitizeTraffic(LinkTraffic? t) =>
+        t is null || !ValidMbps(t.InMbps) || !ValidMbps(t.OutMbps) ? null
+            : t with
+            {
+                SpeedMbps = t.SpeedMbps is { } sp && ValidMbps(sp) && sp > 0 ? sp : null,
+                Interface = Cut(t.Interface, TrafficRules.MaxInterfaceLength),
+            };
 
     public static void MapAgentApi(this WebApplication app)
     {
@@ -56,9 +83,10 @@ public static class AgentEndpoints
             var devices = all.Where(scope.IsMonitored).ToList();
             var byId = allById;
             var gateways = devices.Where(d => d.IsLink).Select(d => d.Id).ToHashSet(); // links da filial (pode haver vários)
+            // Equipamentos de onde algum link lê o tráfego: mandam a lista de portas para a tela.
+            var trafficSources = devices.Where(d => d.IsLink && d.TrafficDeviceId is not null).Select(d => d.TrafficDeviceId!.Value).ToHashSet();
 
-            static SnmpSettings? Snmp(Device d) =>
-                d.SnmpEnabled ? new SnmpSettings(string.IsNullOrWhiteSpace(d.SnmpCommunity) ? "public" : d.SnmpCommunity!, d.SnmpVersion) : null;
+            static SnmpSettings? Snmp(Device d) => SnmpOf(d);
 
             var list = devices.Select(d =>
             {
@@ -77,8 +105,12 @@ public static class AgentEndpoints
                         new SensorSettings(SensorKind.Temperature, d.SensorOid, d.SensorDivisor, d.TempWarnAbove, d.TempCriticalAbove),
                     _ => null,
                 };
+                // Velocidade do link: porta do roteador/firewall (ou do próprio link) com SNMP.
+                var traffic = TrafficSourceFor(d, byId);
+                var listInterfaces = d.SnmpEnabled && (trafficSources.Contains(d.Id) || d.IsLink
+                    || d.Category is DeviceCategory.Firewall or DeviceCategory.Link or DeviceCategory.Switch);
                 return new AgentDevice(d.Id, d.Name, d.Ip, CategoryInfo.ForAgent(d.Category), d.Method, d.TcpPort, gateways.Contains(d.Id), Snmp(d), uplink,
-                    services, resources, sensor);
+                    services, resources, sensor, traffic, listInterfaces);
             }).ToList();
 
             // Varreduras pedidas na tela: entrega as pendentes/em andamento; as esquecidas há 30 min viram falha.
@@ -130,6 +162,30 @@ public static class AgentEndpoints
                 job.Status = string.IsNullOrWhiteSpace(report.Error) ? ScanStatus.Done : ScanStatus.Failed;
                 job.Error = Cut(report.Error, 300);
                 job.FinishedAt = DateTimeOffset.UtcNow;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { ok = true });
+        });
+
+        // Portas lidas por SNMP (agente 1.1.18+), para a tela escolher a porta do link.
+        g.MapPost("/interfaces", async (InterfaceReport report, AppDb db, HttpContext http) =>
+        {
+            var agent = (Agent)http.Items[AgentItem]!;
+            var items = (report.Devices ?? []).Where(x => x is not null).Take(2000).ToList();
+            var ids = items.Select(x => x.DeviceId).ToHashSet();
+            var states = await db.DeviceStates.Where(s => s.TenantId == agent.TenantId && ids.Contains(s.DeviceId)).ToDictionaryAsync(s => s.DeviceId);
+            var now = DateTimeOffset.UtcNow;
+            foreach (var x in items)
+            {
+                if (!states.TryGetValue(x.DeviceId, out var st)) continue; // equipamento de outro cliente ou sem leitura ainda
+                var list = (x.Interfaces ?? []).Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Name))
+                    .Take(512)
+                    .Select(i => new NetInterface(i.Index, Cut(i.Name.Trim(), TrafficRules.MaxInterfaceLength)!,
+                        Cut(i.Alias?.Trim(), TrafficRules.MaxInterfaceLength),
+                        i.SpeedMbps is { } sp && double.IsFinite(sp) && sp > 0 && sp <= TrafficRules.MaxMbps ? sp : null, i.Up))
+                    .ToList();
+                st.InterfacesJson = JsonSerializer.Serialize(list, JsonDefaults.Options);
+                st.InterfacesAt = now;
             }
             await db.SaveChangesAsync();
             return Results.Ok(new { ok = true });

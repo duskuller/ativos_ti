@@ -31,6 +31,12 @@ public sealed class MonitorEngine
     private readonly IResourceProbe _resourceProbe;
     private readonly ISensorProbe _sensorProbe;
     private readonly ISystemInfoProbe? _systemProbe;
+    private readonly ITrafficProbe? _trafficProbe;
+    private readonly IInterfaceLister? _interfaceLister;
+    private readonly ConcurrentDictionary<Guid, DeviceInterfaces> _pendingInterfaces = new();
+
+    /// <summary>De quanto em quanto tempo reenviar a lista de portas dos equipamentos marcados.</summary>
+    public static readonly TimeSpan InterfaceListInterval = TimeSpan.FromHours(1);
     private readonly SemaphoreSlim _serviceGate = new(MaxParallelServiceChecks);
     private readonly AgentOptions _options;
     private readonly TimeProvider _time;
@@ -47,8 +53,11 @@ public sealed class MonitorEngine
 
     public MonitorEngine(IReachabilityChecker checker, IPrinterProbe printerProbe, IPortDiagnoser portDiagnoser,
         ITcpChecker tcp, IResourceProbe resourceProbe, ISensorProbe sensorProbe,
-        IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log, ISystemInfoProbe? systemProbe = null)
+        IOptions<AgentOptions> options, TimeProvider time, ILogger<MonitorEngine> log, ISystemInfoProbe? systemProbe = null,
+        ITrafficProbe? trafficProbe = null, IInterfaceLister? interfaceLister = null)
     {
+        _trafficProbe = trafficProbe;
+        _interfaceLister = interfaceLister;
         _systemProbe = systemProbe;
         _sensorProbe = sensorProbe;
         _tcp = tcp;
@@ -238,6 +247,22 @@ public sealed class MonitorEngine
                 Track(PollSystemAsync(t, ct));
             }
 
+            if (_trafficProbe is not null && d.Traffic is not null
+                && (t.LastTrafficPoll is null || now - t.LastTrafficPoll >= TrafficRules.PollInterval)
+                && t.TryBeginTrafficPoll())
+            {
+                t.LastTrafficPoll = now;
+                Track(PollTrafficAsync(t, d.Traffic, ct));
+            }
+
+            if (_interfaceLister is not null && d.ListInterfaces && d.Snmp is not null && t.IsReachable
+                && (t.LastInterfacePoll is null || now - t.LastInterfacePoll >= InterfaceListInterval)
+                && t.TryBeginInterfacePoll())
+            {
+                t.LastInterfacePoll = now;
+                Track(ListInterfacesAsync(t, ct));
+            }
+
             if (d.Uplink is not null && t.IsDown
                 && (t.LastPortDiagnosis is null || now - t.LastPortDiagnosis >= portEvery)
                 && t.TryBeginPortDiagnosis())
@@ -336,6 +361,60 @@ public sealed class MonitorEngine
                 _log.LogInformation("Leitura de firmware/tempo ligado de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
         }
         finally { t.EndSystemPoll(); }
+    }
+
+    private async Task PollTrafficAsync(DeviceTracker t, TrafficSource source, CancellationToken ct)
+    {
+        try
+        {
+            await _snmpGate.WaitAsync(ct);
+            try
+            {
+                var counters = await _trafficProbe!.ReadAsync(source, ct);
+                t.SetTraffic(counters, _time.GetUtcNow());
+            }
+            finally { _snmpGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            t.TrafficPollFailed(_time.GetUtcNow());
+            if (_throttle.ShouldLog("traffic:" + t.Device.Id))
+                _log.LogWarning("Leitura do tráfego do link {Name} (porta {Port} em {Host}) por SNMP falhou: {Error}",
+                    t.Device.Name, source.Interface, source.Host, ex.Message);
+        }
+        finally { t.EndTrafficPoll(); }
+    }
+
+    private async Task ListInterfacesAsync(DeviceTracker t, CancellationToken ct)
+    {
+        try
+        {
+            await _snmpGate.WaitAsync(ct);
+            try
+            {
+                var list = await _interfaceLister!.ListAsync(t.Device, ct);
+                if (list.Count > 0) _pendingInterfaces[t.Device.Id] = new DeviceInterfaces(t.Device.Id, list);
+            }
+            finally { _snmpGate.Release(); }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (_throttle.ShouldLog("interfaces:" + t.Device.Id))
+                _log.LogInformation("Leitura da lista de portas de {Name} ({Ip}) por SNMP falhou: {Error}", t.Device.Name, t.Device.Ip, ex.Message);
+        }
+        finally { t.EndInterfacePoll(); }
+    }
+
+    /// <summary>Listas de portas lidas e ainda não enviadas (esvazia a fila). Null se não há nada.</summary>
+    public InterfaceReport? TakeInterfaces()
+    {
+        if (_pendingInterfaces.IsEmpty) return null;
+        var list = new List<DeviceInterfaces>();
+        foreach (var id in _pendingInterfaces.Keys.ToList())
+            if (_pendingInterfaces.TryRemove(id, out var x)) list.Add(x);
+        return list.Count == 0 ? null : new InterfaceReport(list);
     }
 
     private async Task DiagnosePortAsync(DeviceTracker t, UplinkPort uplink, CancellationToken ct)

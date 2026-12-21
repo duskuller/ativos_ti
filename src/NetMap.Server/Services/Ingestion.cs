@@ -37,6 +37,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             await SlaSettingsStore.GetOrCreateAsync(db, tenantId, now, ct);
 
         var changes = new List<(Device Device, DeviceStatus Old, DeviceStatus New, string? Reason, DateTimeOffset OldSince)>();
+        var traffic = new List<(Device Device, LinkTraffic Traffic, TrafficEvent Event, DateTimeOffset? FullSince)>();
 
         foreach (var r in readings)
         {
@@ -60,6 +61,12 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             state.DetailsJson = r.Details is null ? null : JsonSerializer.Serialize(r.Details, JsonDefaults.Options);
             if (old != r.Status) state.Since = r.Since;
             if (r.Details?.System is { } sys) ApplySystemInfo(state, sys, now);
+            if (r.Details?.Traffic is { } tr && device.IsLink && LinkTrafficRecorder.IsNew(state, tr, now))
+            {
+                var fullSince = state.TrafficAboveSince;
+                var ev = LinkTrafficRecorder.Apply(state, device, tr, maintenance.Covers(device));
+                traffic.Add((device, tr, ev, fullSince));
+            }
 
             if (old != r.Status) changes.Add((device, old, r.Status, r.Reason, oldSince));
         }
@@ -71,6 +78,7 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
                 links.LinksOf(c.Device.SiteId).Any(l => l.Id == c.Device.Id))).ToList(),
             now, ct, scope, links, maintenance);
         await db.SaveChangesAsync(ct);
+        foreach (var t in traffic) await LinkTrafficRecorder.AddSampleAsync(db, tenantId, t.Device.Id, t.Traffic, ct);
 
         // Status combinado dos links de cada filial antes e depois do lote inteiro (vários links podem mudar juntos).
         // Status de um link depois do lote: o gravado agora (se veio leitura dele), senão o de antes do lote.
@@ -98,7 +106,27 @@ public sealed class IngestionService(AppDb db, StatusBroadcaster broadcaster, No
             // "Pode ficar desligado" (notebook): ligar/desligar não gera aviso.
             if (!siteWithoutLink && !c.Device.MayBeOff && !maintenance.Covers(c.Device)) QueueDeviceNotification(tenantId, c, sites, now);
         }
+        foreach (var t in traffic.Where(t => t.Event != TrafficEvent.None))
+            QueueTrafficNotification(tenantId, t.Device, t.Traffic, t.Event, t.FullSince, sites, links, now);
         broadcaster.RequestUpdate(tenantId);
+    }
+
+    /// <summary>"Link quase cheio" (Atenção) e "Link normal de novo".</summary>
+    private void QueueTrafficNotification(Guid tenantId, Device d, LinkTraffic t, TrafficEvent ev, DateTimeOffset? fullSince,
+        Dictionary<Guid, Site> sites, SiteLinks links, DateTimeOffset now)
+    {
+        var siteName = sites.GetValueOrDefault(d.SiteId)?.Name ?? "?";
+        var provider = links.ProviderName(d.Id);
+        var who = string.IsNullOrWhiteSpace(provider) ? siteName : $"{siteName} ({provider})";
+        var usage = LinkTrafficRecorder.Describe(t.InMbps, t.OutMbps, d.BandwidthMbps);
+        if (ev == TrafficEvent.Full)
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkFull, siteName, $"Link quase cheio – {who}",
+                $"{d.Name}: {usage}, acima de {TrafficRules.FullPercent}% há {(int)TrafficRules.FullAfter.TotalMinutes} min.",
+                now, "traffic:" + d.Id, d.SiteId, AlertLevel.Warning));
+        else
+            notifications.Enqueue(new NotifyEvent(tenantId, NotifyKind.LinkFullOk, siteName, $"Link normal de novo – {who}",
+                fullSince is { } since ? $"{d.Name}: {usage}. Ficou cheio por {Format.Duration(t.At - since)}." : $"{d.Name}: {usage}.",
+                now, "traffic:" + d.Id, d.SiteId, AlertLevel.Warning));
     }
 
     /// <summary>

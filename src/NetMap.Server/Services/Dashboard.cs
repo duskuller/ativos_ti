@@ -36,7 +36,11 @@ public sealed record SiteView(
     IReadOnlyList<SiteLinkView> Links, string? BackupNote, DateTimeOffset? MaintenanceUntil = null);
 
 /// <summary>Link (porta de entrada) monitorado da filial, com o status de cada um.</summary>
-public sealed record SiteLinkView(Guid DeviceId, string Name, string? Provider, LinkRole Role, DeviceStatus Status);
+/// <summary>Link da filial. Tráfego (Mb/s e % da velocidade contratada) só com medição recente; <c>TrafficFull</c> = aviso
+/// "link quase cheio" ativo.</summary>
+public sealed record SiteLinkView(Guid DeviceId, string Name, string? Provider, LinkRole Role, DeviceStatus Status,
+    int? BandwidthMbps = null, double? InMbps = null, double? OutMbps = null, int? InPercent = null, int? OutPercent = null,
+    bool TrafficFull = false);
 
 /// <summary>Uma subcategoria dentro da filial (ex.: Impressoras 1/2).</summary>
 public sealed record SiteGroupView(string Key, int Total, int Up, int Problems, int Unreachable, DeviceStatus Status);
@@ -117,7 +121,14 @@ public sealed class DashboardBuilder(AppDb db, IConfiguration config)
             var onAir = siteLinks.Where(l => IsOnAir(LinkStatusOf(l))).ToList();
             // Latência/perda exibidas = do primeiro link no ar (principal primeiro); sem nenhum no ar, do primeiro link.
             var gwDev = onAir.FirstOrDefault() ?? siteLinks.FirstOrDefault();
-            var linkViews = siteLinks.Select(l => new SiteLinkView(l.Id, l.Name, l.LinkProvider?.Name, l.LinkRole, LinkStatusOf(l))).ToList();
+            var linkViews = siteLinks.Select(l =>
+            {
+                var fresh = LinkTrafficRecorder.IsFresh(l.State, now) && IsOnAir(LinkStatusOf(l));
+                double? tin = fresh ? l.State!.TrafficInMbps : null, tout = fresh ? l.State!.TrafficOutMbps : null;
+                return new SiteLinkView(l.Id, l.Name, l.LinkProvider?.Name, l.LinkRole, LinkStatusOf(l), l.BandwidthMbps, tin, tout,
+                    tin is { } a ? TrafficRules.Percent(a, l.BandwidthMbps) : null, tout is { } b ? TrafficRules.Percent(b, l.BandwidthMbps) : null,
+                    fresh && l.State!.TrafficFull && !maintenance.Covers(l));
+            }).ToList();
             // "Funcionando no backup": nenhum link principal no ar e algum backup no ar (operadora desse backup).
             // Backup fora com o principal no ar não tem nota (a filial fica Atenção e o backup aparece na lista).
             var backupOnAir = onAir.Any(l => l.LinkRole == LinkRole.Primary) ? null

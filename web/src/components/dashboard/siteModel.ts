@@ -8,8 +8,11 @@ export type SiteTone = 'down' | 'warn' | 'ok' | 'nodata';
 
 export const itemsOf = (s: SiteView): SiteItemView[] => s.items ?? [];
 
+/** Algum link da filial com o aviso "link quase cheio" ativo (velocidade dos links). */
+export const hasFullLink = (s: SiteView) => (s.links ?? []).some((l) => l.trafficFull);
+
 export function isProblem(s: SiteView) {
-  return s.status === 'LinkDown' || s.status === 'Warning';
+  return s.status === 'LinkDown' || s.status === 'Warning' || (s.status === 'Ok' && hasFullLink(s));
 }
 
 /**
@@ -32,7 +35,7 @@ function hasDownItem(s: SiteView): boolean {
 export function siteTone(s: SiteView): SiteTone {
   if (s.status === 'LinkDown') return 'down';
   if (s.status === 'Warning') return hasDownItem(s) ? 'down' : 'warn';
-  if (s.status === 'Ok') return 'ok';
+  if (s.status === 'Ok') return hasFullLink(s) ? 'warn' : 'ok';
   return 'nodata';
 }
 
@@ -41,7 +44,7 @@ export function siteRank(s: SiteView): number {
   switch (s.status) {
     case 'LinkDown': return 0;
     case 'Warning': return hasDownItem(s) ? 1 : 2;
-    case 'Ok': return 3;
+    case 'Ok': return hasFullLink(s) ? 2 : 3;
     default: return 4;
   }
 }

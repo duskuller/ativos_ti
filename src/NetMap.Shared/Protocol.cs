@@ -50,7 +50,24 @@ public sealed record AgentDevice(
     /// <summary>Ler CPU, memória e disco por SNMP e comparar com os limites (campo opcional).</summary>
     ResourceLimits? Resources = null,
     /// <summary>Leitura especial por SNMP: nobreak (UPS-MIB) ou sensor de temperatura (campo opcional).</summary>
-    SensorSettings? Sensor = null);
+    SensorSettings? Sensor = null,
+    /// <summary>Links (1.1.18+): ler o tráfego desta porta do roteador/firewall por SNMP (campo opcional).</summary>
+    TrafficSource? Traffic = null,
+    /// <summary>1.1.18+: enviar de hora em hora a lista de portas (interfaces) para a tela escolher a porta do link.</summary>
+    bool ListInterfaces = false);
+
+/// <summary>Onde ler o tráfego de um link: equipamento com SNMP (roteador/firewall) e a porta ligada à operadora
+/// (nome como "port2"/"ether1"/"Gi0/1" ou o número ifIndex).</summary>
+public sealed record TrafficSource(string Host, SnmpSettings Snmp, string Interface);
+
+/// <summary>POST /api/agent/interfaces (1.1.18+) — portas lidas por SNMP de cada equipamento.</summary>
+public sealed record InterfaceReport(IReadOnlyList<DeviceInterfaces> Devices);
+
+public sealed record DeviceInterfaces(Guid DeviceId, IReadOnlyList<NetInterface> Interfaces);
+
+/// <summary>Uma porta (IF-MIB): ifIndex, nome (ifName ou ifDescr), descrição dada pelo administrador (ifAlias),
+/// velocidade (Mb/s) e se está conectada (ifOperStatus = up).</summary>
+public sealed record NetInterface(int Index, string Name, string? Alias = null, double? SpeedMbps = null, bool? Up = null);
 
 public enum SensorKind { Ups = 0, Temperature = 1 }
 
@@ -97,7 +114,13 @@ public sealed record DeviceDetails(
     PowerStatus? Power = null,
     double? TemperatureC = null,
     /// <summary>Descrição, modelo, firmware e última reinicialização lidos por SNMP (agente 1.1.13+).</summary>
-    DeviceSystemInfo? System = null);
+    DeviceSystemInfo? System = null,
+    /// <summary>Tráfego do link na última medição (agente 1.1.18+).</summary>
+    LinkTraffic? Traffic = null);
+
+/// <summary>Tráfego médio entre duas leituras dos contadores da porta: entrada (download) e saída (upload) em Mb/s,
+/// velocidade da porta (ifHighSpeed) e nome da porta lida. <see cref="At"/> = hora da medição.</summary>
+public sealed record LinkTraffic(double InMbps, double OutMbps, double? SpeedMbps, string? Interface, DateTimeOffset At);
 
 /// <summary>
 /// SNMP de sistema: sysDescr, modelo e firmware (ENTITY-MIB, quando existe) e quando o equipamento ligou

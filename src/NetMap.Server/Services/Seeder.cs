@@ -61,6 +61,49 @@ public static class Seeder
 
 public static class DemoData
 {
+    /// <summary>Filial cujo link principal fica quase cheio na demonstração (aviso e barra vermelha).</summary>
+    public const string FullLinkCity = "Recife";
+
+    /// <summary>Uso típico do link ao longo do dia (0–1): baixo de madrugada, picos às 10h30 e às 15h.</summary>
+    public static double DailyUsage(DateTimeOffset utc)
+    {
+        var h = utc.ToOffset(TimeSpan.FromHours(-3)).TimeOfDay.TotalHours;
+        var v = 0.08 + 0.55 * Math.Exp(-Math.Pow(h - 10.5, 2) / 5) + 0.5 * Math.Exp(-Math.Pow(h - 15, 2) / 4);
+        return Math.Min(0.85, v);
+    }
+
+    /// <summary>Tráfego simulado de um link (Mb/s): o link principal de <see cref="FullLinkCity"/> fica em ~94%.</summary>
+    public static (double In, double Out) DemoTraffic(Device link, DateTimeOffset at, Random rnd)
+    {
+        var bw = link.BandwidthMbps ?? 100;
+        var full = link.LinkRole == LinkRole.Primary && link.Site?.City == FullLinkCity;
+        var u = link.LinkRole == LinkRole.Backup ? 0.03 : full ? 0.92 + rnd.NextDouble() * 0.05 : DailyUsage(at) * (0.8 + rnd.NextDouble() * 0.3);
+        var inMbps = Math.Round(bw * Math.Min(0.99, u), 1);
+        return (inMbps, Math.Round(inMbps * (0.2 + rnd.NextDouble() * 0.1), 1));
+    }
+
+    /// <summary>Histórico de 24 h do gráfico de tráfego (só se ainda não há nenhum).</summary>
+    public static async Task SeedTrafficHistoryAsync(AppDb db, Guid tenantId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await db.LinkTrafficSamples.AnyAsync(x => x.TenantId == tenantId, ct)) return;
+        var rnd = new Random(7);
+        var links = await db.Devices.Include(d => d.Site).Where(d => d.TenantId == tenantId && d.IsLink && d.TrafficInterface != null).ToListAsync(ct);
+        var start = LinkTrafficRecorder.BucketOf(now.AddHours(-24));
+        foreach (var l in links)
+            for (var b = start; b < now.AddMinutes(-5); b += TrafficRules.BucketSize)
+            {
+                var full = l.LinkRole == LinkRole.Primary && l.Site?.City == FullLinkCity;
+                // A filial "cheia" só lota no horário comercial do histórico; agora está cheia.
+                var (i, o) = full && DailyUsage(b) < 0.5 ? (Math.Round((l.BandwidthMbps ?? 100) * DailyUsage(b), 1), 5.0) : DemoTraffic(l, b, rnd);
+                db.LinkTrafficSamples.Add(new LinkTrafficSample
+                {
+                    TenantId = tenantId, DeviceId = l.Id, BucketStart = b, InAvg = i, OutAvg = o,
+                    InMax = Math.Round(Math.Min((l.BandwidthMbps ?? 100) * 0.99, i * 1.15), 1), OutMax = Math.Round(o * 1.2, 1), Samples = 5,
+                });
+            }
+        await db.SaveChangesAsync(ct);
+    }
+
     private static readonly (string Name, string City, string Uf, double Lat, double Lon, bool Hq)[] Sites =
     [
         ("Matriz Fortaleza", "Fortaleza", "CE", -3.7319, -38.5267, true),
@@ -196,7 +239,23 @@ public static class DemoData
                 bk.CircuitId = $"CIRC-{octet:000}-B";
                 bk.BandwidthMbps = 50;
             }
-            Add($"FW-{Short(s.City)}", DeviceCategory.Firewall, $"{net}.2", "TI", true);
+            var fw = Add($"FW-{Short(s.City)}", DeviceCategory.Firewall, $"{net}.2", "TI", true);
+            // Velocidade dos links: tráfego lido na porta do firewall ligada a cada operadora.
+            fw.SnmpEnabled = true;
+            fw.State!.InterfacesJson = System.Text.Json.JsonSerializer.Serialize(new NetInterface[]
+            {
+                new(1, "wan1", "Link principal", 1000, true), new(2, "wan2", twoLinks ? "Link backup" : null, 1000, twoLinks),
+                new(3, "internal", "LAN", 1000, true), new(4, "port4", null, 1000, false),
+            }, JsonDefaults.Options);
+            fw.State.InterfacesAt = now;
+            gw.TrafficDeviceId = fw.Id;
+            gw.TrafficInterface = "wan1";
+            if (twoLinks)
+            {
+                var bkLink = db.Devices.Local.Last(d => d.SiteId == site.Id && d.LinkRole == LinkRole.Backup && d.IsLink);
+                bkLink.TrafficDeviceId = fw.Id;
+                bkLink.TrafficInterface = "wan2";
+            }
             var sw = Add($"SW-{Short(s.City)}-01", DeviceCategory.Switch, $"{net}.3", "TI", true);
             if (s.Hq) Add($"SW-{Short(s.City)}-02", DeviceCategory.Switch, $"{net}.4", "TI", true);
             var small = octet > 12;
@@ -398,6 +457,7 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
         var tenantId = (await db.Tenants.OrderBy(t => t.CreatedAt).FirstAsync(ct)).Id;
         await RefreshDemoAgentAsync(db, tenantId, ct);
         var devices = await db.Devices.Include(d => d.Site).Where(d => d.TenantId == tenantId).ToListAsync(ct);
+        await DemoData.SeedTrafficHistoryAsync(db, tenantId, DateTimeOffset.UtcNow, ct);
         var now = DateTimeOffset.UtcNow;
         var readings = new List<DeviceReading>();
 
@@ -501,6 +561,21 @@ public sealed class DemoSimulator(IServiceScopeFactory scopes, IConfiguration co
             }
         }
 
+        // Velocidade dos links: uma medição por minuto para cada link no ar.
+        if (now - _lastTraffic >= TimeSpan.FromSeconds(55))
+        {
+            _lastTraffic = now;
+            foreach (var l in devices.Where(d => d.IsLink && d.TrafficInterface != null
+                         && d.State?.Status is DeviceStatus.Up or DeviceStatus.Degraded && readings.All(r => r.DeviceId != d.Id)))
+            {
+                var (i, o) = DemoData.DemoTraffic(l, now, rnd);
+                readings.Add(new DeviceReading(l.Id, l.State!.Status, l.State.Reason, l.State.LatencyMs, l.State.LossPercent, l.State.Since,
+                    new DeviceDetails(Traffic: new LinkTraffic(i, o, 1000, l.TrafficInterface, now))));
+            }
+        }
+
         await scope.ServiceProvider.GetRequiredService<IngestionService>().IngestAsync(tenantId, readings, ct);
     }
+
+    private DateTimeOffset _lastTraffic = DateTimeOffset.MinValue;
 }

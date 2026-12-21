@@ -11,7 +11,7 @@ using NetMap.Server.Data;
 
 namespace NetMap.Server.Services;
 
-public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline, DeviceDegraded, DiskFull, DiskOk, Expiring }
+public enum NotifyKind { LinkDown, LinkUp, DeviceDown, DeviceUp, AgentOffline, AgentOnline, DeviceDegraded, DiskFull, DiskOk, Expiring, LinkFull, LinkFullOk }
 
 /// <summary>Nível do problema. Cada canal escolhe quais níveis recebe.</summary>
 public enum AlertLevel
@@ -28,7 +28,7 @@ public sealed record NotifyEvent(Guid TenantId, NotifyKind Kind, string SiteName
     string? Subject = null, Guid? SiteId = null, AlertLevel Level = AlertLevel.Critical)
 {
     public bool IsBad => Kind is NotifyKind.LinkDown or NotifyKind.DeviceDown or NotifyKind.AgentOffline or NotifyKind.DeviceDegraded
-        or NotifyKind.DiskFull or NotifyKind.Expiring;
+        or NotifyKind.DiskFull or NotifyKind.Expiring or NotifyKind.LinkFull;
     public bool IsRecovery => !IsBad;
 
     /// <summary>O canal recebe este aviso? (nível escolhido e, para "voltou", se aceita normalizações)</summary>

@@ -71,6 +71,7 @@ tela só o que está fora e avisa a equipe no canal certo.
 | **Relatórios** | Computadores (último logon, reinicialização, atualizações, disco, proteção), **Rede** (modelo, firmware e tempo ligado de antenas, switches e firewalls por SNMP, comparados com a versão recomendada), Equipamentos, Links e Ocorrências; filtros, Excel/CSV e impressão. |
 | **Computadores (GPO)** | Um script na GPO instala o **coletor** (Windows Update, Office, programas desatualizados, discos, antivírus, firewall, BitLocker, ficha de hardware) e o **acesso remoto**; aviso de "Disco quase cheio". |
 | **Acesso remoto** | Conectar na tela dos computadores pelo navegador (MeshCentral por trás, AES-256), só em PCs cadastrados, com histórico de quem acessou. |
+| **Velocidade dos links** | Download e upload de cada link em Mb/s (SNMP na porta do roteador/firewall), porcentagem da velocidade contratada, gráfico de 24 h e aviso "Link quase cheio" acima de 90% por 10 minutos. |
 | **Manutenção programada** | Filial ou equipamento em manutenção: sem aviso e sem SLA durante o período, selo "Em manutenção" no painel e na TV; se continuar fora no fim, avisa e abre o incidente. |
 | **Garantias e licenças** | Nº de série e garantia de cada equipamento, licenças e assinaturas com vencimento; aviso com 60, 30 e 7 dias. |
 | **Cadastro rápido** | *Adicionar por IP* (detecta o tipo), *Procurar na rede* (varre uma faixa), **Importar planilha** (modelo Excel pronto, prévia com erro por linha) e importação do **Zabbix**. |

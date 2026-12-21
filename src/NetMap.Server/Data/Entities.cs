@@ -232,6 +232,10 @@ public class Device : ITenantOwned
     public string? CircuitId { get; set; }
     /// <summary>Velocidade contratada, em Mbps.</summary>
     public int? BandwidthMbps { get; set; }
+    /// <summary>Links: equipamento com SNMP onde ler o tráfego (roteador/firewall); null = o próprio link.</summary>
+    public Guid? TrafficDeviceId { get; set; }
+    /// <summary>Links: porta desse equipamento ligada à operadora (nome ou ifIndex). Vazio = não mede tráfego.</summary>
+    public string? TrafficInterface { get; set; }
     /// <summary>Número de série (cadastro; garantias).</summary>
     public string? SerialNumber { get; set; }
     /// <summary>Garantia/suporte do fabricante até esta data (aviso com 60, 30 e 7 dias e no vencimento).</summary>
@@ -309,6 +313,30 @@ public class DeviceState : ITenantOwned
     public string? Firmware { get; set; }
     public DateTimeOffset? BootAt { get; set; }
     public DateTimeOffset? SysInfoAt { get; set; }
+    // Tráfego do link (última medição) e o aviso "link quase cheio".
+    public double? TrafficInMbps { get; set; }
+    public double? TrafficOutMbps { get; set; }
+    public DateTimeOffset? TrafficAt { get; set; }
+    public DateTimeOffset? TrafficAboveSince { get; set; }
+    public bool TrafficFull { get; set; }
+    /// <summary>Portas lidas por SNMP (JSON de <c>NetInterface[]</c>), para escolher a porta do link na tela.</summary>
+    public string? InterfacesJson { get; set; }
+    public DateTimeOffset? InterfacesAt { get; set; }
+}
+
+/// <summary>Tráfego de um link em blocos de 5 minutos (gráfico de 24 h; guardado 90 dias).</summary>
+public class LinkTrafficSample : ITenantOwned
+{
+    public long Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid DeviceId { get; set; }
+    /// <summary>Início do bloco de 5 minutos (UTC).</summary>
+    public DateTimeOffset BucketStart { get; set; }
+    public double InAvg { get; set; }
+    public double OutAvg { get; set; }
+    public double InMax { get; set; }
+    public double OutMax { get; set; }
+    public int Samples { get; set; }
 }
 
 /// <summary>Versão de firmware recomendada para um modelo (Relatórios → Rede).</summary>

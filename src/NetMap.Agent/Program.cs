@@ -28,6 +28,8 @@ builder.Services.AddSingleton<IPortDiagnoser, PortDiagnoser>();
 builder.Services.AddSingleton<IResourceProbe, ResourceProbe>();
 builder.Services.AddSingleton<ISensorProbe, SensorProbe>();
 builder.Services.AddSingleton<ISystemInfoProbe, SystemInfoProbe>();
+builder.Services.AddSingleton<ITrafficProbe, TrafficProbe>();
+builder.Services.AddSingleton<IInterfaceLister, InterfaceLister>();
 builder.Services.AddSingleton<IServerClient, ServerClient>();
 builder.Services.AddSingleton<MonitorEngine>();
 builder.Services.AddSingleton<IHostProber>(HostProber.Create);

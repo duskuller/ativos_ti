@@ -9,7 +9,7 @@ os avisos (e-mail, um canal do Teams, um grupo do Telegram) e **quais níveis** 
 |---|---|---|
 | 🔴 **Crítico** | Uma filial ficou **sem nenhum link** (**LINK FORA**), equipamento marcado como **Crítico** caiu, ou o **monitoramento parou** (agente sem sinal) | "LINK FORA – Filial Recife", "Monitoramento parado" |
 | 🟠 **Alto** | Um link caiu mas a filial **ainda tem outro link no ar**, ou qualquer **outro equipamento** ficou fora | "Link principal fora – Filial Recife no backup (Operadora Y)", impressora, telefone IP, câmera fora do ar |
-| 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, porta TCP fechada, garantia ou licença perto de vencer (vencida = 🟠 Alto) |
+| 🟡 **Atenção** | Algo funcionando, mas com problema | Impressora sem papel / toner baixo / tampa aberta, link lento ou com perda, link quase cheio, porta TCP fechada, garantia ou licença perto de vencer (vencida = 🟠 Alto) |
 | ✅ **Normalização** | O problema acabou ("voltou", com a duração) | "Voltou – Filial Recife (fora por 12 min)" |
 
 ### Avisos dos links (filial com principal e backup)
@@ -27,6 +27,7 @@ Os avisos dizem exatamente o que aconteceu (`{filial}` = nome da filial, `{opera
 | O principal voltou (a filial não estava sem link) | **Link principal normalizado – {filial}** | normalização do Alto |
 | O backup voltou (a filial não estava sem link) | **Link backup normalizado – {filial}** | normalização do Alto |
 | Um link ficou lento ou com perda / voltou ao normal | **Link instável – {filial}** / **Link estável de novo – {filial}** | 🟡 Atenção |
+| Um link passou de 90% da velocidade contratada por 10 minutos / caiu abaixo de 75% | **Link quase cheio – {filial} ({operadora})** / **Link normal de novo – {filial} ({operadora})** | 🟡 Atenção |
 
 Exemplo: o principal (Operadora X) cai → *"Link principal fora – Filial Recife no backup (Operadora Y)"*. Depois o backup
 também cai → *"LINK FORA – Filial Recife"*. Quando qualquer um voltar → *"Link normalizado – Filial Recife"*.

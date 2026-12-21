@@ -6,6 +6,7 @@ import { useAsync } from '../lib/useAsync';
 import { Icon } from './Icon';
 import { Link } from 'react-router-dom';
 import { SensorConfigDrawer } from './SensorConfigDrawer';
+import { LinkTrafficFields } from './LinkTrafficFields';
 import { Check, Drawer, Field } from './ui';
 
 interface Props {
@@ -48,12 +49,13 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
     linkProviderId: device.linkProviderId ?? null, linkRole: device.linkRole ?? 'Primary',
     circuitId: device.circuitId ?? '', bandwidthMbps: device.bandwidthMbps ?? null, mayBeOff: device.mayBeOff ?? false,
     serialNumber: device.serialNumber ?? '', warrantyUntil: device.warrantyUntil ?? '',
+    trafficDeviceId: device.trafficDeviceId ?? null, trafficInterface: device.trafficInterface ?? '',
   } : {
     siteId: defaultSiteId ?? sites[0]?.id ?? '', name: prefill?.name ?? '', sector: '', ip: prefill?.ip ?? '', category: prefill ? 'Desktop' : 'Printer',
     method: 'Auto', tcpPort: prefill ? DEFAULT_TCP_PORT.Desktop ?? null : DEFAULT_TCP_PORT.Printer ?? null, isCritical: false, enabled: true,
     snmpEnabled: false, snmpCommunity: 'public', snmpVersion: 2, uplinkSwitchId: null, uplinkPort: '', isGateway: false,
     groupId: null, linkProviderId: null, linkRole: 'Primary', circuitId: '', bandwidthMbps: null, mayBeOff: false,
-    serialNumber: '', warrantyUntil: '',
+    serialNumber: '', warrantyUntil: '', trafficDeviceId: null, trafficInterface: '',
   });
   const providers = useAsync(() => api.providers.list());
   // Criação rápida de operadora (só com o nome), sem sair do formulário.
@@ -131,6 +133,8 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
       linkRole: form.isGateway ? form.linkRole ?? 'Primary' : 'Primary',
       circuitId: form.isGateway ? form.circuitId?.trim() || null : null,
       bandwidthMbps: form.isGateway ? form.bandwidthMbps ?? null : null,
+      trafficDeviceId: form.isGateway && form.trafficInterface?.trim() ? form.trafficDeviceId || null : null,
+      trafficInterface: form.isGateway ? form.trafficInterface?.trim() ?? '' : '',
       serialNumber: form.serialNumber?.trim() ?? '',
       warrantyUntil: form.warrantyUntil ?? '',
     };
@@ -286,6 +290,11 @@ export function DeviceForm({ device, sites, allDevices, groups = [], defaultSite
               />
             </Field>
           </div>
+          <LinkTrafficFields
+            device={device} siteId={form.siteId} allDevices={allDevices} selfSnmp={form.snmpEnabled}
+            sourceId={form.trafficDeviceId ?? null} port={form.trafficInterface ?? ''}
+            onChange={(src, port) => setForm((f) => ({ ...f, trafficDeviceId: src, trafficInterface: port }))}
+          />
           <small className="help block-help">
             <Icon name="info" size={13} /> Dados de suporte e contrato ficam em <Link to="/configuracoes/operadoras">Configurações → Operadoras</Link>.
           </small>

@@ -1,5 +1,7 @@
 /* Tema claro (estilo Apple) — tokens e elementos base. */
 :root {
+  --series-1: #257de0;   /* gráficos: download (paleta validada) */
+  --series-2: #f47230;   /* gráficos: upload */
   --bg: #f2f2f7;
   --bg-2: #fbfbfd;        /* barra lateral, rodapés */
   --panel: #ffffff;       /* cartões */
@@ -61,6 +63,8 @@
 
 /* Tema escuro: escolhido no botão do canto superior direito (guardado neste navegador). */
 :root[data-theme="dark"] {
+  --series-1: #338ced;
+  --series-2: #e76624;
   --bg: #111113;
   --bg-2: #18181b;
   --panel: #1c1c1e;

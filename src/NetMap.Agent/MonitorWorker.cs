@@ -137,6 +137,7 @@ public sealed class MonitorWorker(
             await server.SendReportAsync(report.Report, ct);
             MonitorEngine.MarkSent(report);
             ServerOk();
+            await SendInterfacesAsync(ct);
             log.LogDebug("Relatório enviado ({Kind}, {Count} leitura(s))",
                 report.Report.IsFullSnapshot ? "completo" : "mudanças", report.Report.Readings.Count);
         }
@@ -147,6 +148,15 @@ public sealed class MonitorWorker(
             if (report.Report.IsFullSnapshot) _lastSnapshot = DateTimeOffset.MinValue;
             ServerFailed("report", "Não foi possível enviar o relatório ao servidor", ex);
         }
+    }
+
+    /// <summary>Portas lidas para a tela de links. Falhou (ex.: servidor antigo, 404) = tenta de novo na próxima leitura (1 h).</summary>
+    private async Task SendInterfacesAsync(CancellationToken ct)
+    {
+        if (engine.TakeInterfaces() is not { } list) return;
+        try { await server.SendInterfacesAsync(list, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { log.LogDebug("Envio da lista de portas falhou: {Error}", ex.Message); }
     }
 
     private void ServerOk()

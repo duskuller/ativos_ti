@@ -26,12 +26,14 @@ public static class ManagementEndpoints
         DeviceStatus Status, string? Reason, DateTimeOffset? Since, double? LatencyMs, double? LossPercent, DeviceDetails? Details,
         Guid? GroupId, bool Monitored, Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary,
         string? CircuitId = null, int? BandwidthMbps = null, bool MayBeOff = false,
-        InventorySummary? Inventory = null, RemoteSummary? Remote = null, string? SerialNumber = null, DateOnly? WarrantyUntil = null);
+        InventorySummary? Inventory = null, RemoteSummary? Remote = null, string? SerialNumber = null, DateOnly? WarrantyUntil = null,
+        Guid? TrafficDeviceId = null, string? TrafficInterface = null);
     public sealed record DeviceInput(Guid SiteId, string Name, string? Sector, string Ip, DeviceCategory Category,
         CheckMethod Method, int? TcpPort, bool IsCritical, bool Enabled, bool SnmpEnabled, string? SnmpCommunity,
         int SnmpVersion, Guid? UplinkSwitchId, string? UplinkPort, bool IsGateway, Guid? GroupId = null,
         Guid? LinkProviderId = null, LinkRole LinkRole = LinkRole.Primary, string? CircuitId = null, int? BandwidthMbps = null,
-        bool? MayBeOff = null, string? SerialNumber = null, string? WarrantyUntil = null);
+        bool? MayBeOff = null, string? SerialNumber = null, string? WarrantyUntil = null,
+        Guid? TrafficDeviceId = null, string? TrafficInterface = null);
     public sealed record ProviderDto(Guid Id, string Name, string? SupportPhone, string? SupportEmail, string? ContractNumber,
         double? ContractRepairHours, string? Notes, int LinkCount);
     public sealed record RenameInput(string Name);
@@ -649,10 +651,28 @@ public static class ManagementEndpoints
             d.LinkRole = Enum.IsDefined(i.LinkRole) ? i.LinkRole : LinkRole.Primary;
             d.CircuitId = ProviderRules.Trim(i.CircuitId);
             d.BandwidthMbps = i.BandwidthMbps;
+            // Velocidade do link: TrafficInterface ausente (null) = mantém (importação/telas antigas); "" = não mede.
+            if (i.TrafficInterface is not null)
+            {
+                var port = i.TrafficInterface.Trim();
+                if (TrafficRules.ValidateInterface(port) is { } portErr) return Problem(portErr);
+                Guid? source = i.TrafficDeviceId == d.Id ? null : i.TrafficDeviceId;
+                if (port.Length > 0 && source is { } sid2)
+                {
+                    var src = await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sid2);
+                    if (src is null) return Problem("Equipamento do tráfego não encontrado.");
+                    if (!src.SnmpEnabled) return Problem($"Ative o SNMP em \"{src.Name}\" para ler o tráfego do link.");
+                }
+                else if (port.Length > 0 && !i.SnmpEnabled)
+                    return Problem("Para ler o tráfego no próprio link, ative o SNMP dele ou escolha o roteador/firewall.");
+                d.TrafficInterface = port.Length == 0 ? null : port;
+                d.TrafficDeviceId = port.Length == 0 ? null : source;
+            }
         }
         else
         {
             d.LinkProviderId = null; d.LinkRole = LinkRole.Primary; d.CircuitId = null; d.BandwidthMbps = null;
+            d.TrafficDeviceId = null; d.TrafficInterface = null;
         }
         return null;
     }
@@ -765,7 +785,8 @@ public static class ManagementEndpoints
             d.IsLink, d.State?.Status ?? DeviceStatus.Unknown, d.State?.Reason, d.State?.Since,
             d.State?.LatencyMs, d.State?.LossPercent, details, d.GroupId, scope?.IsMonitored(d) ?? d.Enabled,
             d.LinkProviderId, d.LinkRole, d.CircuitId, d.BandwidthMbps, d.MayBeOff,
-            SerialNumber: d.SerialNumber, WarrantyUntil: d.WarrantyUntil);
+            SerialNumber: d.SerialNumber, WarrantyUntil: d.WarrantyUntil,
+            TrafficDeviceId: d.TrafficDeviceId, TrafficInterface: d.TrafficInterface);
     }
 
     private static ChannelDto ToDto(NotificationChannel c) => new(c.Id, c.Type, c.Name, c.Target, c.Enabled,

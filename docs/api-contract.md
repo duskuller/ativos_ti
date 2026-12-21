@@ -71,7 +71,10 @@ SiteView { id; name; city; state; lat: number|null; lon: number|null; isHq: bool
   backupNote: string|null }    // "Funcionando no backup (Operadora)" (ou "Funcionando no backup" sem operadora): nenhum link
                                // principal no ar, algum backup no ar e algum link Down; senão null
   // + maintenanceUntil: string|null — filial inteira em manutenção programada até esta hora (ver Manutenções)
-SiteLinkView { deviceId; name; provider: string|null /* nome da operadora cadastrada */; role: LinkRole; status: DeviceStatus }
+SiteLinkView { deviceId; name; provider: string|null /* nome da operadora cadastrada */; role: LinkRole; status: DeviceStatus;
+  bandwidthMbps: number|null /* velocidade contratada */;
+  inMbps: number|null; outMbps: number|null; inPercent: number|null; outPercent: number|null; // tráfego: só link no ar com medição de até 5 min
+  trafficFull: boolean /* aviso "link quase cheio" ativo (fora de manutenção) */ }
 SiteGroupView { key; total; up; problems; unreachable; status: DeviceStatus /* pior estado do grupo */ }
 SiteItemView { deviceId; name; sector: string|null; ip; groupKey; status: DeviceStatus; reason: string|null; since: string;
   isCritical: boolean; isGateway: boolean /* o equipamento é um link da filial (nome antigo mantido) */;
@@ -128,6 +131,8 @@ DeviceInput { siteId; name; sector?; ip; category; method; tcpPort?; isCritical;
   bandwidthMbps?: number|null /* 1–100000 */; mayBeOff?: boolean;
   serialNumber?: string /* até 60; ausente = mantém, "" = limpa */; warrantyUntil?: string /* "aaaa-mm-dd"; ausente = mantém, "" = limpa */ }
 // DeviceDto também traz serialNumber: string|null e warrantyUntil: string|null ("aaaa-mm-dd").
+// Velocidade do link: DeviceInput.trafficInterface?: string (porta, até 80; ausente = mantém, "" = não mede) e
+// trafficDeviceId?: string|null (equipamento com SNMP onde ler; null/o próprio id = o próprio link). DeviceDto traz os dois.
 LinkRole = "Primary" | "Backup"   // Principal | Backup (só cadastro: não diz por onde passa o tráfego)
 ```
 `isGateway: true` = o equipamento é um **link da filial** ("Link da filial" na tela; nome antigo "porta de entrada"). Uma filial
@@ -337,6 +342,32 @@ Nobreak (tipo `Ups`, SNMP ativo): na bateria ou bateria baixa → **Down** ("Nob
 carga abaixo do mínimo → **Degraded**. Sensor (tipo `TemperatureSensor`, SNMP + OID): ≥ crítico → **Down**, ≥ atenção → **Degraded**.
 Leituras em `DeviceDetails.power` (`{onBattery, batteryStatus, chargePercent, minutesRemaining, secondsOnBattery}`) e `DeviceDetails.temperatureC`.
 Storage/NAS pode usar o mesmo "Configurar" dos servidores (serviços e disco).
+
+## Velocidade dos links (tráfego)
+- `GET /api/devices/{id}/traffic?hours=24` (1–744) → `TrafficDto { deviceId; name; bandwidthMbps: number|null; inMbps: number|null;
+  outMbps: number|null /* medição de até 5 min, senão null */; at: string|null /* última medição */; full: boolean;
+  points: { at; inMbps; outMbps; inMaxMbps; outMaxMbps }[] /* média e pico, blocos de 5 min (ou maiores: até ~300 pontos) */;
+  configured: boolean /* link com porta cadastrada */ }`
+- `GET /api/devices/{id}/interfaces` → `{ readAt: string|null; interfaces: NetInterface[] }` — portas lidas por SNMP (para a tela).
+- Erros no cadastro: "Porta: no máximo 80 caracteres.", "Equipamento do tráfego não encontrado.", "Ative o SNMP em \"X\" para ler o
+  tráfego do link.", "Para ler o tráfego no próprio link, ative o SNMP dele ou escolha o roteador/firewall."
+
+Agente (1.1.18+, campos opcionais — agentes/servidores antigos ignoram):
+- `AgentDevice.traffic?: { host; snmp: SnmpSettings; interface }` — só links com porta cadastrada e SNMP no equipamento de origem
+  (ativo). O agente lê a cada 60 s `ifHCInOctets/ifHCOutOctets` (64 bits; senão `ifInOctets/ifOutOctets`, 32 bits com volta) e
+  `ifHighSpeed`; acha a porta pelo nome como no diagnóstico de porta (cache conferido a cada leitura). Taxa = diferença ÷ tempo
+  (`TrafficRules.RateMbps`; contador de 64 bits que volta atrás = reinício, sem taxa; > 400 Gb/s = descartada). Envia
+  `DeviceDetails.traffic = { inMbps; outMbps; speedMbps: number|null; interface: string|null; at }` (3 falhas seguidas = some).
+- `AgentDevice.listInterfaces?: boolean` — com SNMP e (link, firewall, link/switch ou origem de tráfego de algum link): o agente lê a
+  tabela de portas de hora em hora e manda `POST /api/agent/interfaces` `{ devices: { deviceId; interfaces: NetInterface[] }[] }`
+  (`NetInterface { index; name; alias: string|null /* ifAlias */; speedMbps: number|null; up: boolean|null }`, até 512).
+  Servidor antigo responde 404: o agente ignora.
+
+Servidor: grava a medição em `DeviceStates.Traffic*` (só se mais nova que a gravada e com hora entre −1 h e +5 min), soma em
+`LinkTrafficSamples` (blocos de 5 min, média e pico; apagados após 90 dias) e decide o aviso: maior % (download ou upload) da
+velocidade contratada ≥ 90% por 10 min seguidos → `NotifyKind.LinkFull`, nível Atenção, "Link quase cheio – {filial} ({operadora})";
+abaixo de 75% → `LinkFullOk` "Link normal de novo – …" ("Ficou cheio por …"). Sem velocidade contratada ou em manutenção: não avisa.
+Até a 1.1.17 o servidor descartava `services`, `resources`, `power`, `temperatureC` e `system` dos envios do agente (corrigido na 1.1.18).
 
 ## Modelo, firmware e reinicialização (SNMP de sistema)
 `AgentConfig.systemInfoIntervalSeconds` (opcional; servidor manda `Monitoring:SystemInfoIntervalSeconds`, padrão 3600, mínimo 300).

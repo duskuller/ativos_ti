@@ -118,6 +118,7 @@ services.AddHostedService<AgentWatchdog>();
 services.AddHostedService<DemoSimulator>();
 services.AddHostedService<SlaMonthlyReporter>();
 services.AddHostedService<ExpiryWatcher>();
+services.AddHostedService<TrafficHistoryCleaner>();
 services.AddHostedService<MaintenanceWatcher>();
 // Acesso remoto (MeshCentral em serviço separado). Sem configuração válida: menu/coluna somem e nada roda.
 var remoteOptions = config.GetSection("Remote").Get<RemoteOptions>() ?? new RemoteOptions();
@@ -226,6 +227,7 @@ app.MapAdmin();
 app.MapServers();
 app.MapSla();
 app.MapMaintenance();
+app.MapTraffic();
 app.MapHub<StatusHub>("/hubs/status");
 
 // Rotas do frontend (React Router): qualquer caminho que não seja API devolve o index.html.

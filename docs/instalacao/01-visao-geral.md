@@ -86,7 +86,7 @@ Requisitos da VPS: veja o [guia 2b](02b-instalar-em-vps.md#o-que-você-precisa).
 | Agente → servidor Ativos TI | TCP 80/443 (VPS: 443) | Enviar os resultados (se estiverem na mesma máquina, nada a liberar) |
 | Agente → equipamentos das filiais | ICMP (ping) | Teste principal |
 | Agente → equipamentos | TCP (porta cadastrada, ex.: 80, 443, 9100) | Teste alternativo quando o ping é bloqueado |
-| Agente → impressoras e switches | UDP 161 (SNMP) | Estado das impressoras e diagnóstico pela porta do switch |
+| Agente → impressoras, switches e roteadores/firewalls | UDP 161 (SNMP) | Estado das impressoras, diagnóstico pela porta do switch e velocidade usada dos links |
 | Servidor Ativos TI → internet | TCP 587 (SMTP) | Avisos por e-mail |
 | Servidor Ativos TI → internet | TCP 443 | Teams, Telegram (`api.telegram.org`), ViaCEP e OpenStreetMap (geolocalização) |
 | Servidor Ativos TI → controlador de domínio | TCP 389 / 636 | Só com login pelo Active Directory |
